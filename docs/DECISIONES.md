@@ -213,6 +213,35 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
 - **Pendiente:** confirmar con el equipo médico si ese uso de `rol_problema` es intencional. Si lo es,
   la regla del banco debería reescribirse.
 
+### D-16 bis · K28 también avisa en vez de bloquear
+
+- **Qué:** un `momento_uso` distinto de «No aplica» en un recurso que no es Perla ni FAQ es un **AVISO**.
+  Un `uso_automatico = Sí` sobre un recurso sin validar, también.
+- **Por qué:** el banco real tiene 13 vínculos de recursos tipo Error con momento «Tras error» (el error
+  probable se muestra tras fallar). La regla dice «momento solo aplica a Perla/FAQ»; como bloqueo, el
+  banco no cargaría.
+- **Pendiente:** confirmar con el equipo médico si la regla debe admitir también los errores.
+
+### D-22 · K27 no es un CHECK de la base
+
+- **Qué:** «límite inferior ≤ superior» lo comprueba el importador como **AVISO** y la tabla `evento` no
+  tiene un CHECK para ello.
+- **Por qué:** el banco marca K27 como «Revisar» y el ejemplo de reporte del PDF la muestra como AVISO. Si
+  además fuera un CHECK, un aviso acabaría haciendo fallar la carga.
+- **Alternativas:** bloquear (contradice el PDF); cargar el evento sin sus límites (alteraría un dato
+  clínico sin decirlo).
+
+### D-23 · Cuándo se evalúa K15 y qué cuenta como «usada»
+
+- **Qué:** K15 se comprueba al final, solo si el archivo no tiene otros bloqueos, comparando la huella de
+  cada revisión con la de la base. «Usada» significa: un caso o una misión con sesiones; una pregunta o
+  una variante con intentos; un recurso que es el error de una opción elegida o la competencia de una
+  pregunta respondida.
+- **Por qué:** la huella se calcula sobre el contenido ya convertido, y eso exige que el archivo esté
+  sano. Reimportar el mismo archivo no bloquea nada (misma huella → no se toca).
+- **Límite conocido:** los vínculos de recursos no forman parte de ninguna huella: se actualizan siempre
+  por su clave y nunca se borran, aunque desaparezcan del Excel.
+
 ### D-17 · ⚠ Reglas K que el importador no puede comprobar solo
 
 | Regla | Qué pide | Qué se hizo |
