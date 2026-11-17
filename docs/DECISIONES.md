@@ -116,9 +116,10 @@ o una regla K las necesitan. Todas están comentadas en las migraciones.
 - **Alternativas:** una tabla `sesion_plan` aparte (duplicaría lo que ya dice `decision_adaptativa`);
   guardar el plan en `jsonb` dentro de `sesion` (se pierde la clave foránea a la variante).
 
-### D-10 · ⚠ `intento.probabilidad_estimada` y `intento.theta_despues`
+### D-10 · ⚠ `intento.probabilidad_estimada`, `theta_antes` y `theta_despues`
 
-- **Qué:** dos columnas `numeric` que el servidor llena al calificar.
+- **Qué:** tres columnas `numeric` que el servidor llena al calificar: la P que el motor esperaba y el θ
+  del alumno antes y después de esa respuesta.
 - **Por qué:** la pantalla de progreso dibuja el nivel tras cada respuesta. Recalcularlo «repitiendo» los
   intentos no da el mismo resultado, porque d[v] también se mueve con las respuestas de otros alumnos.
   El manual (B7) prevé estos «snapshots generados por la plataforma».

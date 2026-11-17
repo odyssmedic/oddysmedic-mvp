@@ -1,0 +1,68 @@
+# OddysMedic · entorno local completo: base de datos + API + front.
+#
+#   docker compose up --build        levanta todo
+#   docker compose up -d postgres    solo la base (para desarrollar y correr las pruebas)
+#   docker compose down              detiene (los datos se conservan en el volumen)
+#   docker compose down -v           detiene y BORRA los datos
+#
+# Los puertos del equipo se pueden cambiar con un archivo .env junto a este (ver .env.example).
+# Todos escuchan solo en 127.0.0.1: nada queda expuesto a la red local.
+name: oddysmedic
+
+services:
+  # PostgreSQL 16. El esquema NO se crea aquí: lo crea la API al arrancar, con las migraciones
+  # de src/back/migrations.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: oddys
+      POSTGRES_PASSWORD: oddys_local
+      POSTGRES_DB: oddysmedic
+    ports:
+      - "127.0.0.1:${PUERTO_POSTGRES:-54330}:5432"
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oddys -d oddysmedic"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # API en Go. Espera a que la base esté sana y aplica las migraciones pendientes.
+  api:
+    build:
+      context: ./src/back
+    environment:
+      DATABASE_URL: postgres://oddys:oddys_local@postgres:5432/oddysmedic?sslmode=disable
+      PUERTO: "8080"
+      # demo: se puede cargar todo el banco. prod: solo lo validado y que no sea de demostración.
+      ENTORNO: ${ENTORNO:-demo}
+      # Direcciones del front autorizadas a llamar a la API desde el navegador (CORS).
+      ORIGENES_CORS: http://localhost:${PUERTO_FRONT:-5173},http://127.0.0.1:${PUERTO_FRONT:-5173}
+      MIGRAR_AL_INICIAR: "true"
+    ports:
+      - "127.0.0.1:${PUERTO_API:-8088}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/salud"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Front: se compila con la dirección de la API y lo sirve nginx.
+  front:
+    build:
+      context: ./src/front
+      args:
+        # La usa el NAVEGADOR, por eso es la dirección del equipo y no el nombre del contenedor.
+        VITE_API_URL: http://localhost:${PUERTO_API:-8088}
+    ports:
+      - "127.0.0.1:${PUERTO_FRONT:-5173}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  datos-postgres:
