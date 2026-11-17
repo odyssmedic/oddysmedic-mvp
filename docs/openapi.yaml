@@ -1,0 +1,877 @@
+openapi: 3.0.3
+info:
+  title: OddysMedic API
+  version: 0.1.0
+  description: |
+    API del tutor de razonamiento clínico OddysMedic.
+
+    **Contrato de visibilidad.** Ninguna respuesta al alumno incluye `interpretacion_dato`,
+    `rol_problema`, `tema_codigo`, `objetivo`, `titulo_interno` ni notas editoriales. `es_correcta`
+    y las explicaciones solo aparecen dentro de `Correccion`, que el servidor envía después de
+    responder y solo cuando la política de la misión lo permite:
+
+    - misión «Tras confirmar»: la corrección llega en la respuesta de cada intento;
+    - misión «Al finalizar»: la corrección llega con el resultado, al cerrar la sesión.
+
+    **Identidad del alumno.** Todavía no hay autenticación. `POST /api/estudiantes` crea un
+    estudiante anónimo y las rutas del alumno exigen su id en la cabecera `X-Estudiante-Id`.
+    Las rutas `/api/admin` pasan por un middleware `RequireAdmin` que hoy deja pasar todo.
+
+    El espejo de este archivo en el backend es `src/back/internal/dto/dto.go`.
+servers:
+  - url: http://localhost:8088
+    description: docker compose (local)
+tags:
+  - name: navegacion
+    description: Mundos, territorios y misiones
+  - name: sesion
+    description: Jugar una misión
+  - name: progreso
+    description: Progreso y siguiente caso
+  - name: admin
+    description: Carga del banco de Excel
+  - name: sistema
+
+paths:
+  /api/salud:
+    get:
+      tags: [sistema]
+      operationId: salud
+      summary: Comprueba que la API y su base de datos responden
+      responses:
+        "200":
+          description: Todo disponible
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Salud" }
+        "503":
+          description: La base de datos no responde
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Salud" }
+
+  /api/estudiantes:
+    post:
+      tags: [sistema]
+      operationId: crearEstudiante
+      summary: Crea un estudiante anónimo
+      description: El id devuelto se envía después en la cabecera `X-Estudiante-Id`. Desaparecerá cuando exista el inicio de sesión.
+      responses:
+        "201":
+          description: Estudiante creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Estudiante" }
+
+  /api/mundos:
+    get:
+      tags: [navegacion]
+      operationId: listarMundos
+      summary: Mapa de mundos
+      responses:
+        "200":
+          description: Todos los mundos, los disponibles primero
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mundos" }
+
+  /api/mundos/{codigo}/territorios:
+    get:
+      tags: [navegacion]
+      operationId: listarTerritorios
+      summary: Territorios de un mundo
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string }, example: MUN-MI }
+      responses:
+        "200":
+          description: El mundo y sus territorios
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Territorios" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/territorios/{codigo}/misiones:
+    get:
+      tags: [navegacion]
+      operationId: listarMisiones
+      summary: Misiones de un territorio, con su estado para el alumno
+      description: Cada misión se identifica por su título público, nunca por el tema ni el diagnóstico.
+      security: [{ estudiante: [] }]
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string }, example: TER-ENDO }
+      responses:
+        "200":
+          description: Primero la recomendada, luego las disponibles y al final las completadas
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Misiones" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/misiones/{id}:
+    get:
+      tags: [navegacion]
+      operationId: obtenerMision
+      summary: Ficha de una misión antes de empezarla
+      security: [{ estudiante: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: La misión, su ruta de paradas y las competencias que practica
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MisionDetalle" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/sesiones:
+    post:
+      tags: [sesion]
+      operationId: iniciarSesion
+      summary: Inicia la sesión de una misión
+      description: Crea la sesión y fija, para cada parada, la variante que elige el motor (JUGAR-MISIÓN). La misión ya no cambia.
+      security: [{ estudiante: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IniciarSesion" }
+      responses:
+        "201":
+          description: Sesión creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sesion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /api/sesiones/{id}:
+    get:
+      tags: [sesion]
+      operationId: obtenerSesion
+      summary: Estado de una sesión (para retomarla)
+      security: [{ estudiante: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SesionId" }
+      responses:
+        "200":
+          description: La sesión y por qué parada va
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sesion" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/sesiones/{id}/paradas/{orden}:
+    get:
+      tags: [sesion]
+      operationId: obtenerParada
+      summary: Una parada, con la variante elegida por el motor
+      description: |
+        Devuelve la pregunta, sus opciones (sin decir cuál es la correcta) y solo los datos del
+        paciente que la variante autoriza, hasta el corte temporal del nodo. Registra el momento
+        en que se mostró. Las paradas se entregan en orden: pedir una antes de responder la
+        anterior da 409.
+      security: [{ estudiante: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SesionId" }
+        - { name: orden, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: La parada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Parada" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /api/sesiones/{id}/intentos:
+    post:
+      tags: [sesion]
+      operationId: enviarIntento
+      summary: Envía la respuesta a una parada
+      description: Guarda el intento y actualiza el nivel del alumno y la dificultad de la variante en la misma transacción. Una respuesta registrada no se puede cambiar.
+      security: [{ estudiante: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SesionId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnviarIntento" }
+      responses:
+        "201":
+          description: Intento registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Intento" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /api/sesiones/{id}/resultado:
+    get:
+      tags: [sesion]
+      operationId: obtenerResultado
+      summary: Resultado de una sesión terminada
+      security: [{ estudiante: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SesionId" }
+      responses:
+        "200":
+          description: Cuentas, corrección de cada parada y cambio de cada competencia
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Resultado" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /api/sesiones/{id}/feedback:
+    post:
+      tags: [sesion]
+      operationId: enviarFeedback
+      summary: Califica el caso de 1 a 5, con un comentario opcional
+      description: Solo para sesiones terminadas. Si se envía otra vez, reemplaza la calificación anterior.
+      security: [{ estudiante: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/SesionId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackDeSesion" }
+      responses:
+        "200":
+          description: Feedback guardado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackDeSesion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+
+  /api/siguiente-caso:
+    get:
+      tags: [progreso]
+      operationId: siguienteCaso
+      summary: La misión que el motor recomienda y por qué
+      description: Es RECOMENDAR-MISIÓN. La decisión queda registrada; mientras el alumno no termine otra sesión se devuelve la misma.
+      security: [{ estudiante: [] }]
+      responses:
+        "200":
+          description: La recomendación
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiguienteCaso" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "404":
+          description: No hay ninguna misión disponible para recomendar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/progreso:
+    get:
+      tags: [progreso]
+      operationId: obtenerProgreso
+      summary: Todo lo que muestra la pantalla «Mi progreso»
+      security: [{ estudiante: [] }]
+      responses:
+        "200":
+          description: Indicadores, avance, competencias, historial, errores y decisiones del sistema
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Progreso" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+
+  /api/admin/importaciones:
+    post:
+      tags: [admin]
+      operationId: importarBanco
+      summary: Valida o carga un banco de Excel
+      description: |
+        `validar` revisa el archivo y no escribe contenido. `cargar` revisa y, si no hay bloqueos,
+        carga todo en una sola transacción. Responde 200 también cuando hay bloqueos: el estado
+        va en el cuerpo. Cada ejecución queda en el historial.
+
+        TODO(auth): hoy no exige permisos.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archivo, modo, entorno]
+              properties:
+                archivo: { type: string, format: binary, description: El banco en formato .xlsx }
+                modo: { type: string, enum: [validar, cargar] }
+                entorno: { type: string, enum: [demo, prod] }
+      responses:
+        "200":
+          description: La importación con su reporte completo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Importacion" }
+        "400": { $ref: "#/components/responses/Validacion" }
+    get:
+      tags: [admin]
+      operationId: listarImportaciones
+      summary: Historial de cargas
+      responses:
+        "200":
+          description: Las últimas ejecuciones, la más reciente primero (sin la lista de hallazgos)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Importaciones" }
+
+components:
+  securitySchemes:
+    estudiante:
+      type: apiKey
+      in: header
+      name: X-Estudiante-Id
+      description: Id del estudiante devuelto por POST /api/estudiantes. Se reemplazará por autenticación real.
+
+  parameters:
+    SesionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    NoEncontrado:
+      description: No existe (o no pertenece a este alumno)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflicto:
+      description: La operación no es válida en el estado actual
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Validacion:
+      description: Un dato enviado no es válido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    SinEstudiante:
+      description: Falta la cabecera X-Estudiante-Id o el estudiante no existe
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [codigo, mensaje]
+      properties:
+        codigo:
+          type: string
+          description: Código estable para el front
+          enum: [no_encontrado, conflicto, validacion, error_interno, sin_estudiante, estudiante_desconocido]
+        mensaje: { type: string, description: Texto para mostrar a una persona }
+        campo: { type: string, description: Dato que falló (solo en validación) }
+
+    Salud:
+      type: object
+      required: [estado, entorno]
+      properties:
+        estado: { type: string }
+        entorno: { type: string, enum: [demo, prod] }
+
+    Estudiante:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+
+    EstadoDeNavegacion:
+      type: string
+      enum: [Disponible, Próximamente]
+
+    Referencia:
+      type: object
+      required: [codigo, nombre]
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+
+    Mundo:
+      type: object
+      required: [codigo, nombre, estado, territorios, misiones]
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        estado: { $ref: "#/components/schemas/EstadoDeNavegacion" }
+        territorios: { type: integer }
+        misiones: { type: integer }
+
+    Mundos:
+      type: object
+      required: [mundos]
+      properties:
+        mundos:
+          type: array
+          items: { $ref: "#/components/schemas/Mundo" }
+
+    Territorio:
+      type: object
+      required: [codigo, nombre, estado, misiones]
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        estado: { $ref: "#/components/schemas/EstadoDeNavegacion" }
+        icono: { type: string }
+        misiones: { type: integer }
+
+    Territorios:
+      type: object
+      required: [mundo, territorios]
+      properties:
+        mundo: { $ref: "#/components/schemas/Referencia" }
+        territorios:
+          type: array
+          items: { $ref: "#/components/schemas/Territorio" }
+
+    Paciente:
+      type: object
+      description: Datos del paciente que pueden mostrarse. Solo `alias` viene siempre; el resto depende de la lista blanca de la variante.
+      required: [alias]
+      properties:
+        alias: { type: string }
+        edad: { type: number }
+        unidad_edad: { type: string }
+        sexo: { type: string }
+        motivo_consulta: { type: string }
+        contexto_asistencial: { type: string }
+
+    EstadoDeMision:
+      type: string
+      enum: [Completada, Recomendada, Disponible]
+
+    Marca:
+      type: string
+      description: Resultado de una parada
+      enum: [Correcta, Incorrecta, No sé, Omisión]
+
+    Mision:
+      type: object
+      required: [id, codigo, titulo_publico, paciente, paradas, tiempo_estimado_s, nivel_progresion, estado, marcas, territorio, mundo]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        titulo_publico: { type: string }
+        paciente: { $ref: "#/components/schemas/Paciente" }
+        paradas: { type: integer }
+        tiempo_estimado_s: { type: integer }
+        nivel_progresion: { type: integer }
+        estado: { $ref: "#/components/schemas/EstadoDeMision" }
+        motivo: { type: string, description: Por qué se recomienda (solo si el estado es Recomendada) }
+        ultima_sesion_id: { type: string, format: uuid }
+        marcas:
+          type: array
+          items: { $ref: "#/components/schemas/Marca" }
+        territorio: { $ref: "#/components/schemas/Referencia" }
+        mundo: { $ref: "#/components/schemas/Referencia" }
+
+    Misiones:
+      type: object
+      required: [territorio, mundo, misiones]
+      properties:
+        territorio: { $ref: "#/components/schemas/Referencia" }
+        mundo: { $ref: "#/components/schemas/Referencia" }
+        misiones:
+          type: array
+          items: { $ref: "#/components/schemas/Mision" }
+
+    ParadaDeRuta:
+      type: object
+      required: [orden, titulo, estado]
+      properties:
+        orden: { type: integer }
+        titulo: { type: string, description: "Tipo de decisión: Diagnóstico, Tratamiento…" }
+        estado: { type: string, enum: [respondida, actual, pendiente] }
+        resultado: { $ref: "#/components/schemas/Marca" }
+
+    EstadoDeCompetencia:
+      type: string
+      enum: [Sin evidencia suficiente, En progreso, Refuerzo sugerido, Adecuado]
+
+    Competencia:
+      type: object
+      required: [codigo, nombre, theta, respuestas, nivel, estado, tiene_evidencia]
+      properties:
+        codigo: { type: string }
+        nombre: { type: string }
+        theta: { type: number, description: θ, la habilidad estimada }
+        respuestas: { type: integer, description: n, respuestas que sustentan la estimación }
+        nivel: { type: integer, minimum: 0, maximum: 100, description: σ(θ) en porcentaje }
+        estado: { $ref: "#/components/schemas/EstadoDeCompetencia" }
+        tiene_evidencia: { type: boolean, description: false con menos de 2 respuestas }
+
+    CambioDeCompetencia:
+      type: object
+      required: [antes, despues]
+      properties:
+        antes: { $ref: "#/components/schemas/Competencia" }
+        despues: { $ref: "#/components/schemas/Competencia" }
+
+    MisionDetalle:
+      type: object
+      required: [mision, paradas, competencias]
+      properties:
+        mision: { $ref: "#/components/schemas/Mision" }
+        paradas:
+          type: array
+          items: { $ref: "#/components/schemas/ParadaDeRuta" }
+        competencias:
+          type: array
+          items: { $ref: "#/components/schemas/Competencia" }
+
+    IniciarSesion:
+      type: object
+      required: [mision_id]
+      properties:
+        mision_id: { type: string, format: uuid }
+
+    FeedbackAprendizaje:
+      type: string
+      enum: [Tras confirmar, Al finalizar]
+
+    Sesion:
+      type: object
+      required: [id, estado, mision, feedback_aprendizaje, paradas, parada_actual, inicio]
+      properties:
+        id: { type: string, format: uuid }
+        estado: { type: string, enum: [En curso, Finalizada, Abandonada] }
+        mision: { $ref: "#/components/schemas/Mision" }
+        feedback_aprendizaje: { $ref: "#/components/schemas/FeedbackAprendizaje" }
+        paradas:
+          type: array
+          items: { $ref: "#/components/schemas/ParadaDeRuta" }
+        parada_actual: { type: integer, description: Orden de la siguiente parada por responder (0 si no queda ninguna) }
+        inicio: { type: string, format: date-time }
+
+    Opcion:
+      type: object
+      description: Una alternativa antes de responder. No dice si es la correcta.
+      required: [id, orden, texto]
+      properties:
+        id: { type: string, format: uuid }
+        orden: { type: integer }
+        texto: { type: string }
+
+    Dato:
+      type: object
+      required: [tipo, grupo, etiqueta, valor, funcion, orden]
+      properties:
+        tipo: { type: string, enum: [Campo caso, Evento] }
+        grupo: { type: string, enum: [Historia, Exploración, Laboratorio, Estudios, Evolución], description: Pestaña en la que se muestra }
+        etiqueta: { type: string }
+        valor: { type: string, description: "Dato crudo con su unidad: «24 mUI/L»" }
+        referencia: { type: string, description: Rango de referencia, sin interpretar }
+        detalle: { type: string, description: Vía, frecuencia y duración de un tratamiento }
+        funcion: { type: string, enum: [Esencial, Complementario] }
+        orden: { type: integer }
+
+    Variante:
+      type: object
+      required: [nombre, pide_confianza, permite_no_se]
+      properties:
+        nombre: { type: string, description: Estándar o Guiada }
+        pide_confianza: { type: boolean }
+        permite_no_se: { type: boolean }
+        tiempo_estimado_s: { type: integer }
+
+    Eleccion:
+      type: object
+      required: [motivo, probabilidad, hubo_alternativas]
+      properties:
+        motivo: { type: string }
+        probabilidad: { type: integer, description: Probabilidad de acierto estimada, en porcentaje }
+        hubo_alternativas: { type: boolean }
+
+    Parada:
+      type: object
+      required: [sesion_id, orden, total, titulo, enunciado, paciente, opciones, datos, variante, eleccion, mostrada_en, respondida]
+      properties:
+        sesion_id: { type: string, format: uuid }
+        orden: { type: integer }
+        total: { type: integer }
+        titulo: { type: string }
+        enunciado: { type: string }
+        paciente: { $ref: "#/components/schemas/Paciente" }
+        opciones:
+          type: array
+          items: { $ref: "#/components/schemas/Opcion" }
+        datos:
+          type: array
+          items: { $ref: "#/components/schemas/Dato" }
+        variante: { $ref: "#/components/schemas/Variante" }
+        eleccion: { $ref: "#/components/schemas/Eleccion" }
+        mostrada_en: { type: string, format: date-time }
+        respondida: { type: boolean }
+        correccion: { $ref: "#/components/schemas/Correccion" }
+
+    TipoDeRespuesta:
+      type: string
+      enum: [Opción, No sé, Omisión]
+
+    Confianza:
+      type: string
+      enum: [Poco, Algo, Mucho, No recogida]
+
+    EnviarIntento:
+      type: object
+      required: [orden, tipo_respuesta]
+      properties:
+        orden: { type: integer, minimum: 1 }
+        tipo_respuesta: { $ref: "#/components/schemas/TipoDeRespuesta" }
+        opcion_id: { type: string, format: uuid, description: Obligatoria si el tipo es «Opción» }
+        confianza: { type: string, enum: [Poco, Algo, Mucho] }
+        cambio_respuesta: { type: boolean }
+        tiempo_inactivo_s: { type: integer, minimum: 0 }
+
+    OpcionResuelta:
+      type: object
+      description: Una alternativa después de responder.
+      required: [id, orden, texto, es_correcta, explicacion, elegida]
+      properties:
+        id: { type: string, format: uuid }
+        orden: { type: integer }
+        texto: { type: string }
+        es_correcta: { type: boolean }
+        explicacion: { type: string }
+        elegida: { type: boolean }
+        error_probable: { type: string, description: Hipótesis de error del distractor elegido }
+
+    Correccion:
+      type: object
+      required: [tipo_respuesta, opciones, explicacion, confianza, tiempo_s]
+      properties:
+        tipo_respuesta: { $ref: "#/components/schemas/TipoDeRespuesta" }
+        resultado: { type: string, enum: [Correcta, Incorrecta, No sé] }
+        opciones:
+          type: array
+          items: { $ref: "#/components/schemas/OpcionResuelta" }
+        explicacion: { type: string }
+        para_recordar: { type: string }
+        confianza: { $ref: "#/components/schemas/Confianza" }
+        tiempo_s: { type: integer }
+        competencia: { $ref: "#/components/schemas/CambioDeCompetencia" }
+
+    Intento:
+      type: object
+      required: [orden, sesion_finalizada]
+      properties:
+        orden: { type: integer }
+        sesion_finalizada: { type: boolean }
+        siguiente_orden: { type: integer }
+        correccion: { $ref: "#/components/schemas/Correccion" }
+
+    ParadaResuelta:
+      type: object
+      required: [orden, titulo, enunciado, respuesta_texto, tiempo_estimado_s, correccion]
+      properties:
+        orden: { type: integer }
+        titulo: { type: string }
+        enunciado: { type: string }
+        respuesta_texto: { type: string }
+        tiempo_estimado_s: { type: integer }
+        correccion: { $ref: "#/components/schemas/Correccion" }
+
+    ResumenDeSesion:
+      type: object
+      required: [total, correctas, incorrectas, no_se, omitidas, tiempo_total_s, tiempo_estimado_s]
+      properties:
+        total: { type: integer }
+        correctas: { type: integer }
+        incorrectas: { type: integer }
+        no_se: { type: integer }
+        omitidas: { type: integer }
+        tiempo_total_s: { type: integer }
+        tiempo_estimado_s: { type: integer }
+
+    FeedbackDeSesion:
+      type: object
+      required: [calificacion]
+      properties:
+        calificacion: { type: integer, minimum: 1, maximum: 5 }
+        comentario: { type: string, maxLength: 1000 }
+
+    Resultado:
+      type: object
+      required: [sesion_id, mision, resumen, paradas, competencias]
+      properties:
+        sesion_id: { type: string, format: uuid }
+        mision: { $ref: "#/components/schemas/Mision" }
+        resumen: { $ref: "#/components/schemas/ResumenDeSesion" }
+        paradas:
+          type: array
+          items: { $ref: "#/components/schemas/ParadaResuelta" }
+        competencias:
+          type: array
+          items: { $ref: "#/components/schemas/CambioDeCompetencia" }
+        feedback: { $ref: "#/components/schemas/FeedbackDeSesion" }
+
+    SiguienteCaso:
+      type: object
+      required: [mision, motivo, regla, probabilidad]
+      properties:
+        mision: { $ref: "#/components/schemas/Mision" }
+        motivo: { type: string }
+        regla: { type: string, enum: [error_repetido, cercana_a_tu_nivel] }
+        probabilidad: { type: integer }
+        competencia: { type: string }
+
+    IntentoDeHistorial:
+      type: object
+      required: [sesion_id, mision_titulo, paciente, orden, titulo, tipo_respuesta, confianza, tiempo_s, respondido_en]
+      properties:
+        sesion_id: { type: string, format: uuid }
+        mision_titulo: { type: string }
+        paciente: { type: string }
+        orden: { type: integer }
+        titulo: { type: string }
+        competencia_codigo: { type: string }
+        tipo_respuesta: { $ref: "#/components/schemas/TipoDeRespuesta" }
+        resultado: { type: string, enum: [Correcta, Incorrecta, No sé] }
+        confianza: { $ref: "#/components/schemas/Confianza" }
+        tiempo_s: { type: integer }
+        respondido_en: { type: string, format: date-time }
+        nivel_despues: { type: integer }
+        error_probable: { type: string }
+
+    ErrorRepetido:
+      type: object
+      required: [codigo, titulo, veces, casos]
+      properties:
+        codigo: { type: string }
+        titulo: { type: string }
+        veces: { type: integer }
+        casos:
+          type: array
+          items: { type: string }
+        para_recordar: { type: string }
+
+    DecisionDelSistema:
+      type: object
+      required: [tipo, eleccion, motivo, fecha]
+      properties:
+        tipo: { type: string, enum: [Siguiente caso, Variante] }
+        eleccion: { type: string }
+        motivo: { type: string }
+        probabilidad: { type: integer }
+        fecha: { type: string, format: date-time }
+
+    ConfianzaFrenteAAciertos:
+      type: object
+      required: [nivel, total, correctas]
+      properties:
+        nivel: { type: string, enum: [Poco, Algo, Mucho] }
+        total: { type: integer }
+        correctas: { type: integer }
+
+    AvanceDeTerritorio:
+      type: object
+      required: [territorio, mundo, completadas, total]
+      properties:
+        territorio: { $ref: "#/components/schemas/Referencia" }
+        mundo: { type: string }
+        completadas: { type: integer }
+        total: { type: integer }
+
+    ResumenDeProgreso:
+      type: object
+      required: [respuestas, correctas, incorrectas, no_se, tiempo_medio_s, tiempo_estimado_medio_s, muy_seguro_y_erro]
+      properties:
+        respuestas: { type: integer }
+        correctas: { type: integer }
+        incorrectas: { type: integer }
+        no_se: { type: integer }
+        tiempo_medio_s: { type: integer }
+        tiempo_estimado_medio_s: { type: integer }
+        muy_seguro_y_erro: { type: integer }
+
+    Progreso:
+      type: object
+      required: [resumen, avance, competencias, historial, confianza, errores, decisiones]
+      properties:
+        resumen: { $ref: "#/components/schemas/ResumenDeProgreso" }
+        avance:
+          type: array
+          items: { $ref: "#/components/schemas/AvanceDeTerritorio" }
+        competencias:
+          type: array
+          items: { $ref: "#/components/schemas/Competencia" }
+        historial:
+          type: array
+          items: { $ref: "#/components/schemas/IntentoDeHistorial" }
+        confianza:
+          type: array
+          items: { $ref: "#/components/schemas/ConfianzaFrenteAAciertos" }
+        errores:
+          type: array
+          items: { $ref: "#/components/schemas/ErrorRepetido" }
+        decisiones:
+          type: array
+          items: { $ref: "#/components/schemas/DecisionDelSistema" }
+
+    Hallazgo:
+      type: object
+      required: [severidad, hoja, fila, columna, regla, clave, mensaje]
+      properties:
+        severidad: { type: string, enum: [BLOQUEA, AVISO] }
+        hoja: { type: string }
+        fila: { type: integer }
+        columna: { type: string }
+        regla: { type: string, description: "K01…K31, ESTRUCTURA, FORMATO, OBLIGATORIO o ENTORNO" }
+        clave: { type: string }
+        mensaje: { type: string }
+
+    ConteoDeTabla:
+      type: object
+      required: [tabla, leidas, creadas, actualizadas, sin_cambios, omitidas]
+      properties:
+        tabla: { type: string }
+        leidas: { type: integer }
+        creadas: { type: integer }
+        actualizadas: { type: integer }
+        sin_cambios: { type: integer }
+        omitidas: { type: integer }
+
+    Importacion:
+      type: object
+      required: [id, archivo, entorno, modo, estado, mensaje, bloqueos, avisos, creado_en, tablas, hallazgos]
+      properties:
+        id: { type: string, format: uuid }
+        archivo: { type: string }
+        entorno: { type: string, enum: [demo, prod] }
+        modo: { type: string, enum: [validar, cargar] }
+        estado: { type: string, enum: [Sin bloqueos, Con bloqueos, Cargada, Fallida] }
+        mensaje: { type: string }
+        bloqueos: { type: integer }
+        avisos: { type: integer }
+        creado_en: { type: string, format: date-time }
+        tablas:
+          type: array
+          items: { $ref: "#/components/schemas/ConteoDeTabla" }
+        hallazgos:
+          type: array
+          items: { $ref: "#/components/schemas/Hallazgo" }
+
+    Importaciones:
+      type: object
+      required: [importaciones]
+      properties:
+        importaciones:
+          type: array
+          items: { $ref: "#/components/schemas/Importacion" }

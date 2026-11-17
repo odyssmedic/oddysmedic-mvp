@@ -292,3 +292,37 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   precisamente para distinguir mostrar de responder. El pseudocódigo dice «INTENTO: solo se agrega»; se
   respeta en lo que importa: una respuesta registrada nunca se modifica.
 - **Alternativas:** guardar el momento de mostrado en memoria del servidor (se pierde al reiniciar).
+
+### D-24 · ⚠ La corrección respeta `feedback_aprendizaje` de cada misión
+
+- **Qué:** en una misión «Tras confirmar», la respuesta de cada intento trae la corrección. En una misión
+  «Al finalizar», el intento solo dice «registrado»; la corrección completa llega con el resultado. Mientras
+  esa sesión siga abierta, ni la ruta, ni la parada ya respondida, ni el progreso revelan si se acertó.
+- **Por qué:** es un campo del banco y **33 de las 34 misiones son «Al finalizar»**; solo la de Elena corrige
+  tras cada respuesta. El front de demo corregía siempre al instante.
+- **Consecuencia visible:** con el banco real, casi todas las misiones muestran «Respuesta registrada» y dan
+  la corrección al final. Si el equipo médico prefiere corrección inmediata, basta con cambiar esa columna
+  en MISIONES.
+
+### D-25 · Las paradas se entregan en orden
+
+- **Qué:** `GET /api/sesiones/{id}/paradas/{orden}` responde 409 si la parada anterior aún no se respondió.
+- **Por qué:** una parada posterior suele dar por sabida la respuesta de la anterior («Confirmado el
+  diagnóstico, ¿qué tratamiento…?»). Entregarla antes sería filtrar esa respuesta.
+
+### D-26 · Los servicios devuelven DTO
+
+- **Qué:** los servicios de lectura (`CatalogoService`, `SesionService`) arman directamente los objetos de
+  `internal/dto`; el controller solo lee la petición y escribe la respuesta.
+- **Por qué:** evita una tercera familia de estructuras (modelo de lectura → «vista» → DTO) y su código de
+  copia. Sigue habiendo dos barreras de visibilidad: `model/visible.go` y `dto/dto.go` no tienen campos
+  para los datos privados.
+- **Alternativas:** que el servicio devuelva modelos y el controller los convierta (más «puro», el doble de
+  estructuras).
+
+### D-27 · `openapi.yaml` se comprueba contra el código
+
+- **Qué:** una prueba de Go (`internal/dto/openapi_test.go`) falla si un esquema de `docs/openapi.yaml` y
+  su estructura en `dto.go` no tienen los mismos campos y los mismos obligatorios.
+- **Por qué:** el front genera su cliente tipado desde el YAML; sin esta prueba podrían separarse sin que
+  nadie lo note.
