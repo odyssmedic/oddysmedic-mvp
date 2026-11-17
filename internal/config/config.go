@@ -1,0 +1,175 @@
+// Paquete config: la configuración de la aplicación.
+//
+// Capa: configuración.
+// Responsabilidad: leer las variables de entorno UNA vez al arrancar, validarlas y
+// entregarlas como una estructura con tipos. El resto del código nunca llama a os.Getenv.
+//
+// Equivalente en Java/Spring: una clase @ConfigurationProperties que se llena desde
+// application.properties o desde variables de entorno.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+// Valores por defecto. Están aquí con nombre para que no haya números ni textos sueltos.
+const (
+	puertoPorDefecto     = "8080"
+	entornoPorDefecto    = EntornoDemo
+	origenCORSPorDefecto = "http://localhost:5173"
+	megasExcelPorDefecto = 20
+	bytesPorMega         = 1 << 20 // 1 048 576: desplazar 1 veinte bits a la izquierda es 2^20
+	migrarPorDefecto     = true
+	variableBaseDeDatos  = "DATABASE_URL"
+	variablePuerto       = "PUERTO"
+	variableEntorno      = "ENTORNO"
+	variableOrigenesCORS = "ORIGENES_CORS"
+	variableMigrar       = "MIGRAR_AL_INICIAR"
+	variableMegasExcel   = "TAMANO_MAXIMO_EXCEL_MB"
+	separadorDeOrigenes  = ","
+)
+
+// Entornos válidos. Deciden qué contenido se puede cargar (regla 6 del importador):
+// en demo entra todo; en prod, solo lo validado y que no sea de demostración.
+const (
+	EntornoDemo = "demo"
+	EntornoProd = "prod"
+)
+
+// Config reúne todo lo que la aplicación necesita saber de su entorno.
+type Config struct {
+	// URLBaseDeDatos es la cadena de conexión a PostgreSQL (postgres://usuario:clave@host:puerto/base).
+	URLBaseDeDatos string
+	// Puerto en el que escucha el servidor HTTP.
+	Puerto string
+	// Entorno por defecto de la API: "demo" o "prod".
+	Entorno string
+	// OrigenesCORS son las direcciones del front que pueden llamar a la API desde un navegador.
+	OrigenesCORS []string
+	// MigrarAlIniciar indica si la API aplica las migraciones pendientes al arrancar.
+	MigrarAlIniciar bool
+	// BytesMaximosExcel es el tamaño máximo del .xlsx que acepta la pantalla de carga.
+	BytesMaximosExcel int64
+}
+
+// Cargar lee las variables de entorno y devuelve la configuración validada.
+//
+// No recibe parámetros: su única entrada es el entorno del proceso.
+// Devuelve la configuración lista para usar.
+// Errores: falta DATABASE_URL, el entorno no es "demo" ni "prod", o un número o booleano
+// está mal escrito. El mensaje dice qué variable corregir.
+// Existe para fallar al arrancar con un mensaje claro, y no a media petición.
+func Cargar() (Config, error) {
+	cfg := Config{
+		URLBaseDeDatos: os.Getenv(variableBaseDeDatos),
+		Puerto:         valorO(variablePuerto, puertoPorDefecto),
+		Entorno:        valorO(variableEntorno, entornoPorDefecto),
+		OrigenesCORS:   separarLista(valorO(variableOrigenesCORS, origenCORSPorDefecto)),
+	}
+
+	if cfg.URLBaseDeDatos == "" {
+		return Config{}, fmt.Errorf("falta la variable de entorno %s (cadena de conexión a PostgreSQL)", variableBaseDeDatos)
+	}
+	if err := ValidarEntorno(cfg.Entorno); err != nil {
+		return Config{}, fmt.Errorf("variable %s: %w", variableEntorno, err)
+	}
+
+	migrar, err := booleanoO(variableMigrar, migrarPorDefecto)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.MigrarAlIniciar = migrar
+
+	megas, err := enteroO(variableMegasExcel, megasExcelPorDefecto)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.BytesMaximosExcel = int64(megas) * bytesPorMega
+
+	return cfg, nil
+}
+
+// ValidarEntorno comprueba que un entorno sea uno de los dos permitidos.
+//
+// Parámetro: entorno, el texto recibido ("demo", "prod" u otro).
+// Devuelve nil si es válido.
+// Errores: cualquier otro valor.
+// Existe porque el entorno llega de tres sitios (variable, CLI y formulario web) y los tres
+// deben aceptar exactamente lo mismo.
+func ValidarEntorno(entorno string) error {
+	if entorno != EntornoDemo && entorno != EntornoProd {
+		return fmt.Errorf("el entorno debe ser %q o %q, y llegó %q", EntornoDemo, EntornoProd, entorno)
+	}
+	return nil
+}
+
+// valorO devuelve el valor de una variable de entorno, o el valor por defecto si está vacía.
+//
+// Parámetros: nombre de la variable y su valor por defecto.
+// Devuelve el texto a usar. No da errores.
+// Existe para no repetir el mismo `if` por cada variable opcional.
+func valorO(nombre, porDefecto string) string {
+	if valor := strings.TrimSpace(os.Getenv(nombre)); valor != "" {
+		return valor
+	}
+	return porDefecto
+}
+
+// booleanoO lee una variable de entorno como verdadero o falso.
+//
+// Parámetros: nombre de la variable y su valor por defecto.
+// Devuelve el booleano leído, o el de por defecto si la variable no existe.
+// Errores: el texto no es un booleano reconocible (true, false, 1, 0...).
+// Existe para que un "ture" mal escrito detenga el arranque en vez de leerse como falso.
+func booleanoO(nombre string, porDefecto bool) (bool, error) {
+	texto := strings.TrimSpace(os.Getenv(nombre))
+	if texto == "" {
+		return porDefecto, nil
+	}
+	valor, err := strconv.ParseBool(texto)
+	if err != nil {
+		// %w envuelve el error original: quien lo reciba puede ver la causa con errors.Is /
+		// errors.As. En Java sería `new IllegalArgumentException(mensaje, causa)`.
+		return false, fmt.Errorf("variable %s: %q no es verdadero ni falso: %w", nombre, texto, err)
+	}
+	return valor, nil
+}
+
+// enteroO lee una variable de entorno como número entero positivo.
+//
+// Parámetros: nombre de la variable y su valor por defecto.
+// Devuelve el entero leído, o el de por defecto si la variable no existe.
+// Errores: el texto no es un número, o es cero o negativo.
+// Existe por la misma razón que booleanoO: fallar pronto y con un mensaje útil.
+func enteroO(nombre string, porDefecto int) (int, error) {
+	texto := strings.TrimSpace(os.Getenv(nombre))
+	if texto == "" {
+		return porDefecto, nil
+	}
+	valor, err := strconv.Atoi(texto)
+	if err != nil {
+		return 0, fmt.Errorf("variable %s: %q no es un número entero: %w", nombre, texto, err)
+	}
+	if valor <= 0 {
+		return 0, fmt.Errorf("variable %s: debe ser mayor que cero y llegó %d", nombre, valor)
+	}
+	return valor, nil
+}
+
+// separarLista convierte "a, b,c" en ["a", "b", "c"], sin espacios ni elementos vacíos.
+//
+// Parámetro: el texto con elementos separados por comas.
+// Devuelve la lista limpia (vacía si el texto no tenía nada).
+// Existe para aceptar varios orígenes CORS en una sola variable de entorno.
+func separarLista(texto string) []string {
+	var lista []string
+	for _, parte := range strings.Split(texto, separadorDeOrigenes) {
+		if limpio := strings.TrimSpace(parte); limpio != "" {
+			lista = append(lista, limpio)
+		}
+	}
+	return lista
+}

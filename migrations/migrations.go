@@ -1,53 +1,29 @@
-// Package migrations aplica archivos SQL una sola vez dentro de transacciones.
+// Paquete migrations: el SQL versionado del esquema (DER v2).
+//
+// Capa: infraestructura de base de datos.
+// Responsabilidad: empaquetar los archivos .sql DENTRO del ejecutable, para que la API y el
+// importador puedan crear o actualizar el esquema sin depender de archivos sueltos en disco.
+//
+// Equivalente en Java/Spring: la carpeta `src/main/resources/db/migration` de Flyway, que
+// también viaja dentro del .jar.
+//
+// Convención de nombres (la de golang-migrate):
+//
+//	000001_nombre.up.sql    aplica el cambio
+//	000001_nombre.down.sql  lo deshace
+//
+// Para agregar una tabla o columna se crea una pareja NUEVA con el siguiente número. Una
+// migración ya aplicada en algún entorno no se edita nunca.
 package migrations
 
-import (
-	"context"
-	"database/sql"
-	"embed"
-	"fmt"
-	"sort"
-)
+import "embed"
 
-//go:embed content/*.sql learning/*.sql
-var files embed.FS
-
-func Apply(ctx context.Context, db *sql.DB, service string) error {
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(812904)`); err != nil {
-		return err
-	}
-	if _, err = tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
-		return err
-	}
-	entries, err := files.ReadDir(service)
-	if err != nil {
-		return err
-	}
-	names := []string{}
-	for _, f := range entries {
-		names = append(names, f.Name())
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		var exists bool
-		if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$1)`, name).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
-			continue
-		}
-		data, _ := files.ReadFile(service + "/" + name)
-		if _, err = tx.ExecContext(ctx, string(data)); err != nil {
-			return fmt.Errorf("migration %s: %w", name, err)
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO schema_migrations(version) VALUES($1)`, name); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
-}
+// Archivos contiene todos los .sql de esta carpeta.
+//
+// Propio de Go: la directiva `//go:embed` (un comentario especial, sin espacio tras las
+// barras) hace que el compilador copie esos archivos dentro del binario. embed.FS se usa
+// como un sistema de archivos de solo lectura. En Java sería leer un recurso del classpath
+// con getResourceAsStream.
+//
+//go:embed *.sql
+var Archivos embed.FS

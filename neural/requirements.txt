@@ -1,2 +1,0 @@
-# Instalar con el índice CPU: la demo no requiere GPU ni CUDA.
-torch==2.9.1

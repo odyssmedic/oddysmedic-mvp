@@ -1,12 +1,26 @@
-FROM golang:1.27.1-alpine AS build
+# Imagen de la API de OddysMedic, en dos etapas.
+#
+# Etapa 1 (compilar): una imagen con el compilador de Go produce el ejecutable.
+# Etapa 2 (ejecutar): una imagen mínima que solo lleva ese ejecutable.
+# Así la imagen final pesa pocos megas y no contiene ni el código fuente ni el compilador.
+
+FROM golang:1.27-alpine AS compilar
 WORKDIR /app
+
+# Primero solo los archivos de dependencias: Docker guarda esta capa en caché y no vuelve a
+# descargar los módulos mientras go.mod y go.sum no cambien.
 COPY go.mod go.sum ./
 RUN go mod download
+
 COPY . .
-ARG SERVICE
-RUN CGO_ENABLED=0 go build -trimpath -o /service ./cmd/${SERVICE}
+# CGO_ENABLED=0 produce binarios estáticos, que corren en Alpine sin librerías adicionales.
+RUN CGO_ENABLED=0 go build -trimpath -o /salida/api ./cmd/api
+
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates wget && adduser -D -u 10001 odyss
-COPY --from=build /service /service
-USER odyss
-ENTRYPOINT ["/service"]
+# ca-certificates: para conexiones TLS a una base remota. wget: lo usa el healthcheck.
+RUN apk add --no-cache ca-certificates wget && adduser -D -u 10001 oddys
+COPY --from=compilar /salida/api /usr/local/bin/api
+# El proceso no corre como root.
+USER oddys
+EXPOSE 8080
+ENTRYPOINT ["api"]
