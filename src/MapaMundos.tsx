@@ -1,6 +1,7 @@
 // Mapas de islas isométricas: una isla por mundo (especialidad) o por territorio.
 // Solo la isla disponible se puede abrir. Los nombres son públicos: nunca un tema ni un diagnóstico.
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useNavigate } from "react-router";
 import {
   MUNDOS,
   TERRITORIOS,
@@ -323,6 +324,8 @@ function IslaMapa({
 }) {
   const disponible = isla.estado === "disponible";
   const tipId = useId();
+  // Navegación de la SPA: cambia la ruta sin recargar el documento.
+  const navigate = useNavigate();
   const estilo = {
     "--x": isla.pos.x,
     "--y": isla.pos.y,
@@ -343,7 +346,7 @@ function IslaMapa({
         onBlur={disponible ? undefined : () => onTip(null)}
         onClick={() => {
           if (disponible && isla.ruta) {
-            window.location.assign(isla.ruta);
+            navigate(isla.ruta);
           } else if (!disponible) {
             onTip(isla.id, true);
           }

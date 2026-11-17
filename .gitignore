@@ -22,3 +22,7 @@ logs/
 
 # Binarios de Impeccable: se quedan en disco, git no los sigue.
 /.claude/skills/impeccable/scripts/bin/
+
+# Pruebas Playwright
+test-results/
+playwright-report/

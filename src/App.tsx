@@ -1,5 +1,7 @@
 import {
+  createContext,
   Fragment,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -8,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import {
   applyAnswer,
   closestToTarget,
@@ -68,13 +71,26 @@ import {
 } from "./worstCase";
 
 // Solo en desarrollo y solo si la URL lo pide: una demo normal no ve ni el selector ni estos datos.
-const devDataParam = import.meta.env.DEV
-  ? new URLSearchParams(window.location.search).get("data")
-  : null;
+// El parámetro se recuerda durante la pestaña: al navegar sin recargar la URL ya no lleva `?data=`,
+// y sin esto una recarga manual en otra ruta volvería a los datos normales.
+function readDevDataParam() {
+  if (!import.meta.env.DEV) return null;
+  const fromUrl = new URLSearchParams(window.location.search).get("data");
+  try {
+    if (fromUrl) sessionStorage.setItem("dev-data", fromUrl);
+    return fromUrl ?? sessionStorage.getItem("dev-data");
+  } catch {
+    return fromUrl;
+  }
+}
+
+const devDataParam = readDevDataParam();
 const useWorstCase = devDataParam === "worst";
 const devProgress = import.meta.env.DEV ? progressFixture(devDataParam) : null;
 const baseDecisions = devProgress ?? seededDecisions;
 
+// Único sitio donde un enlace recarga a propósito: cambiar de juego de datos vuelve a evaluar las
+// constantes de este módulo. Es una herramienta de desarrollo y no existe en el build de producción.
 function DevDataToggle() {
   if (!devDataParam) return null;
   return (
@@ -223,9 +239,9 @@ function SpecialtyCard({
   );
   // Solo la especialidad disponible lleva a algún sitio; las demás dicen «Muy pronto».
   return active ? (
-    <a className="specialty-card active" href="/inicio">
+    <Link className="specialty-card active" to="/inicio">
       {content}
-    </a>
+    </Link>
   ) : (
     <article className="specialty-card">{content}</article>
   );
@@ -233,19 +249,23 @@ function SpecialtyCard({
 
 function ButtonLink({ children, secondary = false }: { children: ReactNode; secondary?: boolean }) {
   return (
-    <a className={`button-link ${secondary ? "secondary" : ""}`} href="/inicio">
+    <Link className={`button-link ${secondary ? "secondary" : ""}`} to="/inicio">
       {children}
-    </a>
+    </Link>
   );
 }
 
-function resetDemo() {
-  sessionStorage.clear();
-  window.location.reload();
+// «Reiniciar demo» ya no recarga la página: borra el estado guardado y pide a App que vuelva a montar
+// las pantallas (cambia su `key`). Los componentes reciben la función por contexto.
+const ResetDemoContext = createContext<() => void>(() => {});
+
+function useResetDemo() {
+  return useContext(ResetDemoContext);
 }
 
 // Menú desplegable, no un role="menu": sus enlaces y botones se recorren con Tab y Escape lo cierra.
 function AccountMenu({ compact = false }: { compact?: boolean }) {
+  const resetDemo = useResetDemo();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -299,11 +319,11 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         </svg>
       </button>
       <div className={`account-menu ${open ? "open" : ""}`} id={menuId}>
-        <a href="/progreso">Mi progreso</a>
+        <Link to="/progreso">Mi progreso</Link>
         <button onClick={resetDemo} type="button">
           Reiniciar demo
         </button>
-        <a href="/">Salir</a>
+        <Link to="/">Salir</Link>
       </div>
     </div>
   );
@@ -319,26 +339,26 @@ function LoggedTopbar({ current }: { current?: "inicio" | "explorar" | "progreso
   return (
     <header className="topbar logged-topbar">
       <div className="nav-content">
-        <a href="/inicio" aria-label="Ir al inicio">
+        <Link to="/inicio" aria-label="Ir al inicio">
           <CompassLogo />
-        </a>
+        </Link>
         <nav aria-label="Navegación principal" className="logged-nav">
           {links.map((link) => (
-            <a
+            <Link
               aria-current={current === link.id ? "page" : undefined}
               className={current === link.id ? "active" : ""}
-              href={link.href}
+              to={link.href}
               key={link.id}
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="topbar-right">
-          <a className="territory-chip" href={RUTA_ENDOCRINOLOGIA}>
+          <Link className="territory-chip" to={RUTA_ENDOCRINOLOGIA}>
             <span aria-hidden="true" />
             Endocrinología
-          </a>
+          </Link>
           <AccountMenu />
         </div>
       </div>
@@ -484,10 +504,10 @@ function RecentCase({ title, patient, portrait, decisions, href, linkLabel }: Re
           <ClockIcon />
           {formatDuration(summary.seconds)}
         </span>
-        <a className="recent-link" href={href}>
+        <Link className="recent-link" to={href}>
           {linkLabel}
           <ArrowRightIcon />
-        </a>
+        </Link>
       </div>
     </article>
   );
@@ -540,10 +560,10 @@ function TuRecorrido({ history }: { history: Decision[] }) {
         {completadas} de {total} {total === 1 ? "misión" : "misiones"}
       </p>
       <div className="progress-link-wrap">
-        <a className="progress-link" href={RUTA_MEDICINA_INTERNA}>
+        <Link className="progress-link" to={RUTA_MEDICINA_INTERNA}>
           Ver mapa
           <ArrowRightIcon />
-        </a>
+        </Link>
       </div>
     </section>
   );
@@ -605,9 +625,9 @@ function StudentHome() {
             {recommended ? (
               <span className="next-case-soon">Disponible muy pronto</span>
             ) : (
-              <a className="button-link next-case-button" href="/caso/elena">
+              <Link className="button-link next-case-button" to="/caso/elena">
                 Empezar caso
-              </a>
+              </Link>
             )}
           </div>
           <div className="case-rationale">
@@ -630,10 +650,10 @@ function StudentHome() {
               <Competency competency={competency} key={competency.id} />
             ))}
             <div className="progress-link-wrap">
-              <a className="progress-link" href="/progreso">
+              <Link className="progress-link" to="/progreso">
                 Ver todo mi progreso
                 <ArrowRightIcon />
-              </a>
+              </Link>
             </div>
           </aside>
           <TuRecorrido history={history} />
@@ -717,13 +737,13 @@ function ElenaCaseIntro() {
             </div>
           </div>
           <div className="case-start">
-            <a
+            <Link
               className="button-link case-start-button"
-              href="/caso/elena/jugar"
+              to="/caso/elena/jugar"
               onClick={startCase}
             >
               Empezar caso
-            </a>
+            </Link>
             <ul className="case-meta">
               <li>
                 <ClockIcon />
@@ -734,9 +754,9 @@ function ElenaCaseIntro() {
                 {elenaStops.length} paradas
               </li>
             </ul>
-            <a className="case-start-back" href="/inicio">
+            <Link className="case-start-back" to="/inicio">
               Volver al inicio
-            </a>
+            </Link>
           </div>
         </header>
         <div className="case-details">
@@ -1082,12 +1102,12 @@ function FocusTopbar() {
   return (
     <header className="focus-topbar">
       <div className="focus-nav">
-        <a href="/inicio" aria-label="Ir al inicio">
+        <Link to="/inicio" aria-label="Ir al inicio">
           <CompassLogo />
-        </a>
+        </Link>
         <span title={elenaPatient.caseTitle}>{elenaPatient.caseTitle}</span>
         <div className="focus-actions">
-          <a href="/inicio">Salir</a>
+          <Link to="/inicio">Salir</Link>
           <AccountMenu compact />
         </div>
       </div>
@@ -1648,13 +1668,13 @@ function ElenaCasePlay({ plan }: { plan: CasePlan }) {
                     <span>Con esto ajustamos tu nivel en {data.competency}.</span>
                   </div>
                   {stop === 2 ? (
-                    <a
+                    <Link
                       className="button-link next-stop-button"
-                      href="/caso/elena/resultado"
+                      to="/caso/elena/resultado"
                       ref={nextActionRef}
                     >
                       Ver resultado
-                    </a>
+                    </Link>
                   ) : (
                     <button
                       className="next-stop-button"
@@ -2006,12 +2026,12 @@ function ElenaCaseResult() {
                 %.
               </p>
             )}
-            <a className="result-next-button" href="/inicio">
+            <Link className="result-next-button" to="/inicio">
               Empezar siguiente caso
-            </a>
-            <a className="result-home-link" href="/inicio">
+            </Link>
+            <Link className="result-home-link" to="/inicio">
               Volver al inicio
-            </a>
+            </Link>
           </aside>
         </div>
       </main>
@@ -2630,6 +2650,7 @@ function ProgressMetrics({
 }
 
 function ProgressPage() {
+  const resetDemo = useResetDemo();
   const [showCalculation, setShowCalculation] = useState(false);
   const answers = readElenaAnswers();
   const plan = readCasePlan();
@@ -2860,20 +2881,20 @@ function MissionCard({
           )}
           <div className="mission-action">
             {isElena && !finished ? (
-              <a
+              <Link
                 className={`button-link ${state === "recommended" ? "next-case-button" : "case-start-button"}`}
-                href="/caso/elena"
+                to="/caso/elena"
               >
                 Empezar caso
-              </a>
+              </Link>
             ) : isElena ? (
               <>
-                <a className="button-link case-start-button" href="/caso/elena/resultado">
+                <Link className="button-link case-start-button" to="/caso/elena/resultado">
                   Ver resultado
-                </a>
-                <a className="mission-link" href="/caso/elena">
+                </Link>
+                <Link className="mission-link" to="/caso/elena">
                   Volver a jugar
-                </a>
+                </Link>
               </>
             ) : (
               <button className="mission-soon" disabled type="button">
@@ -2896,9 +2917,13 @@ function Migas({ niveles }: { niveles: Nivel[] }) {
   return (
     <div className="migas">
       {anterior?.href && (
-        <a aria-label={`Volver a ${anterior.nombre}`} className="migas-volver" href={anterior.href}>
+        <Link
+          aria-label={`Volver a ${anterior.nombre}`}
+          className="migas-volver"
+          to={anterior.href}
+        >
           <ArrowLeftIcon />
-        </a>
+        </Link>
       )}
       <nav aria-label="Ruta de navegación">
         <ol>
@@ -2907,7 +2932,7 @@ function Migas({ niveles }: { niveles: Nivel[] }) {
               {index === niveles.length - 1 || !nivel.href ? (
                 <strong aria-current="page">{nivel.nombre}</strong>
               ) : (
-                <a href={nivel.href}>{nivel.nombre}</a>
+                <Link to={nivel.href}>{nivel.nombre}</Link>
               )}
             </li>
           ))}
@@ -3007,10 +3032,27 @@ function TerritoriesPage() {
   );
 }
 
-function Redirect({ to }: { to: string }) {
+// Las dos pantallas que dependen del estado del caso se resuelven al entrar en la ruta.
+function PlayRouteGuard() {
+  const plan = readCasePlan();
+  return plan ? <ElenaCasePlay plan={plan} /> : <Navigate replace to="/caso/elena" />;
+}
+
+function ResultRouteGuard() {
+  return isCaseFinished(readElenaAnswers()) ? (
+    <ElenaCaseResult />
+  ) : (
+    <Navigate replace to="/caso/elena" />
+  );
+}
+
+// Al cambiar de ruta: título del documento y scroll arriba, como hacía antes la recarga completa.
+function RouteEffects() {
+  const { pathname } = useLocation();
   useEffect(() => {
-    window.location.replace(to);
-  }, [to]);
+    document.title = routeTitles[pathname] ?? "OddysMedic";
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return null;
 }
 
@@ -3025,51 +3067,14 @@ const routeTitles: Record<string, string> = {
   "/caso/elena/resultado": "Resultado: Consulta por cansancio · OddysMedic",
 };
 
-export default function App() {
-  useEffect(() => {
-    document.title = routeTitles[window.location.pathname] ?? "OddysMedic";
-  }, []);
-
-  if (window.location.pathname === "/inicio") {
-    return <StudentHome />;
-  }
-
-  if (window.location.pathname === "/explorar") {
-    return <WorldsPage />;
-  }
-
-  if (window.location.pathname === RUTA_MEDICINA_INTERNA) {
-    return <TerritoriesPage />;
-  }
-
-  if (window.location.pathname === RUTA_ENDOCRINOLOGIA) {
-    return <MissionsPage />;
-  }
-
-  if (window.location.pathname === "/progreso") {
-    return <ProgressPage />;
-  }
-
-  if (window.location.pathname === "/caso/elena") {
-    return <ElenaCaseIntro />;
-  }
-
-  if (window.location.pathname === "/caso/elena/jugar") {
-    const plan = readCasePlan();
-    return plan ? <ElenaCasePlay plan={plan} /> : <Redirect to="/caso/elena" />;
-  }
-
-  if (window.location.pathname === "/caso/elena/resultado") {
-    return isCaseFinished(readElenaAnswers()) ? <ElenaCaseResult /> : <Redirect to="/caso/elena" />;
-  }
-
+function LandingPage() {
   return (
     <main>
       <header className="topbar">
         <div className="nav-content">
-          <a href="/" aria-label="Ir al inicio">
+          <Link to="/" aria-label="Ir al inicio">
             <CompassLogo />
-          </a>
+          </Link>
           <nav aria-label="Navegación principal">
             <a href="#casos">Casos</a>
             <a href="#como-funciona">Cómo funciona</a>
@@ -3118,5 +3123,33 @@ export default function App() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function App() {
+  // Cambiar esta clave vuelve a montar todas las pantallas: así «Reiniciar demo» no necesita recargar.
+  const [demoVersion, setDemoVersion] = useState(0);
+  const resetDemo = () => {
+    sessionStorage.clear();
+    setDemoVersion((version) => version + 1);
+  };
+
+  return (
+    <ResetDemoContext.Provider value={resetDemo}>
+      <RouteEffects />
+      <Routes key={demoVersion}>
+        <Route element={<LandingPage />} path="/" />
+        <Route element={<StudentHome />} path="/inicio" />
+        <Route element={<WorldsPage />} path={RUTA_MUNDOS} />
+        <Route element={<TerritoriesPage />} path={RUTA_MEDICINA_INTERNA} />
+        <Route element={<MissionsPage />} path={RUTA_ENDOCRINOLOGIA} />
+        <Route element={<ProgressPage />} path="/progreso" />
+        <Route element={<ElenaCaseIntro />} path="/caso/elena" />
+        <Route element={<PlayRouteGuard />} path="/caso/elena/jugar" />
+        <Route element={<ResultRouteGuard />} path="/caso/elena/resultado" />
+        {/* Una ruta desconocida vuelve a la portada, como antes. */}
+        <Route element={<Navigate replace to="/" />} path="*" />
+      </Routes>
+    </ResetDemoContext.Provider>
   );
 }
