@@ -1,0 +1,480 @@
+// Paquete dto: los objetos de entrada y salida de la API.
+//
+// Capa: contrato HTTP (≈ las clases DTO / record de Java que se devuelven desde un
+// @RestController).
+// Responsabilidad: definir, campo por campo, el JSON que la API recibe y devuelve. Es el
+// espejo en Go de docs/openapi.yaml: si cambias uno, cambia el otro.
+//
+// Reglas de este paquete:
+//
+//   - Los nombres JSON van en español y con guion bajo, igual que las columnas del DER
+//     (titulo_publico, es_correcta).
+//   - Un campo puntero con `omitempty` desaparece del JSON cuando no tiene valor.
+//   - CONTRATO DE VISIBILIDAD: aquí no existe ningún campo para interpretacion_dato,
+//     rol_problema, tema_codigo, objetivo, titulo_interno ni notas. Y `es_correcta` solo
+//     existe en OpcionResuelta, que el servidor envía después de responder.
+//
+// Propio de Go: el texto entre comillas invertidas tras cada campo es una «etiqueta». El
+// paquete encoding/json la lee para saber cómo llamar al campo en el JSON. Equivale a
+// @JsonProperty de Jackson.
+package dto
+
+import "time"
+
+// --- Errores ---
+
+// Error es el cuerpo de toda respuesta de error.
+type Error struct {
+	// Codigo es estable y lo puede usar el front: no_encontrado, conflicto, validacion...
+	Codigo string `json:"codigo"`
+	// Mensaje está escrito para mostrarse a una persona.
+	Mensaje string `json:"mensaje"`
+	// Campo dice qué dato falló, solo en los errores de validación.
+	Campo string `json:"campo,omitempty"`
+}
+
+// --- Estudiante ---
+
+// Estudiante es la respuesta de POST /api/estudiantes.
+type Estudiante struct {
+	ID string `json:"id"`
+}
+
+// --- Navegación: mundos, territorios y misiones ---
+
+// Mundo es un mundo del mapa.
+type Mundo struct {
+	Codigo      string `json:"codigo"`
+	Nombre      string `json:"nombre"`
+	Estado      string `json:"estado"` // Disponible o Próximamente
+	Territorios int    `json:"territorios"`
+	Misiones    int    `json:"misiones"`
+}
+
+// Mundos es la respuesta de GET /api/mundos.
+type Mundos struct {
+	Mundos []Mundo `json:"mundos"`
+}
+
+// Territorio es un territorio del mapa.
+type Territorio struct {
+	Codigo   string  `json:"codigo"`
+	Nombre   string  `json:"nombre"`
+	Estado   string  `json:"estado"`
+	Icono    *string `json:"icono,omitempty"`
+	Misiones int     `json:"misiones"`
+}
+
+// Referencia nombra un mundo o un territorio en las migas de navegación.
+type Referencia struct {
+	Codigo string `json:"codigo"`
+	Nombre string `json:"nombre"`
+}
+
+// Territorios es la respuesta de GET /api/mundos/{codigo}/territorios.
+type Territorios struct {
+	Mundo       Referencia   `json:"mundo"`
+	Territorios []Territorio `json:"territorios"`
+}
+
+// Paciente son los datos del paciente que se pueden mostrar antes de empezar la misión.
+// Solo `alias` viene siempre; el resto depende de la lista blanca.
+type Paciente struct {
+	Alias               string   `json:"alias"`
+	Edad                *float64 `json:"edad,omitempty"`
+	UnidadEdad          *string  `json:"unidad_edad,omitempty"`
+	Sexo                *string  `json:"sexo,omitempty"`
+	MotivoConsulta      *string  `json:"motivo_consulta,omitempty"`
+	ContextoAsistencial *string  `json:"contexto_asistencial,omitempty"`
+}
+
+// Mision es una misión en la lista de un territorio o como siguiente caso.
+type Mision struct {
+	ID              string   `json:"id"`
+	Codigo          string   `json:"codigo"`
+	TituloPublico   string   `json:"titulo_publico"`
+	Paciente        Paciente `json:"paciente"`
+	Paradas         int      `json:"paradas"`
+	TiempoEstimadoS int      `json:"tiempo_estimado_s"`
+	NivelProgresion int      `json:"nivel_progresion"`
+	// Estado para este alumno: Completada, Recomendada o Disponible.
+	Estado string `json:"estado"`
+	// Motivo explica por qué se recomienda; solo viene si el estado es Recomendada.
+	Motivo string `json:"motivo,omitempty"`
+	// UltimaSesionID permite abrir el resultado de la última vez que la jugó.
+	UltimaSesionID *string `json:"ultima_sesion_id,omitempty"`
+	// Marcas es el resultado de cada parada de esa última sesión.
+	Marcas     []string   `json:"marcas"`
+	Territorio Referencia `json:"territorio"`
+	Mundo      Referencia `json:"mundo"`
+}
+
+// Misiones es la respuesta de GET /api/territorios/{codigo}/misiones.
+type Misiones struct {
+	Territorio Referencia `json:"territorio"`
+	Mundo      Referencia `json:"mundo"`
+	Misiones   []Mision   `json:"misiones"`
+}
+
+// ParadaDeRuta es un paso de la misión en la ruta que se dibuja en pantalla.
+type ParadaDeRuta struct {
+	Orden  int    `json:"orden"`
+	Titulo string `json:"titulo"` // Diagnóstico, Tratamiento, Seguimiento...
+	// Estado: respondida, actual o pendiente.
+	Estado string `json:"estado"`
+	// Resultado de la parada. Solo viene cuando la corrección ya puede mostrarse.
+	Resultado *string `json:"resultado,omitempty"`
+}
+
+// MisionDetalle es la respuesta de GET /api/misiones/{id}: la ficha antes de empezar.
+type MisionDetalle struct {
+	Mision       Mision         `json:"mision"`
+	Paradas      []ParadaDeRuta `json:"paradas"`
+	Competencias []Competencia  `json:"competencias"`
+}
+
+// --- Competencias ---
+
+// Competencia es el nivel del alumno en una competencia.
+type Competencia struct {
+	Codigo string `json:"codigo"`
+	Nombre string `json:"nombre"`
+	// Theta es θ, la habilidad estimada por el motor.
+	Theta float64 `json:"theta"`
+	// Respuestas es n, cuántas respuestas sustentan la estimación.
+	Respuestas int `json:"respuestas"`
+	// Nivel es σ(θ) en porcentaje (0 a 100): lo que la interfaz muestra como «nivel».
+	Nivel int `json:"nivel"`
+	// Estado: Sin evidencia suficiente, En progreso, Refuerzo sugerido o Adecuado.
+	Estado string `json:"estado"`
+	// TieneEvidencia es false con menos de 2 respuestas: entonces no se muestra el nivel.
+	TieneEvidencia bool `json:"tiene_evidencia"`
+}
+
+// CambioDeCompetencia es el antes y el después de una competencia.
+type CambioDeCompetencia struct {
+	Antes   Competencia `json:"antes"`
+	Despues Competencia `json:"despues"`
+}
+
+// --- Sesión ---
+
+// IniciarSesion es el cuerpo de POST /api/sesiones.
+type IniciarSesion struct {
+	MisionID string `json:"mision_id"`
+}
+
+// Sesion es el estado de una sesión de misión.
+type Sesion struct {
+	ID     string `json:"id"`
+	Estado string `json:"estado"` // En curso, Finalizada, Abandonada
+	Mision Mision `json:"mision"`
+	// FeedbackAprendizaje: «Tras confirmar» (corrección tras cada respuesta) o «Al finalizar».
+	FeedbackAprendizaje string         `json:"feedback_aprendizaje"`
+	Paradas             []ParadaDeRuta `json:"paradas"`
+	// ParadaActual es el orden de la siguiente parada por responder (0 si ya no queda ninguna).
+	ParadaActual int       `json:"parada_actual"`
+	Inicio       time.Time `json:"inicio"`
+}
+
+// Opcion es una alternativa ANTES de responder. No dice si es la correcta.
+type Opcion struct {
+	ID    string `json:"id"`
+	Orden int    `json:"orden"`
+	Texto string `json:"texto"`
+}
+
+// Dato es una pieza de información del paciente autorizada para esta parada.
+type Dato struct {
+	// Tipo: «Campo caso» (dato estable del paciente) o «Evento» (un hallazgo en el tiempo).
+	Tipo string `json:"tipo"`
+	// Grupo indica en qué pestaña mostrarlo: Historia, Exploración, Laboratorio, Imagen,
+	// Diagnóstico, Tratamiento o Evolución.
+	Grupo string `json:"grupo"`
+	// Etiqueta es el nombre del dato: «Edad», «TSH», «Antecedentes».
+	Etiqueta string `json:"etiqueta"`
+	// Valor ya viene formateado con su unidad: «24 mUI/L», «68 años».
+	Valor string `json:"valor"`
+	// Referencia es el rango o criterio de referencia, tal cual: «0,4–4 mUI/L». Nunca dice
+	// «alto» ni «bajo»: interpretar es trabajo del alumno.
+	Referencia string `json:"referencia,omitempty"`
+	// Detalle reúne vía, frecuencia y duración de un tratamiento.
+	Detalle string `json:"detalle,omitempty"`
+	// Funcion: Esencial o Complementario.
+	Funcion string `json:"funcion"`
+	Orden   int    `json:"orden"`
+}
+
+// Variante describe la versión de la pregunta que eligió el motor.
+type Variante struct {
+	Nombre          string `json:"nombre"` // Estándar, Guiada
+	PideConfianza   bool   `json:"pide_confianza"`
+	PermiteNoSe     bool   `json:"permite_no_se"`
+	TiempoEstimadoS *int   `json:"tiempo_estimado_s,omitempty"`
+}
+
+// Eleccion explica por qué el motor eligió esta variante.
+type Eleccion struct {
+	Motivo string `json:"motivo"`
+	// Probabilidad es la P de acierto estimada, en porcentaje.
+	Probabilidad int `json:"probabilidad"`
+	// HuboAlternativas es true si el motor eligió entre varias variantes.
+	HuboAlternativas bool `json:"hubo_alternativas"`
+}
+
+// Parada es la respuesta de GET /api/sesiones/{id}/paradas/{orden}.
+type Parada struct {
+	SesionID  string   `json:"sesion_id"`
+	Orden     int      `json:"orden"`
+	Total     int      `json:"total"`
+	Titulo    string   `json:"titulo"`
+	Enunciado string   `json:"enunciado"`
+	Paciente  Paciente `json:"paciente"`
+	Opciones  []Opcion `json:"opciones"`
+	Datos     []Dato   `json:"datos"`
+	Variante  Variante `json:"variante"`
+	Eleccion  Eleccion `json:"eleccion"`
+	// MostradaEn es cuándo el servidor mostró esta parada por primera vez.
+	MostradaEn time.Time `json:"mostrada_en"`
+	// Respondida es true si esta parada ya tiene una respuesta registrada.
+	Respondida bool `json:"respondida"`
+	// Correccion solo viene si la parada ya se respondió Y la corrección puede mostrarse.
+	Correccion *Correccion `json:"correccion,omitempty"`
+}
+
+// EnviarIntento es el cuerpo de POST /api/sesiones/{id}/intentos.
+type EnviarIntento struct {
+	Orden int `json:"orden"`
+	// TipoRespuesta: «Opción», «No sé» u «Omisión».
+	TipoRespuesta string  `json:"tipo_respuesta"`
+	OpcionID      *string `json:"opcion_id,omitempty"`
+	// Confianza: «Poco», «Algo» o «Mucho». Opcional.
+	Confianza       string `json:"confianza,omitempty"`
+	CambioRespuesta bool   `json:"cambio_respuesta,omitempty"`
+	TiempoInactivoS *int   `json:"tiempo_inactivo_s,omitempty"`
+}
+
+// OpcionResuelta es una alternativa DESPUÉS de responder.
+type OpcionResuelta struct {
+	ID          string `json:"id"`
+	Orden       int    `json:"orden"`
+	Texto       string `json:"texto"`
+	EsCorrecta  bool   `json:"es_correcta"`
+	Explicacion string `json:"explicacion"`
+	// Elegida es true en la opción que marcó el alumno.
+	Elegida bool `json:"elegida"`
+	// ErrorProbable es la hipótesis de error del distractor elegido. Es una hipótesis, no un
+	// diagnóstico del alumno; solo viene en la opción que eligió.
+	ErrorProbable string `json:"error_probable,omitempty"`
+}
+
+// Correccion es la retroalimentación de una parada ya respondida.
+type Correccion struct {
+	TipoRespuesta string `json:"tipo_respuesta"`
+	// Resultado: Correcta, Incorrecta o No sé. Vacío en una omisión.
+	Resultado string           `json:"resultado,omitempty"`
+	Opciones  []OpcionResuelta `json:"opciones"`
+	// Explicacion es el fundamento de la respuesta correcta.
+	Explicacion string `json:"explicacion"`
+	// ParaRecordar es el mensaje educativo general de la pregunta.
+	ParaRecordar string `json:"para_recordar,omitempty"`
+	Confianza    string `json:"confianza"`
+	TiempoS      int    `json:"tiempo_s"`
+	// Competencia es cómo cambió el nivel del alumno. No viene si no hubo evidencia.
+	Competencia *CambioDeCompetencia `json:"competencia,omitempty"`
+}
+
+// Intento es la respuesta de POST /api/sesiones/{id}/intentos.
+type Intento struct {
+	Orden int `json:"orden"`
+	// SesionFinalizada es true si era la última parada.
+	SesionFinalizada bool `json:"sesion_finalizada"`
+	// SiguienteOrden es la parada que sigue; no viene si la sesión terminó.
+	SiguienteOrden *int `json:"siguiente_orden,omitempty"`
+	// Correccion viene solo si la misión da la corrección «Tras confirmar». En las misiones
+	// «Al finalizar» llega con el resultado.
+	Correccion *Correccion `json:"correccion,omitempty"`
+}
+
+// ParadaResuelta es una parada dentro del resultado de la sesión.
+type ParadaResuelta struct {
+	Orden           int        `json:"orden"`
+	Titulo          string     `json:"titulo"`
+	Enunciado       string     `json:"enunciado"`
+	RespuestaTexto  string     `json:"respuesta_texto"`
+	TiempoEstimadoS int        `json:"tiempo_estimado_s"`
+	Correccion      Correccion `json:"correccion"`
+}
+
+// ResumenDeSesion son las cuentas de una sesión terminada.
+type ResumenDeSesion struct {
+	Total           int `json:"total"`
+	Correctas       int `json:"correctas"`
+	Incorrectas     int `json:"incorrectas"`
+	NoSe            int `json:"no_se"`
+	Omitidas        int `json:"omitidas"`
+	TiempoTotalS    int `json:"tiempo_total_s"`
+	TiempoEstimadoS int `json:"tiempo_estimado_s"`
+}
+
+// FeedbackDeSesion es la opinión del alumno: cuerpo de POST /api/sesiones/{id}/feedback y
+// parte del resultado.
+type FeedbackDeSesion struct {
+	Calificacion int    `json:"calificacion"` // de 1 a 5
+	Comentario   string `json:"comentario,omitempty"`
+}
+
+// Resultado es la respuesta de GET /api/sesiones/{id}/resultado.
+type Resultado struct {
+	SesionID     string                `json:"sesion_id"`
+	Mision       Mision                `json:"mision"`
+	Resumen      ResumenDeSesion       `json:"resumen"`
+	Paradas      []ParadaResuelta      `json:"paradas"`
+	Competencias []CambioDeCompetencia `json:"competencias"`
+	Feedback     *FeedbackDeSesion     `json:"feedback,omitempty"`
+}
+
+// --- Recomendación ---
+
+// SiguienteCaso es la respuesta de GET /api/siguiente-caso.
+type SiguienteCaso struct {
+	Mision Mision `json:"mision"`
+	// Motivo, en una frase que sigue a «Te lo sugerimos porque…».
+	Motivo string `json:"motivo"`
+	// Regla del motor que la produjo: error_repetido o cercana_a_tu_nivel.
+	Regla string `json:"regla"`
+	// Probabilidad de acierto estimada, en porcentaje.
+	Probabilidad int `json:"probabilidad"`
+	// Competencia a reforzar; solo con la regla error_repetido.
+	Competencia string `json:"competencia,omitempty"`
+}
+
+// --- Progreso ---
+
+// IntentoDeHistorial es una respuesta pasada del alumno.
+type IntentoDeHistorial struct {
+	SesionID          string    `json:"sesion_id"`
+	MisionTitulo      string    `json:"mision_titulo"`
+	Paciente          string    `json:"paciente"`
+	Orden             int       `json:"orden"`
+	Titulo            string    `json:"titulo"`
+	CompetenciaCodigo string    `json:"competencia_codigo,omitempty"`
+	TipoRespuesta     string    `json:"tipo_respuesta"`
+	Resultado         string    `json:"resultado,omitempty"`
+	Confianza         string    `json:"confianza"`
+	TiempoS           int       `json:"tiempo_s"`
+	RespondidoEn      time.Time `json:"respondido_en"`
+	// NivelDespues es σ(θ) tras esta respuesta, en porcentaje. No viene si no hubo evidencia.
+	NivelDespues  *int   `json:"nivel_despues,omitempty"`
+	ErrorProbable string `json:"error_probable,omitempty"`
+}
+
+// ErrorRepetido agrupa las veces que el alumno eligió un mismo error probable.
+type ErrorRepetido struct {
+	Codigo string   `json:"codigo"`
+	Titulo string   `json:"titulo"`
+	Veces  int      `json:"veces"`
+	Casos  []string `json:"casos"` // pacientes en los que apareció
+	// ParaRecordar es el mensaje educativo de la última pregunta donde ocurrió.
+	ParaRecordar string `json:"para_recordar,omitempty"`
+}
+
+// DecisionDelSistema es algo que el motor eligió por el alumno, con su porqué.
+type DecisionDelSistema struct {
+	Tipo         string    `json:"tipo"` // Siguiente caso o Variante
+	Eleccion     string    `json:"eleccion"`
+	Motivo       string    `json:"motivo"`
+	Probabilidad *int      `json:"probabilidad,omitempty"`
+	Fecha        time.Time `json:"fecha"`
+}
+
+// ConfianzaFrenteAAciertos cruza la seguridad declarada con el resultado.
+type ConfianzaFrenteAAciertos struct {
+	Nivel     string `json:"nivel"` // Poco, Algo, Mucho
+	Total     int    `json:"total"`
+	Correctas int    `json:"correctas"`
+}
+
+// AvanceDeTerritorio es cuántas misiones completó el alumno en un territorio.
+type AvanceDeTerritorio struct {
+	Territorio  Referencia `json:"territorio"`
+	Mundo       string     `json:"mundo"`
+	Completadas int        `json:"completadas"`
+	Total       int        `json:"total"`
+}
+
+// ResumenDeProgreso son los indicadores generales del alumno.
+type ResumenDeProgreso struct {
+	Respuestas  int `json:"respuestas"`
+	Correctas   int `json:"correctas"`
+	Incorrectas int `json:"incorrectas"`
+	NoSe        int `json:"no_se"`
+	// TiempoMedioS es el tiempo medio por respuesta, en segundos.
+	TiempoMedioS int `json:"tiempo_medio_s"`
+	// TiempoEstimadoMedioS es el tiempo estimado medio de las variantes respondidas.
+	TiempoEstimadoMedioS int `json:"tiempo_estimado_medio_s"`
+	// MuySeguroYErro cuenta las veces que marcó «Mucho» y no acertó.
+	MuySeguroYErro int `json:"muy_seguro_y_erro"`
+}
+
+// Progreso es la respuesta de GET /api/progreso.
+type Progreso struct {
+	Resumen      ResumenDeProgreso          `json:"resumen"`
+	Avance       []AvanceDeTerritorio       `json:"avance"`
+	Competencias []Competencia              `json:"competencias"`
+	Historial    []IntentoDeHistorial       `json:"historial"`
+	Confianza    []ConfianzaFrenteAAciertos `json:"confianza"`
+	Errores      []ErrorRepetido            `json:"errores"`
+	Decisiones   []DecisionDelSistema       `json:"decisiones"`
+}
+
+// --- Administración: importaciones ---
+
+// Hallazgo es una línea del reporte del importador.
+type Hallazgo struct {
+	Severidad string `json:"severidad"` // BLOQUEA o AVISO
+	Hoja      string `json:"hoja"`
+	Fila      int    `json:"fila"`
+	Columna   string `json:"columna"`
+	Regla     string `json:"regla"`
+	Clave     string `json:"clave"`
+	Mensaje   string `json:"mensaje"`
+}
+
+// ConteoDeTabla dice qué pasó con las filas de una tabla.
+type ConteoDeTabla struct {
+	Tabla        string `json:"tabla"`
+	Leidas       int    `json:"leidas"`
+	Creadas      int    `json:"creadas"`
+	Actualizadas int    `json:"actualizadas"`
+	SinCambios   int    `json:"sin_cambios"`
+	Omitidas     int    `json:"omitidas"`
+}
+
+// Importacion es una ejecución del importador.
+type Importacion struct {
+	ID       string    `json:"id"`
+	Archivo  string    `json:"archivo"`
+	Entorno  string    `json:"entorno"` // demo o prod
+	Modo     string    `json:"modo"`    // validar o cargar
+	Estado   string    `json:"estado"`  // Sin bloqueos, Con bloqueos, Cargada, Fallida
+	Mensaje  string    `json:"mensaje"`
+	Bloqueos int       `json:"bloqueos"`
+	Avisos   int       `json:"avisos"`
+	CreadoEn time.Time `json:"creado_en"`
+	// Tablas y Hallazgos vienen completos al ejecutar; en el historial vienen vacíos para no
+	// enviar miles de líneas.
+	Tablas    []ConteoDeTabla `json:"tablas"`
+	Hallazgos []Hallazgo      `json:"hallazgos"`
+}
+
+// Importaciones es la respuesta de GET /api/admin/importaciones.
+type Importaciones struct {
+	Importaciones []Importacion `json:"importaciones"`
+}
+
+// Salud es la respuesta de GET /api/salud.
+type Salud struct {
+	Estado  string `json:"estado"`
+	Entorno string `json:"entorno"`
+}

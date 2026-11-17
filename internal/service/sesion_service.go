@@ -1,0 +1,563 @@
+// Paquete service · la sesión de una misión.
+//
+// Capa: servicio.
+// Responsabilidad: SesionService es lo que el alumno «ve» mientras juega: iniciar la misión,
+// pedir cada parada, responder, ver el resultado y calificar. Se apoya en MotorService para
+// todo lo que es decidir y aprender; lo suyo es el CONTRATO DE VISIBILIDAD:
+//
+//   - una parada solo se entrega cuando las anteriores ya se respondieron (las paradas
+//     siguientes suelen revelar la respuesta de las previas);
+//   - de una parada sale solo lo que su variante autoriza, hasta el corte del nodo;
+//   - qué opción era la correcta y por qué solo sale DESPUÉS de responder, y solo cuando la
+//     política de feedback de la misión lo permite («Tras confirmar» o «Al finalizar»).
+//
+// Es el flujo de una misión del documento de modelo y flujos, visto desde el servidor.
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"oddysmedic/internal/dto"
+	"oddysmedic/internal/model"
+	"oddysmedic/internal/repository"
+)
+
+// Estados de una parada dentro de la ruta de la sesión.
+const (
+	paradaRespondida = "respondida"
+	paradaActual     = "actual"
+	paradaPendiente  = "pendiente"
+
+	// largoMaximoDelComentario limita el comentario del feedback.
+	largoMaximoDelComentario = 1000
+)
+
+// SesionService atiende el recorrido de un alumno por una misión.
+type SesionService struct {
+	motor      *MotorService
+	contenido  repository.ContenidoRepository
+	sesiones   repository.SesionRepository
+	decisiones repository.DecisionRepository
+}
+
+// NuevoSesionService construye el servicio de sesiones.
+//
+// Parámetros: motor, el tutor; contenido, sesiones y decisiones, los repositorios que lee.
+// Devuelve el servicio listo.
+func NuevoSesionService(motor *MotorService, contenido repository.ContenidoRepository, sesiones repository.SesionRepository, decisiones repository.DecisionRepository) *SesionService {
+	return &SesionService{motor: motor, contenido: contenido, sesiones: sesiones, decisiones: decisiones}
+}
+
+// Iniciar crea la sesión de una misión y fija su plan de variantes.
+//
+// Parámetros: ctx; estudianteID; misionID.
+// Devuelve la sesión con su ruta de paradas.
+// Errores: model.ErrNoEncontrado si la misión no existe; model.ErrConflicto si no está
+// disponible.
+// Existe para «iniciar sesión de misión»: delega en MotorService.IniciarMision (JUGAR-MISIÓN).
+func (s *SesionService) Iniciar(ctx context.Context, estudianteID, misionID string) (dto.Sesion, error) {
+	sesion, _, err := s.motor.IniciarMision(ctx, estudianteID, misionID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+	return s.vista(ctx, sesion)
+}
+
+// Obtener devuelve el estado actual de una sesión.
+//
+// Parámetros: ctx; estudianteID; sesionID.
+// Devuelve la sesión con qué paradas están respondidas y cuál es la actual.
+// Errores: model.ErrNoEncontrado si no existe o es de otro alumno.
+// Existe para retomar una misión tras recargar la página: el plan y el avance están en la
+// base, no en el navegador.
+func (s *SesionService) Obtener(ctx context.Context, estudianteID, sesionID string) (dto.Sesion, error) {
+	sesion, err := s.motor.sesionDelAlumno(ctx, sesionID, estudianteID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+	return s.vista(ctx, sesion)
+}
+
+// vista arma el DTO de una sesión: la misión, la ruta y la parada actual.
+//
+// Parámetros: ctx; sesion.
+func (s *SesionService) vista(ctx context.Context, sesion model.Sesion) (dto.Sesion, error) {
+	mision, err := s.contenido.Mision(ctx, sesion.MisionID, sesion.EstudianteID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+	paradas, err := s.contenido.Paradas(ctx, sesion.MisionID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+	intentos, err := s.sesiones.IntentosDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+
+	ruta, actual := rutaDeLaSesion(paradas, intentos, puedeCorregirse(sesion, mision.FeedbackAprendizaje))
+	return dto.Sesion{
+		ID:                  sesion.ID,
+		Estado:              sesion.Estado,
+		Mision:              misionDTO(mision, nil),
+		FeedbackAprendizaje: mision.FeedbackAprendizaje,
+		Paradas:             ruta,
+		ParadaActual:        actual,
+		Inicio:              sesion.Inicio,
+	}, nil
+}
+
+// Parada devuelve una parada de la sesión: la pregunta, sus opciones y los datos del
+// paciente que su variante autoriza.
+//
+// Parámetros: ctx; estudianteID; sesionID; orden, el número de parada (desde 1).
+// Devuelve la parada. Si ya se respondió y la corrección puede mostrarse, viene incluida.
+// Errores:
+//   - model.ErrNoEncontrado: la sesión o la parada no existen (o la sesión es de otro alumno).
+//   - model.ErrConflicto: se pide una parada antes de responder la anterior.
+//
+// Existe para «obtener parada (con la variante elegida por el motor)». Es la fase 2 del flujo
+// de una misión: el servidor arma lo visible y registra que lo mostró.
+func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID string, orden int) (dto.Parada, error) {
+	sesion, err := s.motor.sesionDelAlumno(ctx, sesionID, estudianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	paradas, err := s.contenido.Paradas(ctx, sesion.MisionID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	parada, existe := paradaDeOrden(paradas, orden)
+	if !existe {
+		return dto.Parada{}, fmt.Errorf("la misión no tiene una parada %d: %w", orden, model.ErrNoEncontrado)
+	}
+	intentos, err := s.sesiones.IntentosDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	// Las paradas se entregan en orden: la siguiente suele dar por sabida la respuesta de la
+	// anterior («Confirmado el diagnóstico, ¿qué tratamiento…?»).
+	if orden > respondidasSeguidas(paradas, intentos)+1 {
+		return dto.Parada{}, model.Conflicto("responde primero la parada anterior")
+	}
+
+	decision, err := s.decisionDeLaParada(ctx, sesion.ID, parada.PosicionID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	varianteID := *decision.VarianteElegidaID
+
+	// MOSTRAR-Y-ESPERAR: queda registrado cuándo se mostró. Solo mientras la sesión está en
+	// curso; al revisar una sesión terminada no se crea nada.
+	intento, mostrado := intentoDePosicion(intentos, parada.PosicionID)
+	if sesion.Estado == model.SesionEnCurso {
+		intento, err = s.motor.MostrarPosicion(ctx, sesion, parada.PosicionID, parada.PreguntaID, varianteID)
+		if err != nil {
+			return dto.Parada{}, err
+		}
+	} else if !mostrado {
+		return dto.Parada{}, fmt.Errorf("esta parada no llegó a mostrarse: %w", model.ErrNoEncontrado)
+	}
+
+	pregunta, err := s.contenido.Pregunta(ctx, varianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	opciones, err := s.contenido.Opciones(ctx, pregunta.PreguntaID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	autorizados, err := s.contenido.DatosAutorizados(ctx, varianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	caso, err := s.contenido.CasoDeVariante(ctx, varianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+
+	respuesta := dto.Parada{
+		SesionID:  sesion.ID,
+		Orden:     parada.Orden,
+		Total:     len(paradas),
+		Titulo:    parada.Titulo,
+		Enunciado: pregunta.Enunciado,
+		Paciente:  pacienteDeLaParada(autorizados, caso),
+		Opciones:  opcionesDTO(opciones),
+		Datos:     datosDTO(autorizados, caso),
+		Variante: dto.Variante{
+			Nombre: pregunta.VarianteNombre, PideConfianza: pregunta.PideConfianza,
+			PermiteNoSe: pregunta.PermiteNoSe && sesion.NoSeHabilitado, TiempoEstimadoS: pregunta.TiempoEstimadoS,
+		},
+		Eleccion:   eleccionDTO(decision),
+		MostradaEn: intento.MostradoEn,
+		Respondida: intento.EstaRespondido(),
+	}
+
+	if intento.EstaRespondido() {
+		mision, err := s.contenido.Mision(ctx, sesion.MisionID, estudianteID)
+		if err != nil {
+			return dto.Parada{}, err
+		}
+		if puedeCorregirse(sesion, mision.FeedbackAprendizaje) {
+			correccion, err := s.correccion(ctx, sesion, parada)
+			if err != nil {
+				return dto.Parada{}, err
+			}
+			respuesta.Correccion = &correccion
+		}
+	}
+	return respuesta, nil
+}
+
+// Responder registra la respuesta del alumno a una parada.
+//
+// Parámetros: ctx; estudianteID; sesionID; entrada, lo que envió el navegador.
+// Devuelve si la sesión terminó, cuál es la siguiente parada y, si la misión da feedback
+// «Tras confirmar», la corrección.
+// Errores: los de MotorService.RegistrarRespuesta (no encontrado, conflicto, validación).
+// Existe para «enviar intento». Es la fase 3 del flujo: se guarda el intento y el motor
+// aprende de él, todo en una transacción.
+func (s *SesionService) Responder(ctx context.Context, estudianteID, sesionID string, entrada dto.EnviarIntento) (dto.Intento, error) {
+	sesion, err := s.motor.sesionDelAlumno(ctx, sesionID, estudianteID)
+	if err != nil {
+		return dto.Intento{}, err
+	}
+	paradas, err := s.contenido.Paradas(ctx, sesion.MisionID)
+	if err != nil {
+		return dto.Intento{}, err
+	}
+	parada, existe := paradaDeOrden(paradas, entrada.Orden)
+	if !existe {
+		return dto.Intento{}, model.NuevoErrorDeValidacion("orden", fmt.Sprintf("la misión no tiene una parada %d", entrada.Orden))
+	}
+
+	resultado, err := s.motor.RegistrarRespuesta(ctx, estudianteID, model.RespuestaDelAlumno{
+		SesionID:        sesion.ID,
+		PosicionID:      parada.PosicionID,
+		TipoRespuesta:   entrada.TipoRespuesta,
+		OpcionID:        entrada.OpcionID,
+		Confianza:       entrada.Confianza,
+		CambioRespuesta: entrada.CambioRespuesta,
+		TiempoInactivoS: entrada.TiempoInactivoS,
+	})
+	if err != nil {
+		return dto.Intento{}, err
+	}
+
+	respuesta := dto.Intento{Orden: parada.Orden, SesionFinalizada: resultado.SesionFinalizada}
+	if _, haySiguiente := paradaDeOrden(paradas, parada.Orden+1); haySiguiente && !resultado.SesionFinalizada {
+		respuesta.SiguienteOrden = puntero(parada.Orden + 1)
+	}
+
+	mision, err := s.contenido.Mision(ctx, sesion.MisionID, estudianteID)
+	if err != nil {
+		return dto.Intento{}, err
+	}
+	// Política de feedback de la misión. En una misión «Al finalizar» la respuesta NO dice si
+	// se acertó: eso llega con el resultado, cuando ya no puede influir en las paradas
+	// siguientes.
+	if mision.FeedbackAprendizaje == model.FeedbackTrasConfirmar {
+		correccion, err := s.correccion(ctx, sesion, parada)
+		if err != nil {
+			return dto.Intento{}, err
+		}
+		respuesta.Correccion = &correccion
+	}
+	return respuesta, nil
+}
+
+// Resultado devuelve el cierre de una sesión terminada.
+//
+// Parámetros: ctx; estudianteID; sesionID.
+// Devuelve las cuentas, la corrección de cada parada y cómo cambió cada competencia.
+// Errores: model.ErrNoEncontrado; model.ErrConflicto si la sesión aún no terminó.
+// Existe para «resultado». Es la fase 4 del flujo y el último paso de JUGAR-MISIÓN:
+// «for each competencia c evaluada en m do MOSTRAR(ESTADO(s, c))».
+func (s *SesionService) Resultado(ctx context.Context, estudianteID, sesionID string) (dto.Resultado, error) {
+	sesion, err := s.motor.sesionDelAlumno(ctx, sesionID, estudianteID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	if sesion.Estado != model.SesionFinalizada {
+		return dto.Resultado{}, model.Conflicto("el resultado estará disponible cuando termines todas las paradas")
+	}
+	mision, err := s.contenido.Mision(ctx, sesion.MisionID, estudianteID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	paradas, err := s.contenido.Paradas(ctx, sesion.MisionID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	historial, err := s.contenido.Historial(ctx, estudianteID, sesion.ID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	plan, err := s.decisiones.PlanDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+
+	resultado := dto.Resultado{SesionID: sesion.ID, Mision: misionDTO(mision, nil)}
+	for _, intento := range historial {
+		parada, _ := paradaDeOrden(paradas, intento.Orden)
+		pregunta, err := s.contenido.Pregunta(ctx, varianteDelPlan(plan, intento.PosicionID))
+		if err != nil {
+			return dto.Resultado{}, err
+		}
+		resuelta, err := s.contenido.Resolucion(ctx, parada.PreguntaID)
+		if err != nil {
+			return dto.Resultado{}, err
+		}
+		estimado := 0
+		if intento.TiempoEstimadoS != nil {
+			estimado = *intento.TiempoEstimadoS
+		}
+		resultado.Paradas = append(resultado.Paradas, dto.ParadaResuelta{
+			Orden: intento.Orden, Titulo: intento.Titulo, Enunciado: pregunta.Enunciado,
+			RespuestaTexto:  textoO(intento.RespuestaTexto, intento.TipoRespuesta),
+			TiempoEstimadoS: estimado,
+			Correccion:      correccionDTO(intento, resuelta, parada),
+		})
+		sumarAlResumen(&resultado.Resumen, intento, estimado)
+	}
+	resultado.Competencias = cambiosPorCompetencia(historial, paradas)
+
+	feedback, err := s.sesiones.Feedback(ctx, sesion.ID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	if feedback != nil {
+		resultado.Feedback = &dto.FeedbackDeSesion{Calificacion: feedback.Calificacion, Comentario: textoO(feedback.Comentario, "")}
+	}
+	return resultado, nil
+}
+
+// Calificar guarda la opinión del alumno sobre una sesión terminada.
+//
+// Parámetros: ctx; estudianteID; sesionID; entrada, con la calificación (1 a 5) y un
+// comentario opcional.
+// Devuelve el feedback guardado.
+// Errores: *model.ErrorDeValidacion si la calificación o el comentario no son válidos;
+// model.ErrConflicto si la sesión no ha terminado; model.ErrNoEncontrado.
+// Existe para «feedback de sesión»: la calificación al cerrar el caso que se pidió en la
+// reunión para validar el producto.
+func (s *SesionService) Calificar(ctx context.Context, estudianteID, sesionID string, entrada dto.FeedbackDeSesion) (dto.FeedbackDeSesion, error) {
+	if entrada.Calificacion < model.CalificacionMinima || entrada.Calificacion > model.CalificacionMaxima {
+		return dto.FeedbackDeSesion{}, model.NuevoErrorDeValidacion("calificacion",
+			fmt.Sprintf("debe ser un número entre %d y %d", model.CalificacionMinima, model.CalificacionMaxima))
+	}
+	comentario := strings.TrimSpace(entrada.Comentario)
+	// utf8.RuneCountInString cuenta caracteres; len() contaría bytes, y una «ñ» ocupa dos.
+	if utf8.RuneCountInString(comentario) > largoMaximoDelComentario {
+		return dto.FeedbackDeSesion{}, model.NuevoErrorDeValidacion("comentario",
+			fmt.Sprintf("no puede pasar de %d caracteres", largoMaximoDelComentario))
+	}
+	sesion, err := s.motor.sesionDelAlumno(ctx, sesionID, estudianteID)
+	if err != nil {
+		return dto.FeedbackDeSesion{}, err
+	}
+	if sesion.Estado != model.SesionFinalizada {
+		return dto.FeedbackDeSesion{}, model.Conflicto("podrás calificar el caso cuando lo termines")
+	}
+
+	feedback := model.FeedbackSesion{SesionID: sesion.ID, Calificacion: entrada.Calificacion}
+	if comentario != "" {
+		feedback.Comentario = &comentario
+	}
+	guardado, err := s.sesiones.GuardarFeedback(ctx, feedback)
+	if err != nil {
+		return dto.FeedbackDeSesion{}, err
+	}
+	return dto.FeedbackDeSesion{Calificacion: guardado.Calificacion, Comentario: textoO(guardado.Comentario, "")}, nil
+}
+
+// correccion arma la retroalimentación de una parada ya respondida.
+//
+// Parámetros: ctx; sesion; parada.
+// Devuelve la corrección. Quien llama ya comprobó que puede mostrarse.
+func (s *SesionService) correccion(ctx context.Context, sesion model.Sesion, parada model.ParadaDeMision) (dto.Correccion, error) {
+	historial, err := s.contenido.Historial(ctx, sesion.EstudianteID, sesion.ID)
+	if err != nil {
+		return dto.Correccion{}, err
+	}
+	resuelta, err := s.contenido.Resolucion(ctx, parada.PreguntaID)
+	if err != nil {
+		return dto.Correccion{}, err
+	}
+	for _, intento := range historial {
+		if intento.PosicionID == parada.PosicionID {
+			return correccionDTO(intento, resuelta, parada), nil
+		}
+	}
+	return dto.Correccion{}, fmt.Errorf("la parada %d no tiene respuesta: %w", parada.Orden, model.ErrNoEncontrado)
+}
+
+// decisionDeLaParada busca en el plan la variante fijada para una posición.
+//
+// Parámetros: ctx; sesionID; posicionID. Devuelve la decisión de variante.
+// Errores: model.ErrNoEncontrado si el plan no tiene esa posición.
+func (s *SesionService) decisionDeLaParada(ctx context.Context, sesionID, posicionID string) (model.DecisionAdaptativa, error) {
+	plan, err := s.decisiones.PlanDeSesion(ctx, sesionID)
+	if err != nil {
+		return model.DecisionAdaptativa{}, err
+	}
+	for _, decision := range plan {
+		if decision.PosicionID != nil && *decision.PosicionID == posicionID && decision.VarianteElegidaID != nil {
+			return decision, nil
+		}
+	}
+	return model.DecisionAdaptativa{}, fmt.Errorf("el plan de la sesión no tiene esa parada: %w", model.ErrNoEncontrado)
+}
+
+// --- Funciones auxiliares sin estado ---
+
+// puedeCorregirse dice si ya se puede mostrar qué respuestas eran correctas.
+//
+// Parámetros: sesion; feedback, la política de la misión.
+// Devuelve true si la misión corrige tras cada respuesta o si la sesión ya terminó.
+// Existe porque esta regla decide, en tres sitios distintos, si `es_correcta` puede salir.
+func puedeCorregirse(sesion model.Sesion, feedback string) bool {
+	return feedback == model.FeedbackTrasConfirmar || sesion.Estado == model.SesionFinalizada
+}
+
+// rutaDeLaSesion arma la lista de paradas con su estado y dice cuál es la actual.
+//
+// Parámetros: paradas de la misión; intentos de la sesión; conResultado, si se puede mostrar
+// el resultado de cada parada.
+// Devuelve la ruta y el orden de la parada actual (0 si no queda ninguna).
+func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento, conResultado bool) ([]dto.ParadaDeRuta, int) {
+	ruta := make([]dto.ParadaDeRuta, 0, len(paradas))
+	actual := 0
+	for _, parada := range paradas {
+		paso := dto.ParadaDeRuta{Orden: parada.Orden, Titulo: parada.Titulo, Estado: paradaPendiente}
+		intento, mostrado := intentoDePosicion(intentos, parada.PosicionID)
+		switch {
+		case mostrado && intento.EstaRespondido():
+			paso.Estado = paradaRespondida
+			if conResultado {
+				// Una omisión no tiene resultado: se informa con su tipo de respuesta.
+				paso.Resultado = puntero(textoO(intento.Resultado, intento.TipoRespuesta))
+			}
+		case actual == 0:
+			paso.Estado = paradaActual
+			actual = parada.Orden
+		}
+		ruta = append(ruta, paso)
+	}
+	return ruta, actual
+}
+
+// respondidasSeguidas cuenta cuántas paradas, desde la primera y sin saltos, ya tienen
+// respuesta.
+func respondidasSeguidas(paradas []model.ParadaDeMision, intentos []model.Intento) int {
+	seguidas := 0
+	for _, parada := range paradas {
+		intento, mostrado := intentoDePosicion(intentos, parada.PosicionID)
+		if !mostrado || !intento.EstaRespondido() {
+			break
+		}
+		seguidas++
+	}
+	return seguidas
+}
+
+// paradaDeOrden busca una parada por su número.
+func paradaDeOrden(paradas []model.ParadaDeMision, orden int) (model.ParadaDeMision, bool) {
+	for _, parada := range paradas {
+		if parada.Orden == orden {
+			return parada, true
+		}
+	}
+	return model.ParadaDeMision{}, false
+}
+
+// intentoDePosicion busca el intento de una posición entre los de la sesión.
+func intentoDePosicion(intentos []model.Intento, posicionID string) (model.Intento, bool) {
+	for _, intento := range intentos {
+		if intento.PosicionID == posicionID {
+			return intento, true
+		}
+	}
+	return model.Intento{}, false
+}
+
+// varianteDelPlan devuelve la variante fijada para una posición ("" si no está).
+func varianteDelPlan(plan []model.DecisionAdaptativa, posicionID string) string {
+	for _, decision := range plan {
+		if decision.PosicionID != nil && *decision.PosicionID == posicionID && decision.VarianteElegidaID != nil {
+			return *decision.VarianteElegidaID
+		}
+	}
+	return ""
+}
+
+// opcionesDTO convierte las opciones visibles. No hay forma de que incluyan es_correcta:
+// model.OpcionVisible no tiene ese campo.
+func opcionesDTO(opciones []model.OpcionVisible) []dto.Opcion {
+	resultado := make([]dto.Opcion, 0, len(opciones))
+	for _, opcion := range opciones {
+		resultado = append(resultado, dto.Opcion{ID: opcion.ID, Orden: opcion.Orden, Texto: opcion.Texto})
+	}
+	return resultado
+}
+
+// eleccionDTO cuenta por qué el motor eligió la variante de una parada.
+//
+// Parámetro: decision, la fila de decision_adaptativa de esa posición.
+func eleccionDTO(decision model.DecisionAdaptativa) dto.Eleccion {
+	eleccion := dto.Eleccion{Motivo: decision.Motivo}
+	if decision.ProbabilidadEstimada != nil {
+		eleccion.Probabilidad = enPorcentaje(*decision.ProbabilidadEstimada)
+	}
+	// «candidatas» se guardó como JSON; al leerlo vuelve como una lista genérica ([]any).
+	if candidatas, esLista := decision.Detalle["candidatas"].([]any); esLista {
+		eleccion.HuboAlternativas = len(candidatas) > 1
+	}
+	return eleccion
+}
+
+// sumarAlResumen agrega un intento a las cuentas de la sesión.
+func sumarAlResumen(resumen *dto.ResumenDeSesion, intento model.IntentoDelHistorial, estimado int) {
+	resumen.Total++
+	resumen.TiempoTotalS += intento.Segundos
+	resumen.TiempoEstimadoS += estimado
+	switch textoO(intento.Resultado, "") {
+	case model.ResultadoCorrecta:
+		resumen.Correctas++
+	case model.ResultadoIncorrecta:
+		resumen.Incorrectas++
+	case model.ResultadoNoSe:
+		resumen.NoSe++
+	default:
+		resumen.Omitidas++
+	}
+}
+
+// cambiosPorCompetencia resume, para cada competencia evaluada en la sesión, su nivel antes
+// del primer intento y después del último.
+//
+// Parámetros: historial de la sesión, en orden; paradas de la misión.
+// Devuelve un cambio por competencia, en el orden en que aparecieron.
+func cambiosPorCompetencia(historial []model.IntentoDelHistorial, paradas []model.ParadaDeMision) []dto.CambioDeCompetencia {
+	indice := map[string]int{}
+	cambios := []dto.CambioDeCompetencia{}
+	for _, intento := range historial {
+		parada, _ := paradaDeOrden(paradas, intento.Orden)
+		cambio := cambioDTO(intento, parada)
+		if cambio == nil {
+			continue
+		}
+		if posicion, yaEsta := indice[parada.CompetenciaCodigo]; yaEsta {
+			cambios[posicion].Despues = cambio.Despues // se conserva el «antes» del primero
+			continue
+		}
+		indice[parada.CompetenciaCodigo] = len(cambios)
+		cambios = append(cambios, *cambio)
+	}
+	return cambios
+}

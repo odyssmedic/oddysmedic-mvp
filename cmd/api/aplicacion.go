@@ -3,14 +3,28 @@
 // Capa: arranque.
 // Responsabilidad: la «inyección de dependencias a mano». Este es el único archivo que conoce
 // todas las capas a la vez y decide qué implementación recibe cada una.
+//
+// Equivalente en Java/Spring: lo que hace el contenedor al arrancar, cuando crea cada @Bean y
+// se lo pasa a quien lo pide por constructor. Aquí se lee de arriba abajo:
+//
+//	repositorios  (hablan con PostgreSQL)
+//	   ↓ se pasan a
+//	servicios     (reglas de negocio)
+//	   ↓ se pasan a
+//	controllers   (HTTP)
+//	   ↓ se pasan a
+//	router        (rutas y middlewares)
 package main
 
 import (
-	"encoding/json"
 	"net/http"
+	"time"
 
 	"oddysmedic/internal/config"
+	"oddysmedic/internal/controller"
 	"oddysmedic/internal/repository"
+	"oddysmedic/internal/router"
+	"oddysmedic/internal/service"
 )
 
 // construirAplicacion crea todos los objetos y devuelve el manejador HTTP raíz.
@@ -18,21 +32,32 @@ import (
 // Parámetros: cfg, la configuración; bd, la conexión a la base.
 // Devuelve el http.Handler que atiende todas las peticiones.
 // No da errores: solo conecta piezas ya construidas.
-// Existe para que el orden de construcción (repositorios → servicios → controladores →
-// rutas) se lea en un solo lugar.
-//
-// Etapa 2: de momento solo expone el endpoint de salud. Las rutas de negocio llegan con las
-// etapas siguientes.
-func construirAplicacion(_ config.Config, bd *repository.BaseDeDatos) http.Handler {
-	rutas := http.NewServeMux()
-	rutas.HandleFunc("GET /api/salud", func(respuesta http.ResponseWriter, peticion *http.Request) {
-		estado, codigo := "ok", http.StatusOK
-		if err := bd.Responde(peticion.Context()); err != nil {
-			estado, codigo = "sin base de datos", http.StatusServiceUnavailable
-		}
-		respuesta.Header().Set("Content-Type", "application/json; charset=utf-8")
-		respuesta.WriteHeader(codigo)
-		_ = json.NewEncoder(respuesta).Encode(map[string]string{"estado": estado})
+// Existe para que el orden de construcción se lea en un solo lugar. Para agregar un servicio
+// nuevo: créalo aquí y pásaselo al controller que lo use.
+func construirAplicacion(cfg config.Config, bd *repository.BaseDeDatos) http.Handler {
+	// 1. Repositorios. Todos comparten la misma conexión.
+	estudiantes := repository.NuevoEstudiantePG(bd)
+	competencias := repository.NuevoCompetenciaPG(bd)
+	contenidoDelMotor := repository.NuevoMotorPG(bd)
+	contenidoVisible := repository.NuevoContenidoPG(bd)
+	decisiones := repository.NuevoDecisionPG(bd)
+	sesiones := repository.NuevoSesionPG(bd)
+	importaciones := repository.NuevoImportacionPG(bd)
+	carga := repository.NuevoCargaPG(bd)
+
+	// 2. Servicios. `bd` se pasa también como «transaccionador»: es quien abre transacciones.
+	// time.Now es el reloj real; las pruebas pasan uno de mentira.
+	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, time.Now)
+	sesionService := service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones)
+	catalogo := service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes)
+	importacionService := service.NuevoImportacionService(bd, importaciones, carga)
+
+	// 3. Controllers y 4. router.
+	return router.Nuevo(router.Dependencias{
+		Alumno:           controller.NuevoAlumnoController(catalogo, sesionService),
+		Admin:            controller.NuevoAdminController(importacionService, cfg.BytesMaximosExcel),
+		Salud:            controller.NuevoSaludController(bd.Responde, cfg.Entorno),
+		ExisteEstudiante: catalogo.ExisteEstudiante,
+		OrigenesCORS:     cfg.OrigenesCORS,
 	})
-	return rutas
 }
