@@ -5018,3 +5018,143 @@ button.remember-head {
     font-size: 36px;
   }
 }
+
+/* ------------------------------------------------------------------------------------------ */
+/* Estados de carga, error y vacío (components/EstadoDeCarga.tsx)                              */
+/* ------------------------------------------------------------------------------------------ */
+.estado-carga {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 32px 0;
+  color: #5d5b7a;
+  font-size: 15px;
+}
+.estado-carga-pulso {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #43d6be;
+  animation: estado-pulso 1.1s var(--ease-in-out, ease-in-out) infinite alternate;
+}
+@keyframes estado-pulso {
+  from {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .estado-carga-pulso {
+    animation: none;
+  }
+}
+.estado-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid #f1c6c2;
+  border-radius: 12px;
+  background: #fdf3f2;
+  color: #8c2a22;
+  font-size: 15px;
+}
+.estado-error p {
+  margin: 0;
+  flex: 1 1 240px;
+}
+.estado-vacio {
+  margin: 24px 0;
+}
+
+/* Un <button> con aspecto de enlace-botón (Empezar caso). */
+button.button-link {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+button.button-link:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.stop-summary-correct {
+  color: #0f6b5c;
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------------------------------------ */
+/* Calificación del caso (components/CalificacionCaso.tsx)                                     */
+/* ------------------------------------------------------------------------------------------ */
+.calificacion h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.calificacion form {
+  display: grid;
+  gap: 12px;
+}
+.calificacion-estrellas {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.calificacion-estrellas button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #c9c6e3;
+  cursor: pointer;
+}
+.calificacion-estrellas button.llena {
+  color: #2e2a78;
+}
+.calificacion-estrellas button:focus-visible {
+  outline: 2px solid #2e2a78;
+  outline-offset: 2px;
+}
+.estrella {
+  width: 28px;
+  height: 28px;
+}
+.calificacion-significado {
+  margin-left: 8px;
+  color: #5d5b7a;
+  font-size: 15px;
+}
+.calificacion-comentario {
+  color: #1a1840;
+  font-size: 15px;
+  font-weight: 700;
+}
+.calificacion textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #e3e1f0;
+  border-radius: 12px;
+  color: #1a1840;
+  font-size: 15px;
+  resize: vertical;
+}
+.calificacion textarea:focus-visible {
+  outline: 2px solid #2e2a78;
+  outline-offset: 1px;
+}
+.calificacion .respond-button {
+  justify-self: start;
+}
+.calificacion-gracias {
+  margin: 0 0 12px;
+  color: #1a1840;
+}

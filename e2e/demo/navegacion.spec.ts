@@ -1,14 +1,14 @@
-// Prueba de navegación sin recargas (Etapa 1).
+// Prueba de navegación sin recargas.
 //
 // Recorre TODAS las rutas del front como lo haría un alumno, haciendo clic en los enlaces reales, y
-// falla si en algún paso el navegador vuelve a cargar el documento. Usa los datos de demostración, así
-// que no necesita backend.
+// falla si en algún paso el navegador vuelve a cargar el documento. Usa los datos de demostración
+// (sin backend). La misma comprobación corre contra el backend real en e2e/api/.
 import { expect, test, type Page } from "@playwright/test";
 import { vigilarRecargas } from "../sinRecarga";
 
 /** Responde la parada actual con su primera opción. */
 async function responderParada(page: Page) {
-  await page.getByRole("radio").first().click();
+  await page.getByRole("radiogroup", { name: /.+/ }).first().getByRole("radio").first().click();
   await page.getByRole("button", { name: "Responder" }).click();
 }
 
@@ -30,17 +30,17 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
 
   // Explorar en tres niveles: mundo → territorio → misiones. Las islas navegan por código.
   await page.getByRole("button", { name: /Medicina Interna/ }).click();
-  await expect(page).toHaveURL("/explorar/medicina-interna");
+  await expect(page).toHaveURL("/explorar/MUN-MI");
   await detector.comprobar("isla Medicina Interna");
 
   await page.getByRole("button", { name: /Endocrinología/ }).click();
-  await expect(page).toHaveURL("/explorar/medicina-interna/endocrinologia");
+  await expect(page).toHaveURL("/explorar/MUN-MI/TER-ENDO");
   await expect(page.getByRole("heading", { name: "Misiones" })).toBeVisible();
   await detector.comprobar("isla Endocrinología");
 
   // Migas: botón de volver y enlace al primer nivel.
   await page.getByRole("link", { name: "Volver a Medicina Interna" }).click();
-  await expect(page).toHaveURL("/explorar/medicina-interna");
+  await expect(page).toHaveURL("/explorar/MUN-MI");
   await detector.comprobar("migas: volver");
 
   await page
@@ -55,22 +55,22 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Tu progreso" })).toBeVisible();
   await detector.comprobar("pestaña Mi progreso");
 
-  // El chip del territorio en la barra superior.
-  await page.getByRole("banner").getByRole("link", { name: "Endocrinología" }).click();
-  await expect(page).toHaveURL("/explorar/medicina-interna/endocrinologia");
-  await detector.comprobar("chip del territorio");
-
   await pestanas.getByRole("link", { name: "Inicio", exact: true }).click();
   await expect(page).toHaveURL("/inicio");
   await detector.comprobar("pestaña Inicio");
 
-  // El caso completo: ficha → tres paradas → resultado.
-  await page.getByRole("link", { name: "Empezar caso" }).click();
-  await expect(page).toHaveURL("/caso/elena");
-  await detector.comprobar("/inicio → ficha del caso");
+  // El chip del territorio en la barra superior.
+  await page.getByRole("banner").getByRole("link", { name: "Endocrinología" }).click();
+  await expect(page).toHaveURL("/explorar/MUN-MI/TER-ENDO");
+  await detector.comprobar("chip del territorio");
 
-  await page.getByRole("link", { name: "Empezar caso" }).click();
-  await expect(page).toHaveURL("/caso/elena/jugar");
+  // El caso completo: ficha → tres paradas → resultado.
+  await page.getByRole("link", { name: "Empezar caso" }).first().click();
+  await expect(page).toHaveURL(/\/mision\//);
+  await detector.comprobar("misiones → ficha del caso");
+
+  await page.getByRole("button", { name: "Empezar caso" }).click();
+  await expect(page).toHaveURL(/\/sesion\/[^/]+$/);
   await detector.comprobar("ficha → jugar");
 
   await responderParada(page);
@@ -81,9 +81,15 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   await detector.comprobar("tres paradas respondidas");
 
   await page.getByRole("link", { name: "Ver resultado" }).click();
-  await expect(page).toHaveURL("/caso/elena/resultado");
+  await expect(page).toHaveURL(/\/resultado$/);
   await expect(page.getByRole("heading", { name: /Terminaste el caso/ })).toBeVisible();
   await detector.comprobar("jugar → resultado");
+
+  // La calificación del caso es un formulario: enviarlo no debe recargar.
+  await page.getByRole("radio", { name: /4 de 5/ }).click();
+  await page.getByRole("button", { name: "Enviar calificación" }).click();
+  await expect(page.getByText(/Calificaste el caso con 4 de 5/)).toBeVisible();
+  await detector.comprobar("enviar la calificación");
 
   await page.getByRole("link", { name: "Volver al inicio" }).click();
   await expect(page).toHaveURL("/inicio");
@@ -95,13 +101,6 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Empezar caso" })).toBeVisible();
   await detector.comprobar("Reiniciar demo");
 
-  // Redirección: sin un caso terminado, /resultado debe llevar a la ficha sin recargar.
-  // «Atrás» del navegador vuelve a la ruta del resultado, que ya no tiene respuestas.
-  await page.goBack();
-  await expect(page).toHaveURL("/caso/elena");
-  await detector.comprobar("redirección desde /resultado sin caso terminado");
-
-  await page.getByRole("link", { name: "Volver al inicio" }).click();
   await page.getByRole("button", { name: /Bruno/ }).click();
   await page.getByRole("link", { name: "Salir" }).click();
   await expect(page).toHaveURL("/");

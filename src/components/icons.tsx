@@ -1,6 +1,5 @@
 // Iconos de línea, todos decorativos: el significado siempre va también en texto.
 import type { ReactNode } from "react";
-import type { CompetencyId } from "./engine";
 
 // La brújula del logo, sola. Toma el color del texto (currentColor); los acentos siguen siendo aguamarina.
 export function CompassMark({ className = "brand-mark" }: { className?: string }) {
@@ -188,20 +187,19 @@ function ListIcon() {
   );
 }
 
-/** Un ícono por competencia, para reconocerla de un vistazo. */
-export function CompetencyIcon({ id }: { id: CompetencyId }) {
-  switch (id) {
-    case "interpretacion":
-      return <ChartIcon />;
-    case "manejo":
-      return <PillIcon />;
-    case "seleccion":
-      return <MagnifierIcon />;
-    case "formulacion":
-      return <StethoscopeIcon />;
-    case "priorizacion":
-      return <ListIcon />;
-    default:
-      return <CompassIcon />;
-  }
+/**
+ * Un ícono por competencia, para reconocerla de un vistazo.
+ *
+ * Se elige por el NOMBRE de la competencia, no por su código: los códigos del banco (COM-0003)
+ * no dicen nada, y así funciona igual con los datos de demostración y con la API.
+ */
+export function CompetencyIcon({ name }: { name: string }) {
+  const nombre = name.toLowerCase();
+  if (nombre.includes("interpret")) return <ChartIcon />;
+  if (nombre.includes("terap") || nombre.includes("manejo") || nombre.includes("tratamiento"))
+    return <PillIcon />;
+  if (nombre.includes("prueba") || nombre.includes("selecci")) return <MagnifierIcon />;
+  if (nombre.includes("diagn") || nombre.includes("formulaci")) return <StethoscopeIcon />;
+  if (nombre.includes("prioriz")) return <ListIcon />;
+  return <CompassIcon />;
 }

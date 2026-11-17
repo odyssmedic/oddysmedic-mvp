@@ -1,0 +1,63 @@
+// Estados de carga, error y vacío: los mismos en todas las pantallas.
+//
+// Responsabilidad: que «cargando», «algo falló» y «no hay nada» se vean y se anuncien igual en
+// todo el producto. Los mensajes van en lenguaje llano, sin códigos técnicos.
+import type { ReactNode } from "react";
+import type { EstadoDeConsulta } from "../hooks/useConsulta";
+
+/** Mientras llegan los datos. `role="status"` lo anuncia a los lectores de pantalla. */
+export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
+  return (
+    <div className="estado-carga" role="status">
+      <span aria-hidden="true" className="estado-carga-pulso" />
+      <span>{texto}</span>
+    </div>
+  );
+}
+
+/** Algo falló. Si hay forma de reintentar, ofrece el botón. */
+export function ErrorDeCarga({
+  mensaje,
+  onReintentar,
+}: {
+  mensaje: string;
+  onReintentar?: () => void;
+}) {
+  return (
+    <div className="estado-error" role="alert">
+      <p>{mensaje}</p>
+      {onReintentar && (
+        <button className="calculation-toggle" onClick={onReintentar} type="button">
+          Reintentar
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** No hay nada que mostrar todavía. */
+export function Vacio({ children }: { children: ReactNode }) {
+  return <p className="metric-empty estado-vacio">{children}</p>;
+}
+
+/**
+ * Dibuja lo que corresponde a cada estado de una consulta.
+ *
+ * Uso:
+ *   const mundos = useConsulta(() => fuente.mundos(), []);
+ *   <Consulta consulta={mundos}>{(datos) => <Mapa datos={datos} />}</Consulta>
+ */
+export function Consulta<T>({
+  consulta,
+  children,
+  textoCargando,
+}: {
+  consulta: EstadoDeConsulta<T> & { recargar: () => void };
+  children: (datos: T) => ReactNode;
+  textoCargando?: string;
+}) {
+  if (consulta.estado === "cargando") return <Cargando texto={textoCargando} />;
+  if (consulta.estado === "error")
+    return <ErrorDeCarga mensaje={consulta.error.message} onReintentar={consulta.recargar} />;
+  return <>{children(consulta.datos)}</>;
+}

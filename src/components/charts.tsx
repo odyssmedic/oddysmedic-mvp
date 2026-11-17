@@ -17,7 +17,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatShortDate, type TrailPoint } from "./history";
+import { formatShortDate } from "../utilidades/formato";
+
+/** Un punto de la evolución de una competencia: el nivel tras cada respuesta. */
+export type TrailPoint = {
+  /** Número de respuesta dentro de la competencia, desde 1. */
+  n: number;
+  /** σ(θ) tras responder, en %. */
+  level: number;
+  correct: boolean;
+  noIdea: boolean;
+  caseName: string;
+  stop: number;
+  at: number;
+};
 
 export const colors = {
   correct: "#43d6be",

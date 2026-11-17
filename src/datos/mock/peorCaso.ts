@@ -1,6 +1,6 @@
 // Datos extremos para comprobar las pantallas. Solo se usan en desarrollo con ?data=worst, empty, one o many.
-import type { CompetencyId } from "./engine";
-import type { Decision, SystemDecision } from "./history";
+import type { CompetencyId } from "./motorDemo";
+import type { Decision, SystemDecision } from "./historialDemo";
 
 const fixtureCompetencies: CompetencyId[] = [
   "interpretacion",

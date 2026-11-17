@@ -26,3 +26,4 @@ logs/
 # Pruebas Playwright
 test-results/
 playwright-report/
+!.env.example

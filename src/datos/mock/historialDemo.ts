@@ -1,5 +1,5 @@
 // Historial de decisiones del alumno y métricas calculadas a partir de él. No contiene cifras fijas de la interfaz.
-import { sigma, type CompetencyId } from "./engine";
+import { sigma, type CompetencyId } from "./motorDemo";
 
 export type Decision = {
   caseName: string;

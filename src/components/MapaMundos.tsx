@@ -2,13 +2,7 @@
 // Solo la isla disponible se puede abrir. Los nombres son públicos: nunca un tema ni un diagnóstico.
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
-import {
-  MUNDOS,
-  TERRITORIOS,
-  TOTAL_TERRITORIOS,
-  type IslaDato,
-  type IslaIcono,
-} from "./data/mundos";
+import type { IslaDato, IslaIcono } from "../datos/islas";
 import { CompassMark, heartbeatPath } from "./icons";
 
 // El SVG de las rutas usa estas medidas como viewBox, y el lienzo HTML tiene la misma proporción,
@@ -398,12 +392,10 @@ function MapaIslas({
   titulo,
   subtitulo,
   islas,
-  detalle,
 }: {
   titulo: string;
   subtitulo: string;
   islas: IslaDato[];
-  detalle: string;
 }) {
   const tituloId = useId();
   const mascara = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -495,7 +487,7 @@ function MapaIslas({
         <ul className="mundos-lista">
           {islas.map((isla) => (
             <IslaMapa
-              detalle={detalle}
+              detalle={isla.detalle}
               isla={isla}
               key={isla.id}
               onTip={mostrarTip}
@@ -508,26 +500,15 @@ function MapaIslas({
   );
 }
 
-// Primer nivel: los mundos. `misiones` se cuenta fuera, donde viven los datos de los casos.
-export function MapaMundos({ misiones }: { misiones: number }) {
-  return (
-    <MapaIslas
-      detalle={`${plural(TOTAL_TERRITORIOS, "territorio", "territorios")} · ${plural(misiones, "misión", "misiones")}`}
-      islas={MUNDOS}
-      subtitulo="Explora especialidades y avanza por sus territorios."
-      titulo="Tus mundos"
-    />
-  );
-}
-
-// Segundo nivel: los territorios de Medicina Interna.
-export function MapaTerritorios({ misiones }: { misiones: number }) {
-  return (
-    <MapaIslas
-      detalle={plural(misiones, "misión", "misiones")}
-      islas={TERRITORIOS}
-      subtitulo="Elige un territorio para practicar sus casos."
-      titulo="Medicina Interna"
-    />
-  );
+// Un mapa de islas: mundos o territorios. Las islas llegan ya armadas (ver datos/islas.ts).
+export function MapaMundos({
+  titulo,
+  subtitulo,
+  islas,
+}: {
+  titulo: string;
+  subtitulo: string;
+  islas: IslaDato[];
+}) {
+  return <MapaIslas islas={islas} subtitulo={subtitulo} titulo={titulo} />;
 }

@@ -104,7 +104,8 @@ const looks: Record<string, { tone: Tone; options: openPeeps.Options }> = {
   },
 };
 
-export type PortraitName = keyof typeof looks;
+/** Cualquier nombre: los conocidos tienen un aspecto elegido; el resto, uno generado por su nombre. */
+export type PortraitName = string;
 
 const rendered = new Map<string, string>();
 
@@ -114,17 +115,18 @@ export function portraitSrc(name: PortraitName) {
     uri = createAvatar(openPeeps, {
       seed: name,
       ...withoutExtras,
-      ...looks[name].options,
+      ...(looks[name]?.options ?? {}),
     }).toDataUri();
     rendered.set(name, uri);
   }
   return uri;
 }
 
-export function portraitTone(name: PortraitName) {
-  return looks[name].tone;
+/** Tono del círculo de fondo. Los nombres sin aspecto elegido alternan según su inicial. */
+export function portraitTone(name: PortraitName): Tone {
+  return looks[name]?.tone ?? (name.charCodeAt(0) % 2 === 0 ? "aqua" : "lavender");
 }
 
-export function hasPortrait(name: string): name is PortraitName {
+export function hasPortrait(name: string) {
   return name in looks;
 }
