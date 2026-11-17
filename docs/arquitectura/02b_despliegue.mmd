@@ -1,0 +1,25 @@
+flowchart LR
+  nav(["<b>Navegador</b><br/>del estudiante o admin"]):::externo
+
+  subgraph vercel["Vercel (publicado)"]
+    spaV["<b>SPA estática</b><br/>pnpm build → dist/<br/>sin VITE_API_URL: datos demo en el navegador"]:::contenedor
+  end
+
+  subgraph compose["docker compose local (127.0.0.1)"]
+    front["<b>front</b> · nginx:1.29<br/>SPA compilada con VITE_API_URL<br/>:5173 → 80"]:::contenedor
+    api["<b>api</b> · alpine 3.22<br/>binarios api + importer<br/>:8088 → 8080"]:::contenedor
+    pg[("<b>postgres</b> · 16-alpine<br/>volumen datos-postgres<br/>:54330 → 5432")]:::contenedor
+  end
+
+  prod["<b>Servidor de la API en producción</b><br/>no definido en el repositorio"]:::pendiente
+
+  nav -->|"HTTPS"| spaV
+  nav -->|"HTTP"| front
+  nav -->|"HTTP/JSON (CORS)"| api
+  api -->|"SQL"| pg
+
+  classDef contenedor fill:#438DD5,stroke:#2E6295,color:#fff
+  classDef externo fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-dasharray:4 3
+  classDef pendiente fill:#fff,stroke:#D32F2F,color:#D32F2F,stroke-dasharray:4 3
+  style vercel fill:#fff,stroke:#1168BD,stroke-dasharray:6 4,color:#1168BD
+  style compose fill:#fff,stroke:#1168BD,stroke-dasharray:6 4,color:#1168BD

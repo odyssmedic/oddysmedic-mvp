@@ -1,0 +1,48 @@
+erDiagram
+  M2_caso["caso · M2"]:::S2 {
+    uuid id PK
+  }
+  M3_pregunta["pregunta · M3"]:::S3 {
+    uuid id PK
+  }
+  M3_variante["variante · M3"]:::S3 {
+    uuid id PK
+  }
+  M4_recurso["recurso · M4"]:::S4 {
+    uuid id PK
+  }
+  M5_mision["mision · M5"]:::S5 {
+    uuid id PK
+  }
+  validacion:::M6 {
+    uuid id PK
+    text clave_excel UK
+    uuid caso_id FK "exactamente un objeto (CHECK)"
+    uuid pregunta_id FK
+    uuid variante_id FK
+    uuid mision_id FK
+    uuid recurso_id FK
+    text revisor_id
+    date fecha
+    text decision
+    boolean es_simulada
+  }
+  importacion:::M6 {
+    uuid id PK "sin FK: tabla aislada"
+    text archivo
+    text entorno "demo / prod"
+    text estado
+    jsonb resumen
+    timestamptz creado_en
+  }
+  M2_caso |o--o{ validacion : "caso_id"
+  M3_pregunta |o--o{ validacion : "pregunta_id"
+  M3_variante |o--o{ validacion : "variante_id"
+  M5_mision |o--o{ validacion : "mision_id"
+  M4_recurso |o--o{ validacion : "recurso_id"
+
+  classDef M6 fill:#EFEBE9,stroke:#6D4C41,stroke-width:2px,color:#3E2723
+  classDef S2 fill:#fff,stroke:#43A047,stroke-width:2px,stroke-dasharray:4 3,color:#1B5E20
+  classDef S3 fill:#fff,stroke:#F9A825,stroke-width:2px,stroke-dasharray:4 3,color:#6D4C00
+  classDef S4 fill:#fff,stroke:#8E24AA,stroke-width:2px,stroke-dasharray:4 3,color:#4A148C
+  classDef S5 fill:#fff,stroke:#00897B,stroke-width:2px,stroke-dasharray:4 3,color:#004D40

@@ -1,0 +1,66 @@
+erDiagram
+  M1_catalogo["catalogo · M1"]:::S1 {
+    text codigo PK
+  }
+  M3_variante["variante · M3"]:::S3 {
+    uuid id PK
+  }
+  M3_opcion["opcion · M3"]:::S3 {
+    uuid id PK
+  }
+  M5_mision["mision · M5"]:::S5 {
+    uuid id PK
+  }
+  M5_posicion_variante["posicion_variante · M5"]:::S5 {
+    uuid id PK
+  }
+  estudiante:::M7 {
+    uuid id PK
+    text universidad_codigo FK
+    text etapa_academica
+    timestamptz creado_en
+  }
+  sesion:::M7 {
+    uuid id PK
+    uuid estudiante_id FK
+    uuid mision_id FK
+    timestamptz inicio
+    timestamptz fin
+    text estado "En curso, Finalizada, Abandonada"
+    text modo "Aprendizaje / Examen"
+    text proposito_exposicion FK
+    boolean es_demo
+  }
+  intento:::M7 {
+    uuid id PK
+    uuid sesion_id FK "UK (sesion_id, posicion_id)"
+    uuid posicion_id FK
+    uuid variante_id FK
+    uuid pregunta_id FK
+    uuid opcion_id FK
+    text tipo_respuesta
+    text resultado
+    timestamptz mostrado_en
+    timestamptz respondido_en
+    numeric theta_antes
+    numeric theta_despues
+  }
+  feedback_sesion:::M7 {
+    uuid sesion_id PK, FK
+    int calificacion "1 a 5"
+    text comentario
+  }
+  M1_catalogo |o--o{ estudiante : "universidad_codigo"
+  M1_catalogo |o--o{ sesion : "proposito_exposicion"
+  estudiante ||--o{ sesion : "estudiante_id"
+  M5_mision ||--o{ sesion : "mision_id"
+  sesion ||--o{ intento : "sesion_id"
+  sesion ||--o| feedback_sesion : "sesion_id"
+  M5_posicion_variante ||--o{ intento : "posicion_id, variante_id"
+  M3_variante ||--o{ intento : "variante_id, pregunta_id"
+  M3_opcion |o--o{ intento : "opcion_id, pregunta_id"
+
+  classDef M7 fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#8A3F00
+  classDef S1 fill:#fff,stroke:#1E88E5,stroke-width:2px,stroke-dasharray:4 3,color:#0D47A1
+  classDef S3 fill:#fff,stroke:#F9A825,stroke-width:2px,stroke-dasharray:4 3,color:#6D4C00
+  classDef S5 fill:#fff,stroke:#00897B,stroke-width:2px,stroke-dasharray:4 3,color:#004D40

@@ -1,0 +1,29 @@
+flowchart LR
+  ctx["<b>contexto.tsx</b><br/>src/datos<br/>crearFuente · useFuente"]:::datos
+  fuente["<b>fuente.ts</b><br/>src/datos<br/>interface FuenteDeDatos"]:::datos
+  apids["<b>ApiDataSource</b><br/>src/datos/api.ts<br/>id del alumno en localStorage"]:::fuentes
+  mock["<b>MockDataSource</b><br/>src/datos/mock/index.ts<br/>estado en sessionStorage"]:::fuentes
+  mdatos["<b>datos de demo</b><br/>mock/contenidoDemo · historialDemo<br/>motorDemo · peorCaso"]:::fuentes
+  dev["<b>desarrollo.ts</b><br/>src/datos/mock<br/>?data=worst|empty|one|many"]:::fuentes
+  cliente["<b>cliente.ts</b><br/>src/api<br/>openapi-fetch · ErrorDeApi · desenvolver"]:::cliente
+  esq["<b>esquema.d.ts</b><br/>src/api<br/>generado de docs/openapi.yaml"]:::cliente
+  be(["<b>API Go</b><br/>HTTP/JSON"]):::externo
+
+  ctx -->|"VITE_API_URL definida"| apids
+  ctx -->|"VITE_API_URL vacía"| mock
+  ctx --> fuente
+  apids -->|"implements"| fuente
+  mock -->|"implements"| fuente
+  apids --> cliente
+  mock -->|"ErrorDeApi, tipos"| cliente
+  fuente -->|"tipos"| cliente
+  mock --> mdatos
+  mock --> dev
+  mdatos --> dev
+  cliente --> esq
+  cliente -->|"fetch + X-Estudiante-Id"| be
+
+  classDef datos fill:#4E342E,stroke:#321911,color:#fff
+  classDef fuentes fill:#F9A825,stroke:#C17900,color:#212121
+  classDef cliente fill:#00695C,stroke:#003D33,color:#fff
+  classDef externo fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-dasharray:4 3

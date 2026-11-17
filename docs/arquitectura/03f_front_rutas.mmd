@@ -1,0 +1,23 @@
+flowchart LR
+  app["<b>App.tsx</b><br/>Routes (react-router 7)"]:::arranque
+
+  land["<b>LandingPage</b><br/>pages/LandingPage.tsx"]:::pages
+  inicio["<b>StudentHome</b><br/>pages/InicioPage.tsx"]:::pages
+  expl["<b>Worlds · Territories · Missions</b><br/>pages/ExplorarPages.tsx"]:::pages
+  mision["<b>MisionPage</b><br/>pages/MisionPage.tsx"]:::pages
+  jugar["<b>JugarPage</b><br/>pages/JugarPage.tsx"]:::pages
+  result["<b>ResultadoPage</b><br/>pages/ResultadoPage.tsx"]:::pages
+  prog["<b>ProgressPage</b><br/>pages/ProgresoPage.tsx"]:::pages
+  carga["<b>CargaPage</b><br/>pages/admin/CargaPage.tsx"]:::pages
+
+  app -->|"/"| land
+  app -->|"/inicio"| inicio
+  app -->|"/explorar<br/>/explorar/:mundo<br/>/explorar/:mundo/:territorio"| expl
+  app -->|"/mision/:id"| mision
+  app -->|"/sesion/:id"| jugar
+  app -->|"/sesion/:id/resultado"| result
+  app -->|"/progreso"| prog
+  app -->|"/admin/carga"| carga
+
+  classDef arranque fill:#455A64,stroke:#263238,color:#fff
+  classDef pages fill:#283593,stroke:#1A237E,color:#fff

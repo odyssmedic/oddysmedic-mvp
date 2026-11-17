@@ -1,0 +1,76 @@
+erDiagram
+  M3_variante["variante · M3"]:::S3 {
+    uuid id PK
+  }
+  M4_recurso["recurso · M4"]:::S4 {
+    text codigo "competencia (COM-xxxx)"
+  }
+  M5_mision["mision · M5"]:::S5 {
+    uuid id PK
+  }
+  M5_posicion["posicion · M5"]:::S5 {
+    uuid id PK
+  }
+  M7_estudiante["estudiante · M7"]:::S7 {
+    uuid id PK
+  }
+  M7_sesion["sesion · M7"]:::S7 {
+    uuid id PK
+  }
+  estado_competencia:::M8 {
+    uuid estudiante_id PK, FK
+    text competencia_codigo PK "lógico, sin FK"
+    numeric theta
+    int n
+    text estado
+    timestamptz actualizado_en
+  }
+  regla_adaptacion:::M8 {
+    uuid id PK
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    int prioridad
+    jsonb parametros
+    boolean habilitada
+    text version_motor
+  }
+  decision_adaptativa:::M8 {
+    uuid id PK
+    uuid estudiante_id FK
+    uuid sesion_origen_id FK
+    uuid sesion_destino_id FK
+    uuid regla_id FK
+    uuid mision_elegida_id FK
+    text tipo "Misión / Variante"
+    uuid posicion_id FK
+    uuid variante_elegida_id FK
+    text motivo
+    jsonb detalle
+  }
+  evidencia["evidencia · VISTA"]:::M8 {
+    uuid intento_id
+    uuid estudiante_id
+    text competencia_codigo
+    text rol
+    boolean correcta
+    text error_codigo
+    text caso_codigo
+    bigint previas_caso
+    bigint previas_pregunta
+  }
+  M7_estudiante ||--o{ estado_competencia : "estudiante_id"
+  M7_estudiante ||--o{ decision_adaptativa : "estudiante_id"
+  M7_sesion |o--o{ decision_adaptativa : "sesion_origen_id"
+  M7_sesion |o--o{ decision_adaptativa : "sesion_destino_id"
+  regla_adaptacion ||--o{ decision_adaptativa : "regla_id"
+  M5_mision ||--o{ decision_adaptativa : "mision_elegida_id"
+  M5_posicion |o--o{ decision_adaptativa : "posicion_id"
+  M3_variante |o--o{ decision_adaptativa : "variante_elegida_id"
+  M4_recurso |o..o{ estado_competencia : "competencia_codigo (lógico)"
+
+  classDef M8 fill:#E8EAF6,stroke:#3949AB,stroke-width:2px,color:#1A237E
+  classDef S3 fill:#fff,stroke:#F9A825,stroke-width:2px,stroke-dasharray:4 3,color:#6D4C00
+  classDef S4 fill:#fff,stroke:#8E24AA,stroke-width:2px,stroke-dasharray:4 3,color:#4A148C
+  classDef S5 fill:#fff,stroke:#00897B,stroke-width:2px,stroke-dasharray:4 3,color:#004D40
+  classDef S7 fill:#fff,stroke:#EF6C00,stroke-width:2px,stroke-dasharray:4 3,color:#8A3F00

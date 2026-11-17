@@ -1,0 +1,50 @@
+erDiagram
+  M1_catalogo["catalogo · M1"]:::S1 {
+    text codigo PK
+  }
+  caso:::M2 {
+    uuid id PK
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    text estado_editorial
+    boolean es_demo
+    text tema_codigo FK "privado"
+    text titulo_interno "privado"
+  }
+  caso_etiqueta:::M2 {
+    uuid caso_id PK, FK
+    text etiqueta_codigo PK, FK
+  }
+  evento:::M2 {
+    uuid id PK "UK (id, caso_id)"
+    text clave_excel UK
+    uuid caso_id FK
+    int orden_clinico
+    text momento_clinico FK
+    text tipo_evento FK
+    text dato
+    text estado_dato
+    uuid evento_relacionado_id FK "FK compuesta (evento_relacionado_id, caso_id)"
+  }
+  nodo:::M2 {
+    uuid id PK
+    text clave_excel UK
+    uuid caso_id FK
+    text tipo_decision FK
+    text objetivo "privado"
+    int corte
+    text grupo_equivalencia FK
+  }
+  caso ||--o{ caso_etiqueta : "caso_id"
+  caso ||--o{ evento : "caso_id"
+  caso ||--o{ nodo : "caso_id"
+  evento |o--o{ evento : "evento_relacionado_id"
+  M1_catalogo ||--o{ caso : "tema_codigo"
+  M1_catalogo ||--o{ caso_etiqueta : "etiqueta_codigo"
+  M1_catalogo ||--o{ evento : "momento_clinico, tipo_evento"
+  M1_catalogo ||--o{ nodo : "tipo_decision"
+  M1_catalogo |o--o{ nodo : "grupo_equivalencia"
+
+  classDef M2 fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+  classDef S1 fill:#fff,stroke:#1E88E5,stroke-width:2px,stroke-dasharray:4 3,color:#0D47A1

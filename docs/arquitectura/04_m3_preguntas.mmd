@@ -1,0 +1,70 @@
+erDiagram
+  M2_nodo["nodo · M2"]:::S2 {
+    uuid id PK
+  }
+  M2_evento["evento · M2"]:::S2 {
+    uuid id PK
+  }
+  M4_recurso["recurso · M4"]:::S4 {
+    uuid id PK
+  }
+  pregunta:::M3 {
+    uuid id PK
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    text estado_editorial
+    boolean es_demo
+    uuid nodo_id FK
+    text enunciado
+    text modo_datos
+  }
+  opcion:::M3 {
+    uuid id PK "UK (id, pregunta_id)"
+    text clave_excel UK
+    uuid pregunta_id FK "UK (pregunta_id, orden)"
+    int orden
+    boolean es_correcta "una por pregunta (índice parcial)"
+    uuid error_principal_id FK
+    uuid error_secundario_id FK
+  }
+  variante:::M3 {
+    uuid id PK "UK (id, pregunta_id)"
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    uuid pregunta_id FK
+    text nombre
+    text dificultad_editorial
+    numeric dificultad_motor
+    int n_respuestas
+  }
+  variante_dato:::M3 {
+    uuid id PK
+    text clave_excel UK
+    uuid variante_id FK "UK (variante_id, orden_visual)"
+    text campo_caso
+    uuid evento_id FK
+    text funcion
+    int orden_visual
+  }
+  regla_dato:::M3 {
+    uuid id PK
+    text clave_excel UK
+    uuid pregunta_id FK
+    text campo_caso
+    uuid evento_id FK
+    text permiso
+  }
+  M2_nodo ||--o{ pregunta : "nodo_id"
+  pregunta ||--o{ opcion : "pregunta_id"
+  pregunta ||--o{ variante : "pregunta_id"
+  variante ||--o{ variante_dato : "variante_id"
+  pregunta ||--o{ regla_dato : "pregunta_id"
+  M2_evento |o--o{ variante_dato : "evento_id"
+  M2_evento |o--o{ regla_dato : "evento_id"
+  M4_recurso |o--o{ opcion : "error_principal_id, error_secundario_id"
+
+  classDef M3 fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#6D4C00
+  classDef S2 fill:#fff,stroke:#43A047,stroke-width:2px,stroke-dasharray:4 3,color:#1B5E20
+  classDef S4 fill:#fff,stroke:#8E24AA,stroke-width:2px,stroke-dasharray:4 3,color:#4A148C

@@ -1,0 +1,39 @@
+flowchart LR
+  M1["<b>M1 Navegación y catálogos</b><br/>mundo · territorio · catalogo"]:::M1
+  M2["<b>M2 Caso clínico</b><br/>caso · caso_etiqueta · evento · nodo"]:::M2
+  M3["<b>M3 Preguntas</b><br/>pregunta · opcion · variante<br/>variante_dato · regla_dato"]:::M3
+  M4["<b>M4 Recursos pedagógicos</b><br/>recurso · vinculo_recurso"]:::M4
+  M5["<b>M5 Misiones</b><br/>mision · posicion · posicion_variante"]:::M5
+  M6["<b>M6 Validación y carga</b><br/>validacion · importacion"]:::M6
+  M7["<b>M7 Alumno y sesiones</b><br/>estudiante · sesion · intento<br/>feedback_sesion"]:::M7
+  M8["<b>M8 Motor adaptativo</b><br/>estado_competencia · regla_adaptacion<br/>decision_adaptativa · vista evidencia"]:::M8
+
+  M2 -->|"caso.tema_codigo · caso_etiqueta.etiqueta_codigo<br/>evento.momento_clinico, tipo_evento<br/>nodo.tipo_decision, grupo_equivalencia<br/>→ catalogo"| M1
+  M3 -->|"pregunta.nodo_id → nodo<br/>variante_dato.evento_id, regla_dato.evento_id → evento"| M2
+  M3 -->|"opcion.error_principal_id, error_secundario_id → recurso"| M4
+  M4 -->|"vinculo_recurso.pregunta_id → pregunta"| M3
+  M4 -->|"vinculo_recurso.nodo_id → nodo<br/>vinculo_recurso.caso_id → caso"| M2
+  M4 -->|"vinculo_recurso.tema_codigo → catalogo"| M1
+  M5 -->|"mision.territorio_codigo → territorio"| M1
+  M5 -->|"mision.caso_id → caso"| M2
+  M5 -->|"posicion.pregunta_id → pregunta<br/>posicion_variante.variante_id → variante"| M3
+  M6 -->|"validacion.caso_id → caso"| M2
+  M6 -->|"validacion.pregunta_id → pregunta<br/>validacion.variante_id → variante"| M3
+  M6 -->|"validacion.recurso_id → recurso"| M4
+  M6 -->|"validacion.mision_id → mision"| M5
+  M7 -->|"estudiante.universidad_codigo<br/>sesion.proposito_exposicion → catalogo"| M1
+  M7 -->|"sesion.mision_id → mision<br/>intento.posicion_id, variante_id → posicion_variante"| M5
+  M7 -->|"intento.variante_id → variante<br/>intento.opcion_id → opcion"| M3
+  M8 -->|"estado_competencia.estudiante_id → estudiante<br/>decision_adaptativa.estudiante_id → estudiante<br/>decision_adaptativa.sesion_origen_id, sesion_destino_id → sesion"| M7
+  M8 -->|"decision_adaptativa.mision_elegida_id → mision<br/>decision_adaptativa.posicion_id → posicion"| M5
+  M8 -->|"decision_adaptativa.variante_elegida_id → variante"| M3
+  M8 -.->|"estado_competencia.competencia_codigo → recurso.codigo<br/>(lógico, SIN FK)"| M4
+
+  classDef M1 fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1
+  classDef M2 fill:#E8F5E9,stroke:#43A047,stroke-width:2px,color:#1B5E20
+  classDef M3 fill:#FFF8E1,stroke:#F9A825,stroke-width:2px,color:#6D4C00
+  classDef M4 fill:#F3E5F5,stroke:#8E24AA,stroke-width:2px,color:#4A148C
+  classDef M5 fill:#E0F2F1,stroke:#00897B,stroke-width:2px,color:#004D40
+  classDef M6 fill:#EFEBE9,stroke:#6D4C41,stroke-width:2px,color:#3E2723
+  classDef M7 fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#8A3F00
+  classDef M8 fill:#E8EAF6,stroke:#3949AB,stroke-width:2px,color:#1A237E

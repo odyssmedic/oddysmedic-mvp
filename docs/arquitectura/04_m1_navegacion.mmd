@@ -1,0 +1,26 @@
+erDiagram
+  mundo:::M1 {
+    text codigo PK
+    text nombre
+    text estado "Disponible / Próximamente"
+    int orden
+  }
+  territorio:::M1 {
+    text codigo PK
+    text mundo_codigo FK
+    text nombre
+    text estado "Disponible / Próximamente"
+    text icono
+    int orden
+  }
+  catalogo:::M1 {
+    text codigo PK
+    text grupo "tema, etiqueta, tipo_evento, universidad..."
+    text etiqueta
+    text padre_codigo FK "autorreferencia"
+    boolean activo
+  }
+  mundo ||--o{ territorio : "mundo_codigo"
+  catalogo |o--o{ catalogo : "padre_codigo"
+
+  classDef M1 fill:#E3F2FD,stroke:#1E88E5,stroke-width:2px,color:#0D47A1

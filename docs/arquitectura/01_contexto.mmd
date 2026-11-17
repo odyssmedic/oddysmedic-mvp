@@ -1,0 +1,20 @@
+flowchart LR
+  est(["<b>Estudiante</b><br/>Alumno de medicina"]):::persona
+  med(["<b>Equipo médico / admin de contenido</b><br/>Autores del banco de casos"]):::persona
+  tec(["<b>Equipo técnico</b><br/>Desarrolladores y operación"]):::persona
+
+  sis["<b>OddysMedic</b><br/>Tutor de razonamiento clínico:<br/>casos por paradas + motor adaptativo Elo"]:::sistema
+
+  xls[/"<b>Banco de casos (banco.xlsx)</b><br/>Excel v1.1 del equipo médico"/]:::externo
+  vercel["<b>Vercel</b><br/>Hosting estático del front (demo)"]:::externo
+
+  est -->|"Resuelve casos y ve su progreso"| sis
+  med -->|"Valida y carga el banco en /admin/carga"| sis
+  tec -->|"Carga por CLI, migra el esquema, mantiene reglas"| sis
+  med -->|"Edita"| xls
+  xls -->|"Archivo .xlsx de entrada"| sis
+  sis -.->|"Publica el front sin backend"| vercel
+
+  classDef persona fill:#08427B,stroke:#052E56,color:#fff
+  classDef sistema fill:#1168BD,stroke:#0B4884,color:#fff
+  classDef externo fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-dasharray:4 3

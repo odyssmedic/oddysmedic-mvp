@@ -1,0 +1,46 @@
+flowchart LR
+  main["<b>main.tsx · App.tsx</b><br/>src/<br/>montaje, rutas, ProveedorDeFuente"]:::arranque
+  pages["<b>pages</b><br/>src/pages<br/>una pantalla por ruta"]:::pages
+  expl["<b>ExplorarPages</b><br/>src/pages/ExplorarPages.tsx<br/>Mundos · Territorios · Misiones"]:::pages
+  comps["<b>components</b><br/>src/components<br/>Topbar, charts, MapaMundos, ..."]:::components
+  hooks["<b>hooks</b><br/>src/hooks/useConsulta.ts<br/>useConsulta · useAccion"]:::hooks
+  datos["<b>datos</b><br/>src/datos<br/>contexto.tsx · fuente.ts · islas.ts"]:::datos
+  apids["<b>ApiDataSource</b><br/>src/datos/api.ts"]:::fuentes
+  mock["<b>MockDataSource</b><br/>src/datos/mock/"]:::fuentes
+  cliente["<b>cliente API</b><br/>src/api/cliente.ts"]:::cliente
+  util["<b>utilidades</b><br/>src/utilidades/formato.ts"]:::soporte
+  be(["<b>API Go</b><br/>HTTP/JSON"]):::externo
+
+  main --> pages
+  main --> datos
+  pages --> comps
+  pages --> hooks
+  pages --> datos
+  pages --> util
+  pages -->|"⚠ InicioPage, MisionPage y ResultadoPage<br/>importan rutaDelTerritorioDe de otra página"| expl
+  comps --> hooks
+  comps --> datos
+  comps --> util
+  comps -->|"⚠ comunes.tsx importa<br/>datos/mock/desarrollo"| mock
+  hooks --> cliente
+  datos --> apids
+  datos --> mock
+  apids --> cliente
+  mock --> cliente
+  mock --> datos
+  apids --> datos
+  cliente -->|"fetch"| be
+  expl --> comps
+  expl --> datos
+
+  linkStyle 6,10 stroke:#D32F2F,stroke-width:3px,color:#D32F2F
+
+  classDef arranque fill:#455A64,stroke:#263238,color:#fff
+  classDef pages fill:#283593,stroke:#1A237E,color:#fff
+  classDef components fill:#0097A7,stroke:#006064,color:#fff
+  classDef hooks fill:#827717,stroke:#524C00,color:#fff
+  classDef datos fill:#4E342E,stroke:#321911,color:#fff
+  classDef fuentes fill:#F9A825,stroke:#C17900,color:#212121
+  classDef cliente fill:#00695C,stroke:#003D33,color:#fff
+  classDef soporte fill:#757575,stroke:#424242,color:#fff
+  classDef externo fill:#ECEFF1,stroke:#455A64,color:#263238,stroke-dasharray:4 3

@@ -1,0 +1,47 @@
+erDiagram
+  M1_catalogo["catalogo · M1"]:::S1 {
+    text codigo PK
+  }
+  M2_caso["caso · M2"]:::S2 {
+    uuid id PK
+  }
+  M2_nodo["nodo · M2"]:::S2 {
+    uuid id PK
+  }
+  M3_pregunta["pregunta · M3"]:::S3 {
+    uuid id PK
+  }
+  recurso:::M4 {
+    uuid id PK
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    text estado_editorial
+    boolean es_demo
+    text tipo "Competencia, Error, Prerrequisito, Perla, FAQ"
+    text titulo
+    text gravedad
+  }
+  vinculo_recurso:::M4 {
+    uuid id PK
+    text clave_excel UK
+    uuid recurso_id FK
+    text rol "Principal, Secundaria, Prerrequisito, Apoyo"
+    uuid pregunta_id FK "exactamente un destino (CHECK)"
+    uuid nodo_id FK
+    uuid caso_id FK
+    text tema_codigo FK
+    uuid recurso_destino_id FK
+    text momento_uso
+  }
+  recurso ||--o{ vinculo_recurso : "recurso_id"
+  recurso |o--o{ vinculo_recurso : "recurso_destino_id"
+  M3_pregunta |o--o{ vinculo_recurso : "pregunta_id"
+  M2_nodo |o--o{ vinculo_recurso : "nodo_id"
+  M2_caso |o--o{ vinculo_recurso : "caso_id"
+  M1_catalogo |o--o{ vinculo_recurso : "tema_codigo"
+
+  classDef M4 fill:#F3E5F5,stroke:#8E24AA,stroke-width:2px,color:#4A148C
+  classDef S1 fill:#fff,stroke:#1E88E5,stroke-width:2px,stroke-dasharray:4 3,color:#0D47A1
+  classDef S2 fill:#fff,stroke:#43A047,stroke-width:2px,stroke-dasharray:4 3,color:#1B5E20
+  classDef S3 fill:#fff,stroke:#F9A825,stroke-width:2px,stroke-dasharray:4 3,color:#6D4C00

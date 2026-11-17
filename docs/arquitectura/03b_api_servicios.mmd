@@ -1,0 +1,39 @@
+flowchart LR
+  ctl["<b>controller</b><br/>internal/controller"]:::controller
+  cli["<b>CLI importer</b><br/>cmd/importer/main.go"]:::arranque
+  cat["<b>CatalogoService</b><br/>service/catalogo_service.go"]:::service
+  ses["<b>SesionService</b><br/>service/sesion_service.go"]:::service
+  mot["<b>MotorService</b><br/>service/motor_service.go"]:::service
+  imp["<b>ImportacionService</b><br/>service/importacion_service.go"]:::service
+  motor["<b>motor</b> (funciones puras)<br/>internal/motor"]:::motor
+  importer["<b>importer</b><br/>internal/importer"]:::importer
+  repo["<b>repository</b><br/>internal/repository"]:::repository
+  cfg["<b>config</b><br/>internal/config"]:::soporte
+
+  ctl --> cat
+  ctl --> ses
+  ctl --> imp
+  cli --> imp
+  cli --> cfg
+  ses --> mot
+  cat --> mot
+  cat -->|"NivelDeReferencia, Estado"| motor
+  mot -->|"Actualizar, ElegirVariante,<br/>RecomendarMision"| motor
+  imp -->|"Analizar, Cargar"| importer
+  importer -->|"DificultadInicial"| motor
+  importer -->|"EntornoDemo / EntornoProd"| cfg
+  repo -.->|"CargaPG satisface importer.Destino<br/>(sin import)"| importer
+  repo -->|"⚠ ThetaInicial, EstadoSinEvidencia<br/>(valor de negocio dentro del repositorio)"| motor
+  repo -->|"⚠ EntornoDemo en la regla de disponibilidad<br/>(regla de negocio dentro del SQL)"| cfg
+
+  cli -->|"construye BaseDeDatos y CargaPG"| repo
+
+  linkStyle 13,14 stroke:#D32F2F,stroke-width:3px,color:#D32F2F
+
+  classDef arranque fill:#455A64,stroke:#263238,color:#fff
+  classDef controller fill:#00838F,stroke:#006064,color:#fff
+  classDef service fill:#558B2F,stroke:#33691E,color:#fff
+  classDef motor fill:#6A1B9A,stroke:#4A148C,color:#fff
+  classDef importer fill:#AD1457,stroke:#880E4F,color:#fff
+  classDef repository fill:#E65100,stroke:#BF360C,color:#fff
+  classDef soporte fill:#757575,stroke:#424242,color:#fff

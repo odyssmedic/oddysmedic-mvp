@@ -1,0 +1,53 @@
+erDiagram
+  M1_territorio["territorio · M1"]:::S1 {
+    text codigo PK
+  }
+  M2_caso["caso · M2"]:::S2 {
+    uuid id PK
+  }
+  M3_pregunta["pregunta · M3"]:::S3 {
+    uuid id PK
+  }
+  M3_variante["variante · M3"]:::S3 {
+    uuid id PK
+  }
+  mision:::M5 {
+    uuid id PK
+    text codigo UK "UK (codigo, version)"
+    int version UK
+    text clave_excel UK
+    text estado_editorial
+    boolean es_demo
+    text territorio_codigo FK
+    uuid caso_id FK
+    text titulo_publico
+    int orden_inicio
+    int orden_fin
+    int nivel_progresion
+    text feedback_aprendizaje
+  }
+  posicion:::M5 {
+    uuid id PK "UK (id, pregunta_id)"
+    uuid mision_id FK "UK (mision_id, orden)"
+    int orden
+    uuid pregunta_id FK
+  }
+  posicion_variante:::M5 {
+    uuid id PK
+    text clave_excel UK
+    uuid posicion_id FK "UK (posicion_id, variante_id)"
+    uuid variante_id FK
+    uuid pregunta_id FK "FK compuestas con posicion y variante"
+    boolean por_defecto "una por posición (índice parcial)"
+  }
+  M1_territorio ||--o{ mision : "territorio_codigo"
+  M2_caso ||--o{ mision : "caso_id"
+  mision ||--o{ posicion : "mision_id"
+  posicion ||--o{ posicion_variante : "posicion_id, pregunta_id"
+  M3_pregunta ||--o{ posicion : "pregunta_id"
+  M3_variante ||--o{ posicion_variante : "variante_id, pregunta_id"
+
+  classDef M5 fill:#E0F2F1,stroke:#00897B,stroke-width:2px,color:#004D40
+  classDef S1 fill:#fff,stroke:#1E88E5,stroke-width:2px,stroke-dasharray:4 3,color:#0D47A1
+  classDef S2 fill:#fff,stroke:#43A047,stroke-width:2px,stroke-dasharray:4 3,color:#1B5E20
+  classDef S3 fill:#fff,stroke:#F9A825,stroke-width:2px,stroke-dasharray:4 3,color:#6D4C00
