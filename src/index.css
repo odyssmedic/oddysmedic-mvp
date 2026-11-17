@@ -5158,3 +5158,71 @@ button.button-link:disabled {
   margin: 0 0 12px;
   color: #1a1840;
 }
+
+/* ------------------------------------------------------------------------------------------ */
+/* Administración: carga del banco (pages/admin/CargaPage.tsx)                                  */
+/* Rojo = impide cargar, ámbar = aviso, aguamarina oscura = todo bien.                          */
+/* ------------------------------------------------------------------------------------------ */
+.carga-main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; display: grid; gap: 24px; }
+.carga-seccion { color: #5d5b7a; font-size: 15px; font-weight: 700; }
+.carga-paso h2, .carga-historial h2 { margin: 0 0 16px; font-size: 20px; }
+.carga-zona {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 28px 24px;
+  border: 2px dashed #c9c6e3;
+  border-radius: 16px;
+  background: #faf8f5;
+  transition: border-color 160ms var(--ease-out, ease-out), background-color 160ms var(--ease-out, ease-out);
+}
+.carga-zona.encima { border-color: #2e2a78; background: #f1f0fa; }
+.carga-zona.con-archivo { border-style: solid; border-color: #43d6be; background: #f2fcfa; }
+.carga-zona p { display: grid; gap: 4px; margin: 0; }
+.carga-zona p span { color: #5d5b7a; font-size: 14px; }
+.carga-entorno { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 20px 0 0; padding: 0; border: 0; }
+.carga-entorno legend { margin-bottom: 8px; color: #1a1840; font-weight: 700; }
+.carga-entorno label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid #e3e1f0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.carga-entorno label.active { border-color: #2e2a78; box-shadow: 0 0 0 1px #2e2a78; }
+.carga-entorno label span { display: grid; gap: 2px; }
+.carga-entorno small { color: #5d5b7a; font-size: 14px; }
+.carga-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 20px; }
+.carga-nota { color: #5d5b7a; font-size: 14px; }
+.carga-veredicto { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; }
+.carga-veredicto.bien { background: #f2fcfa; color: #0f6b5c; }
+.carga-veredicto.mal { background: #fdf3f2; color: #8c2a22; }
+.carga-cifras { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 20px; padding: 0; list-style: none; }
+.carga-cifras li.bloquea strong { color: #c2392f; }
+.carga-cifras li.aviso strong { color: #9a5b00; }
+.carga-cifras strong { font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; font-variant-numeric: tabular-nums; }
+.carga-reporte h3, .carga-resumen h3 { margin: 16px 0 8px; font-size: 17px; }
+.carga-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.carga-filtros label { color: #1a1840; font-size: 14px; font-weight: 700; }
+.carga-filtros select { min-height: 40px; padding: 6px 10px; border: 1px solid #e3e1f0; border-radius: 10px; background: #fff; color: #1a1840; font: inherit; font-size: 14px; }
+.carga-filtros .carga-casilla { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+.carga-contador { margin: 8px 0; color: #5d5b7a; font-size: 14px; }
+.carga-tabla-envoltura { overflow-x: auto; border: 1px solid #e3e1f0; border-radius: 12px; }
+.carga-tabla { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.carga-tabla th, .carga-tabla td { padding: 10px 12px; border-bottom: 1px solid #efedf7; text-align: left; vertical-align: top; }
+.carga-tabla thead th { position: sticky; top: 0; background: #f6f5fb; color: #5d5b7a; font-size: 13px; }
+.carga-tabla tbody th { font-weight: 700; }
+.carga-tabla tr.bloquea { background: #fdf6f5; }
+.carga-tabla tr.aviso { background: #fffaf0; }
+.carga-etiqueta, .carga-estado { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.carga-etiqueta.bloquea, .carga-estado.bloquea { background: #f8dcd9; color: #8c2a22; }
+.carga-etiqueta.aviso { background: #fbe9c8; color: #7a4800; }
+.carga-estado.bien { background: #d8f5ef; color: #0f6b5c; }
+.carga-estado.falla { background: #e9e7f2; color: #5d5b7a; }
+.carga-dialogo { max-width: 480px; padding: 24px; border: 1px solid #e3e1f0; border-radius: 16px; color: #1a1840; }
+.carga-dialogo::backdrop { background: rgba(26, 24, 64, 0.35); }
+.carga-dialogo h2 { margin: 0 0 8px; font-size: 20px; }
