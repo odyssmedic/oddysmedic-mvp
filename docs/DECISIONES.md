@@ -1,0 +1,264 @@
+# Decisiones tomadas durante la integración
+
+Cada vez que hubo que elegir algo sin poder preguntar, quedó anotado aquí: **qué** se decidió, **por qué**
+y qué **alternativas** había. Las marcadas con ⚠ conviene revisarlas primero: cambian comportamiento
+visible o tocan algo que el equipo médico todavía no confirmó.
+
+## Para revisar primero
+
+| # | Tema | Por qué importa |
+| --- | --- | --- |
+| ⚠ D-08, D-09, D-10, D-11 | Columnas que se agregaron al DER v2 | El DER es fuente de verdad y aquí se extendió |
+| ⚠ D-13 | Huecos del pseudocódigo que hubo que interpretar | Cambian qué misión se recomienda |
+| ⚠ D-15 | En `demo` un mundo está «Disponible» aunque nada esté validado | Si no, la demo no tendría nada jugable |
+| ⚠ D-16 | K05 se parte en un bloqueo y un aviso | El banco real incumple la regla literal |
+| ⚠ D-17 | Reglas K que no se automatizaron | Siguen dependiendo de revisión humana |
+| ⚠ D-20 | Qué datos del paciente se ven antes de empezar la misión | Contrato de visibilidad |
+| ⚠ D-05 | Cómo se identifica al alumno mientras no hay login | Es el enganche para tu trabajo de auth |
+
+---
+
+## Organización
+
+### D-01 · Carpeta `src/` con `front` y `back`
+
+- **Qué:** `src/front` es un clon local de `Build OddysMedic Case Journey` (conserva historial y el remoto
+  `origin` de GitHub). `src/back` es el contenido de `odyss-back-main`. Los documentos pasaron a `docs/`.
+- **Por qué:** se pidió una carpeta `src` con front y back. El front no estaba en `MVP/` sino en la
+  carpeta hermana; clonar no toca el original.
+- **Alternativas:** mover la carpeta original (rompería tu copia de trabajo actual); usar submódulos git
+  (más ceremonia de la que hace falta en local).
+- **Ojo:** el front ahora existe en dos sitios. El de trabajo es `MVP/src/front`. Cuando quieras publicar,
+  haz `git push origin feat/integracion-backend` desde ahí.
+
+### D-02 · La raíz `MVP/` es un tercer repo git
+
+- **Qué:** `git init` en la raíz, ignorando `src/front`, `src/back` y `respaldo/`. Versiona `docs/`,
+  `docker-compose.yml` y `README.md`.
+- **Por qué:** `PLAN.md`, `DECISIONES.md`, `GUIA_BACKEND.md` y `openapi.yaml` se pidieron en `docs/`, que
+  está fuera de los dos repos. Sin esto quedarían sin historial.
+- **Alternativas:** un monorepo (se pidió «rama nueva en cada repo», o sea dos repos); meter `docs/` en el
+  back (el front también depende de `openapi.yaml`).
+- **Ojo:** `docs/` incluye `banco.xlsx` y los PDF. No hay remoto configurado; decide si quieres subirlo.
+
+### D-03 · El backend se reescribe; el anterior queda en `main`
+
+- **Qué:** el backend del zip no tenía git. Se hizo `git init`, un commit con el código tal cual en `main`
+  y la rama de trabajo parte de ahí. En la rama se retira el código anterior (microservicios `content` y
+  `learning`, la LSTM de `neural/`, auth, scripts de Postman).
+- **Por qué:** modelo de datos, motor, importador e idioma del dominio son otros (ver `PLAN.md` §2).
+  Mantener dos arquitecturas en el mismo módulo confunde a quien llega.
+- **Alternativas:** adaptar el código existente (habría que cambiar casi todas las líneas); dejarlo en una
+  carpeta `legacy/` (no compilaría con las dependencias nuevas).
+
+### D-04 · Stack del backend
+
+- **Qué:** Go 1.27, `net/http` estándar con el enrutador de Go 1.22+, `pgx/v5`, `golang-migrate` y
+  `excelize`. Es el stack sugerido, sin cambios.
+- **Por qué:** todo es explícito: se ve el SQL, se ve el registro de rutas y no hay generación de código.
+- **Alternativas:** `chi` o `gin` (ya no hacen falta desde Go 1.22); un ORM como GORM (esconde el SQL, que
+  es justo lo que se quiere leer).
+
+### D-05 · ⚠ Identidad del alumno sin autenticación
+
+- **Qué:** `POST /api/estudiantes` crea un estudiante anónimo y devuelve su `id`. El front lo guarda en
+  `localStorage` y lo envía en la cabecera `X-Estudiante-Id`. El middleware `EstudianteActual` la lee y
+  deja el id en el contexto de la petición. `RequireAdmin` deja pasar todo.
+- **Por qué:** el motor necesita saber de quién es cada respuesta, y la auth la vas a implementar tú. Con
+  este diseño, tu trabajo se concentra en dos funciones: `EstudianteActual` (sacar el id de un token en
+  vez de una cabecera) y `RequireAdmin` (verificar el rol). El resto del código no cambia.
+- **Alternativas:** un único alumno fijo (no deja probar dos alumnos distintos); una cookie de sesión (ya
+  sería empezar a hacer auth).
+- **Riesgo conocido:** hoy cualquiera puede enviar el id de otro alumno. Es aceptable solo mientras no haya
+  datos reales.
+
+## Front
+
+### D-06 · El modo demo conserva su propio motor
+
+- **Qué:** `MockDataSource` sigue usando `engine.ts` y el historial sembrado tal como estaban.
+- **Por qué:** los números de la demo en Vercel (θ sembrados de Bruno, historial de Lucía y Marta) están
+  calibrados entre sí; cambiar la fórmula los descuadraría y la demo no tiene backend.
+- **Alternativas:** portar el pseudocódigo también a TypeScript (dos implementaciones del motor que hay
+  que mantener iguales).
+- **Consecuencia:** el modo demo y el modo API pueden dar probabilidades distintas para la misma
+  situación. La verdad es la del servidor.
+
+### D-07 · `react-router` en modo declarativo
+
+- **Qué:** `react-router` v7 con `<BrowserRouter>`, `<Routes>`, `<Link>` y `<NavLink>`.
+- **Por qué:** es la causa raíz del bug de recargas (no había router). El modo declarativo es el más
+  parecido a lo que ya había: un `if` por ruta pasa a ser un `<Route>`.
+- **Alternativas:** el modo «data router» con loaders (mezcla carga de datos con rutas y complica la capa
+  de datos que se pide en la etapa 6); TanStack Router (más potente y más que aprender).
+
+## Extensiones al DER v2
+
+El DER v2 es la fuente de verdad. Estas columnas no están en el PDF y se agregaron porque el pseudocódigo
+o una regla K las necesitan. Todas están comentadas en las migraciones.
+
+### D-08 · ⚠ `variante.n_respuestas`
+
+- **Qué:** columna `int not null default 0`.
+- **Por qué:** el pseudocódigo guarda `d[v]` y `n[v]` en VARIANTE. El DER trae `dificultad_motor` (d) pero
+  no n, y `PASO(n[v])` lo necesita.
+- **Alternativas:** una tabla aparte `estado_variante` (separa mejor contenido de calibración, pero el
+  pseudocódigo dice explícitamente que viven en VARIANTE).
+
+### D-09 · ⚠ `decision_adaptativa` también guarda el plan de la sesión
+
+- **Qué:** se agregan `tipo` («Misión» o «Variante»), `posicion_id`, `variante_elegida_id` y
+  `detalle jsonb` (la P de cada candidata, el error que disparó la regla, la distancia a META).
+- **Por qué:** el pseudocódigo registra dos cosas distintas con `REGISTRAR-DECISIÓN`: la misión recomendada
+  y la variante elegida en cada posición, esta última «con la P de cada candidata». Además el manual
+  (B5) pide persistir el plan para poder retomar una sesión. Las filas de tipo «Variante» de una sesión
+  **son** el plan: una tabla, dos usos.
+- **Alternativas:** una tabla `sesion_plan` aparte (duplicaría lo que ya dice `decision_adaptativa`);
+  guardar el plan en `jsonb` dentro de `sesion` (se pierde la clave foránea a la variante).
+
+### D-10 · ⚠ `intento.probabilidad_estimada` y `intento.theta_despues`
+
+- **Qué:** dos columnas `numeric` que el servidor llena al calificar.
+- **Por qué:** la pantalla de progreso dibuja el nivel tras cada respuesta. Recalcularlo «repitiendo» los
+  intentos no da el mismo resultado, porque d[v] también se mueve con las respuestas de otros alumnos.
+  El manual (B7) prevé estos «snapshots generados por la plataforma».
+- **Alternativas:** recalcular al vuelo (inexacto); no mostrar la evolución (se pierde una pantalla que ya
+  existe).
+
+### D-11 · ⚠ `huella` en las cinco tablas versionadas
+
+- **Qué:** columna `text` con un hash SHA-256 del contenido importado de `caso`, `pregunta`, `variante`,
+  `recurso` y `mision`, **incluidos sus hijos** (los eventos y nodos del caso, las opciones de la
+  pregunta, los datos de la variante, los puestos de la misión).
+- **Por qué:** K15 dice que una versión usada o validada no se sobrescribe. Para saberlo hay que detectar
+  si el contenido cambió; comparar un hash es más simple y fiable que comparar columna por columna, y
+  además permite saltarse lo que no cambió.
+- **Alternativas:** comparar campo a campo en SQL (largo y frágil); bloquear cualquier reimportación de
+  algo usado aunque sea idéntico (rompería la idempotencia que pide el PDF).
+
+## Motor adaptativo
+
+### D-12 · Dificultad inicial de cada variante
+
+- **Qué:** `dificultad_motor` = Básica −1, Intermedia 0, Avanzada +1; si la variante se llama «Guiada» se
+  le resta 0,5. La calcula el importador una sola vez, al crear la variante.
+- **Por qué:** es lo que dice el pseudocódigo («baja −1, media 0, alta +1, la guiada empieza en d − 0,5»)
+  y la equivalencia propuesta en D3 del PDF.
+- **Pendiente con el equipo médico:** la pregunta 1 del PDF (¿aceptan esta equivalencia?) sigue abierta.
+
+### D-13 · ⚠ Huecos del pseudocódigo y cómo se llenaron
+
+El pseudocódigo usa funciones que no define. Esto es lo que hace el código:
+
+| Función del pseudocódigo | Interpretación | Por qué |
+| --- | --- | --- |
+| `COMPETENCIA(pregunta)` | La competencia con rol **Principal** en `vinculo_recurso` | D2 del PDF: «el motor usa la principal» |
+| Empates en `ELEGIR-VARIANTE` | Gana la primera; se recorren con la variante **por defecto** primero | El pseudocódigo usa `<` estricto; el DER dice que `por_defecto` es «la que sale si el tutor no decide otra» |
+| `HABILITADAS()` | Misiones de territorios disponibles, no retiradas, **que el alumno aún no completó**. Si ya las completó todas, vuelven a entrar | Sin esto, la regla 2 podría recomendar una y otra vez la misma misión. Transferencia §7.4: «preferir otra antes de repetir» |
+| `ERRORES-COMETIDOS(s)` y `VECES(s, e)` | Intentos incorrectos cuya opción tiene `error_principal_id`; se cuentan por código lógico del error (`ERR-0003`) | Es lo que da la vista `evidencia` |
+| Orden al recorrer los errores | El más repetido primero; a igualdad, el más reciente | El pseudocódigo no fija un orden y el resultado depende de él |
+| Cuándo deja de dispararse la regla 1 | Un error deja de contar cuando el alumno **ya jugó** una misión de refuerzo recomendada por él, hasta que vuelva a cometerlo | Literalmente, `VECES ≥ 2` sería cierto para siempre y el alumno quedaría atrapado en refuerzos |
+| `COMPETENCIA(e)` | La competencia principal de la pregunta donde el alumno cometió ese error por última vez | El banco no vincula errores con competencias |
+| `MISIÓN-DE-REFUERZO(c)` | Entre las habilitadas que tienen alguna posición de la competencia c, la de menor distancia a META **en esas posiciones** | El banco no marca misiones «de refuerzo»; así se elige la que más practica c a un nivel adecuado. Si no hay ninguna, se pasa a la regla 2 |
+| `k[v]` | Número de filas de `opcion` de la pregunta | «No sé» no es una fila de `opcion`, así que no cuenta |
+| Orden en la regla 2 | `nivel_progresion` ascendente y luego `codigo` | Hace el resultado reproducible |
+
+Pregunta abierta: el documento de flujos dice que un error «cambia el estado» cuando se repite **en
+pacientes distintos**. El pseudocódigo solo dice `VECES ≥ 2`; se implementó el pseudocódigo.
+
+### D-14 · Todas las diferencias entre `engine.ts` y el pseudocódigo
+
+El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del front:
+
+| # | Tema | `engine.ts` (front) | Pseudocódigo (backend) |
+| --- | --- | --- | --- |
+| 1 | Probabilidad | `0,25 + 0,75·σ(θ−d)`: azar fijo de 4 opciones | `1/k + (1−1/k)·σ(θ−d)`, con k = opciones reales de la pregunta |
+| 2 | Qué se actualiza al responder | Solo θ del alumno | θ del alumno **y** d de la variante, cada uno con su propio n |
+| 3 | n de la variante | No existe | `n[v]`, respuestas de todos los alumnos a esa variante |
+| 4 | Nombre del paso | Lo llama `k` (choca con k = opciones) | `PASO(n) = a / (1 + b·n)`; la fórmula es la misma |
+| 5 | Dificultad inicial | Números puestos a mano: paradas 0, −1, 0 | Sale de la dificultad del médico: −1, 0, +1 |
+| 6 | Variante guiada | d = −1,5 fijo | d de la variante − 0,5 |
+| 7 | Omisión | No existe: solo hay acierto, error y «No sé» | Una omisión no actualiza nada |
+| 8 | Elegir variante | Solo en la parada 1, entre dos variantes escritas en el código | En **todas** las posiciones, entre las de `posicion_variante` |
+| 9 | Recomendar: regla 1 | No existe | Error repetido ≥ 2 veces → misión de refuerzo de su competencia |
+| 10 | Recomendar: regla 2 | Ordena competencias por estado (refuerzo, sin evidencia, en progreso, adecuado) y toma el caso más cercano al 75 % **para esa competencia** | Para cada misión, promedia sobre sus posiciones la distancia mínima a META y elige la menor. No mira el estado |
+| 11 | Candidatos | Dos casos escritos en el código, cada uno con una sola competencia | Todas las misiones habilitadas, con todas sus posiciones |
+| 12 | Competencias | Seis ids fijos en el código | Los recursos tipo Competencia del banco (`COM-0001`…) |
+| 13 | Punto de partida | θ sembrados para «Bruno» | θ = 0 y n = 0 para todo alumno nuevo |
+| 14 | Dónde vive el estado | Se recalcula en cada pantalla repitiendo las respuestas de `sessionStorage` | Se guarda en `estado_competencia` y se actualiza en la misma transacción que el intento |
+| 15 | Registro de decisiones | Se arma al vuelo para mostrarlo | Cada recomendación y cada variante elegida se guarda en `decision_adaptativa` con su motivo |
+| 16 | Etiqueta de estado | Mismos umbrales (n < 2, 0,50 y 0,75) | Igual: es la única función que coincide del todo |
+
+## Importador
+
+### D-15 · ⚠ Entornos y estado de mundos y territorios
+
+- **Qué:** en `demo` se carga todo. En `prod`, solo `es_demo = No` y `estado_editorial = Validado`, y los
+  hijos siguen a su padre (los eventos de un caso que no entra tampoco entran; una misión entra solo si
+  entran su caso y todas sus variantes). Un mundo o territorio queda «Disponible» si tiene misiones
+  cargadas: en `prod` eso equivale a validadas; en `demo` basta con que existan.
+- **Por qué:** el PDF dice «Disponible si tiene misiones validadas». Aplicado literalmente al entorno
+  `demo`, el banco actual (nada validado) dejaría todos los mundos en «Próximamente» y no habría nada que
+  jugar.
+- **Consecuencia:** con el banco actual, `prod` no carga ningún caso. Es correcto y el resumen lo dice.
+
+### D-16 · ⚠ K05 se divide en dos gravedades
+
+- **Qué:** más de un evento de tipo Diagnóstico con rol Principal en un caso → **BLOQUEA**. Un
+  `rol_problema` en un evento que no es Diagnóstico, o un caso sin diagnóstico principal → **AVISO**.
+- **Por qué:** el banco real tiene 94 eventos de laboratorio, signos y tratamientos con `rol_problema`.
+  Con la regla literal como bloqueo, el banco del equipo médico no cargaría nunca.
+- **Alternativas:** bloquear todo (deja al equipo sin poder cargar); ignorar la regla (se pierde el aviso).
+- **Pendiente:** confirmar con el equipo médico si ese uso de `rol_problema` es intencional. Si lo es,
+  la regla del banco debería reescribirse.
+
+### D-17 · ⚠ Reglas K que el importador no puede comprobar solo
+
+| Regla | Qué pide | Qué se hizo |
+| --- | --- | --- |
+| K14 | Que una parada no filtre datos por lo ya mostrado en paradas anteriores | Es revisión editorial de la secuencia. No se automatiza |
+| K31 | Que una variante reutilizada no cambie de sentido en otra misión | Ídem |
+| K29 | Revalidación tras un cambio | `CAMBIOS_CONTENIDO` y `REVALIDACION` son de la fase 2 (D11 del PDF). No se importan |
+| K24 | Qué se envía a la IA | Es de la plataforma. Del lado del importador solo se comprueba que una variante no liste un campo privado |
+| K16 | «Validado exige revisiones reales aprobadas» | Se exige **al menos una** aprobada y no simulada (`QuorumValidacion = 1`). El quórum real es la pregunta 2 del PDF |
+| K27 | Límites no repetidos en el texto; interpretación coherente | Solo se comprueba inferior ≤ superior. Lo demás es criterio médico |
+
+### D-18 · Las hojas de operación del banco no se importan
+
+- **Qué:** `SESIONES`, `INTENTOS`, `EVIDENCIA` y `DECISIONES_ADAPTATIVAS` se ignoran también en `demo`.
+- **Por qué:** el PDF las deja «solo para probar gráficos». Traen dos sesiones de ejemplo con vocabulario
+  distinto al del DER («Correcto» frente a «Correcta», seguridad «Alta» frente a confianza «Mucho») y un
+  alumno `EST-DEMO-01` que no es un uuid. Importarlas mezclaría datos inventados con los del motor.
+- **Alternativas:** traducirlas y cargarlas (poco valor: los gráficos ya se prueban jugando una misión).
+
+### D-19 · La tabla `importacion` tiene exactamente las columnas pedidas
+
+- **Qué:** `id, archivo, entorno, estado, resumen jsonb, creado_en`. El modo (validar o cargar), los
+  conteos por tabla y el reporte completo van dentro de `resumen`.
+- **Por qué:** se pidió esa lista de columnas. `estado` es uno de: «Sin bloqueos», «Con bloqueos»,
+  «Cargada», «Fallida».
+- **Nota:** «validar» no escribe contenido, pero sí deja su fila en `importacion`, porque se pidió que cada
+  ejecución quede registrada.
+
+## API y visibilidad
+
+### D-20 · ⚠ Qué se ve del paciente antes de empezar
+
+- **Qué:** la tarjeta de una misión muestra el título público, el alias del paciente y, **solo si están en
+  la lista blanca de la variante por defecto del primer puesto**, la edad, el sexo, el motivo de consulta
+  y el contexto asistencial.
+- **Por qué:** el contrato dice que lo no enumerado permanece oculto. La variante por defecto del primer
+  puesto es lo mínimo que el alumno verá de todos modos al empezar.
+- **Sobre el alias:** ninguna variante del banco lista `alias_paciente`, pero el front lo usa en todas
+  partes y el diccionario no lo marca como privado. Se trata como dato de presentación público. El
+  sufijo «(ficticia)» o «(sintético)» lo quita el front al mostrarlo.
+- **Alternativas:** mostrar siempre edad y sexo (más cómodo, pero se salta la lista blanca).
+
+### D-21 · Un intento nace «Pendiente» y se completa una sola vez
+
+- **Qué:** al pedir una parada se inserta el intento con `tipo_respuesta = 'Pendiente'` y `mostrado_en`.
+  Al responder, esa misma fila pasa a su estado final. Después ya no se toca.
+- **Por qué:** el DER tiene el valor «Pendiente» y los campos `mostrado_en` / `respondido_en`
+  precisamente para distinguir mostrar de responder. El pseudocódigo dice «INTENTO: solo se agrega»; se
+  respeta en lo que importa: una respuesta registrada nunca se modifica.
+- **Alternativas:** guardar el momento de mostrado en memoria del servidor (se pierde al reiniciar).
