@@ -73,5 +73,5 @@ Decidido dejarlo para después de la demo del 8 de noviembre de 2026, que es en 
 
 - **Teléfono:** en anchos pequeños, el panel «Lo que sabes de Elena» se ve antes de la pregunta pero va después en el orden de tabulación, y varios controles miden menos de 44 px.
 - **Modo oscuro y tokens:** los colores están fijos en el CSS, sin tokens ni tema oscuro.
-- **Recarga a mitad del caso:** recargar vuelve a la parada 1, aunque conserva la variante elegida.
+- **Recarga a mitad del caso:** resuelto con el backend (recargar retoma la primera parada sin responder). En la demo sin backend, recargar vuelve a la parada 1, aunque conserva la variante elegida.
 - **Semántica de la ruta:** la ruta de paradas no es una lista ni marca la parada actual con `aria-current`.
