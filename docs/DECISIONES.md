@@ -326,3 +326,37 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   su estructura en `dto.go` no tienen los mismos campos y los mismos obligatorios.
 - **Por qué:** el front genera su cliente tipado desde el YAML; sin esta prueba podrían separarse sin que
   nadie lo note.
+
+## Front
+
+### D-28 · Rutas con los códigos del banco
+
+- **Qué:** `/explorar/MUN-MI/TER-ENDO`, `/mision/{id}`, `/sesion/{id}` y `/sesion/{id}/resultado`. Las rutas
+  fijas del caso de Elena (`/caso/elena/...`) desaparecen.
+- **Por qué:** con la API hay 34 misiones y cualquier mundo o territorio del banco; las rutas tienen que salir
+  de los datos. Usar el código evita mantener una tabla de «slugs».
+- **Alternativa:** rutas legibles («medicina-interna») con una tabla de conversión (más bonitas, un dato más
+  que mantener sincronizado con el banco).
+
+### D-29 · Una misión sin paradas no se puede jugar
+
+- **Qué:** si `paradas` es 0 la interfaz muestra «Disponible muy pronto» en vez de «Empezar caso».
+- **Por qué:** en la demo sin backend solo Elena tiene contenido; el resto del catálogo de ejemplo llega con
+  0 paradas. Con la API toda misión tiene paradas (lo garantiza K12), así que la regla no afecta al banco real.
+
+### D-30 · El cliente se genera y se versiona
+
+- **Qué:** `pnpm generar:api` regenera `src/api/esquema.d.ts` desde `docs/openapi.yaml`, y el archivo
+  generado se sube al repo.
+- **Por qué:** Vercel compila solo el repo del front y `docs/` vive fuera; si no se versionara, el build
+  fallaría. La prueba `internal/dto/openapi_test.go` del backend mantiene el YAML al día.
+
+### D-31 · Cambios visibles al pasar a la API
+
+- **«Ver cómo calcula el sistema»** ahora muestra θ, n y el nivel σ(θ), que es lo que calcula el servidor. La
+  explicación de la variante elegida (antes en esa misma sección) pasa a la línea de tiempo «Decisiones del
+  sistema».
+- **Recargar a mitad de un caso** retoma la parada en la que ibas (el plan vive en el servidor). Resuelve el
+  pendiente F7 de `PLAN.md`.
+- **«Hola, Bruno»** solo en la demo. Con backend no hay nombre: dice «Hola» y el menú muestra «Tú · Invitado»
+  hasta que exista el inicio de sesión.
