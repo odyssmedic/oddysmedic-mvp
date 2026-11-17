@@ -157,11 +157,6 @@ func TestEsquema_RestriccionesRechazanDatosInvalidos(t *testing.T) {
 			restriccion: "evento_numero_con_unidad",
 		},
 		{
-			nombre:      "K27: límite inferior mayor que el superior",
-			sql:         eventoBase + `('EVE-Z', '` + pruebas.IDCasoA + `', 20, 'VOC-MOM', 'VOC-TIP', 'TSH', 'Definido', 24, NULL, 'mUI/L', 4, 0.4, NULL)`,
-			restriccion: "evento_rango_coherente",
-		},
-		{
 			nombre:      "K04: evento relacionado de otro caso",
 			sql:         eventoBase + `('EVE-Z', '` + pruebas.IDCasoA + `', 20, 'VOC-MOM', 'VOC-TIP', 'TSH', 'Definido', 24, NULL, 'mUI/L', NULL, NULL, '` + pruebas.IDEventoB + `')`,
 			restriccion: "evento_relacionado_mismo_caso",

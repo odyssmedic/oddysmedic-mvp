@@ -111,11 +111,9 @@ CREATE TABLE evento (
         OR (estado_dato <> 'Definido' AND valor_numero IS NULL AND valor_texto IS NULL)
     ),
     -- K04: un número sin unidad no se puede interpretar.
-    CONSTRAINT evento_numero_con_unidad CHECK (valor_numero IS NULL OR unidad IS NOT NULL),
-    -- K27: si hay los dos límites, el inferior no supera al superior.
-    CONSTRAINT evento_rango_coherente CHECK (
-        ref_inferior IS NULL OR ref_superior IS NULL OR ref_inferior <= ref_superior
-    )
+    CONSTRAINT evento_numero_con_unidad CHECK (valor_numero IS NULL OR unidad IS NOT NULL)
+    -- K27 (límite inferior ≤ superior) NO es un CHECK a propósito: el banco la marca como
+    -- «Revisar», así que el importador avisa pero deja cargar (docs/DECISIONES.md, D-22).
 );
 
 CREATE INDEX evento_caso_orden_idx ON evento (caso_id, orden_clinico);
