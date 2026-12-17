@@ -255,6 +255,8 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 				t.Fatalf("%s: %d %s", donde, vista.estado, vista.cuerpo)
 			}
 			guardia.revisar("GET "+donde, vista, false)
+			// Sección E: los datos son exactamente la lista blanca de la variante (ver contrato_datos_test.go).
+			verificarDatosDeLaParada(t, base, donde, sesionID, orden, vista)
 			parada := vista.json.(map[string]any)
 			opciones := parada["opciones"].([]any)
 			if len(opciones) < 2 || len(parada["datos"].([]any)) == 0 {

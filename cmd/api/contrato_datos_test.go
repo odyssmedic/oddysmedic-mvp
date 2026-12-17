@@ -1,0 +1,368 @@
+// Pruebas de contrato sobre QUÉ DATOS clínicos llegan al alumno (sección E) y qué feedback recibe
+// al responder (sección F).
+//
+// Capa: arranque (la aplicación completa, igual que contrato_test.go).
+//
+// Este archivo completa a contrato_test.go, que ya vigila las claves privadas y los valores
+// privados. Aquí se comprueba, con el banco real y 34 misiones:
+//
+//   - que los datos de una parada son EXACTAMENTE la lista blanca de su variante (variante_dato),
+//     en su orden, menos lo que el corte del nodo o una regla «Prohibido» quitan;
+//   - que un dato «Prohibido» (por ejemplo EVE-0006, el perfil tiroideo de PRE-0001) no llega ni
+//     aunque alguien lo agregue por error a la lista blanca;
+//   - que los laboratorios llegan con valor y rango de referencia pero sin «Alto» ni «Bajo»;
+//   - que, tras responder, el alumno recibe la corrección que pide cada misión (feedback_aprendizaje).
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"oddysmedic/internal/model"
+	"oddysmedic/internal/pruebas"
+)
+
+// interpretacionesDeLaplanilla son los valores de evento.interpretacion_dato del banco. Si alguno
+// aparece como valor completo en una respuesta al alumno, el laboratorio llegó ya interpretado.
+var interpretacionesDeLaplanilla = []string{"Alto", "Bajo", "Normal", "Alterado", "Positivo", "Negativo"}
+
+// datoEsperado es una fila de la lista blanca que DEBE llegar al alumno.
+type datoEsperado struct {
+	Orden      int    `json:"orden"`
+	Tipo       string `json:"tipo"`
+	Evento     string `json:"evento"`
+	TipoEvento string `json:"tipo_evento"`
+	TieneRef   bool   `json:"tiene_ref"`
+}
+
+// datosPermitidosPorElBanco calcula, directamente en SQL y sin pasar por el servicio, qué datos
+// de la lista blanca de una variante puede ver el alumno: los campos del caso y los eventos del
+// mismo caso que no sean posteriores al corte del nodo ni estén prohibidos para la pregunta.
+func datosPermitidosPorElBanco(t *testing.T, base *pruebas.Base, varianteID string) []datoEsperado {
+	t.Helper()
+	var texto string
+	base.Valor(t, []any{&texto}, `
+		SELECT coalesce(json_agg(json_build_object(
+		           'orden', vd.orden_visual, 'tipo', vd.tipo_dato, 'evento', coalesce(e.dato, ''),
+		           'tipo_evento', coalesce(tipo.etiqueta, ''),
+		           'tiene_ref', coalesce(e.ref_inferior IS NOT NULL OR e.ref_superior IS NOT NULL OR e.referencia_texto IS NOT NULL, false))
+		       ORDER BY vd.orden_visual), '[]')::text
+		  FROM variante_dato vd
+		  JOIN variante v ON v.id = vd.variante_id
+		  JOIN pregunta p ON p.id = v.pregunta_id
+		  JOIN nodo n ON n.id = p.nodo_id
+		  LEFT JOIN evento e ON e.id = vd.evento_id
+		  LEFT JOIN catalogo tipo ON tipo.codigo = e.tipo_evento
+		 WHERE vd.variante_id::text = $1
+		   AND (vd.tipo_dato = 'Campo caso' OR (e.caso_id = n.caso_id AND e.orden_clinico <= n.corte))
+		   AND NOT EXISTS (SELECT 1 FROM regla_dato rd
+		                    WHERE rd.pregunta_id = p.id AND rd.permiso = 'Prohibido'
+		                      AND (rd.evento_id = vd.evento_id OR rd.campo_caso = vd.campo_caso))`, varianteID)
+	var esperados []datoEsperado
+	if err := json.Unmarshal([]byte(texto), &esperados); err != nil {
+		t.Fatalf("leer los datos permitidos: %v", err)
+	}
+	return esperados
+}
+
+// eventosProhibidosDe devuelve el nombre (evento.dato) de los eventos con permiso «Prohibido»
+// para la pregunta de una variante.
+func eventosProhibidosDe(t *testing.T, base *pruebas.Base, varianteID string) []string {
+	t.Helper()
+	var texto string
+	base.Valor(t, []any{&texto}, `
+		SELECT coalesce(json_agg(DISTINCT e.dato), '[]')::text
+		  FROM variante v JOIN regla_dato rd ON rd.pregunta_id = v.pregunta_id AND rd.permiso = 'Prohibido'
+		  JOIN evento e ON e.id = rd.evento_id
+		 WHERE v.id::text = $1`, varianteID)
+	var nombres []string
+	if err := json.Unmarshal([]byte(texto), &nombres); err != nil {
+		t.Fatalf("leer los eventos prohibidos: %v", err)
+	}
+	return nombres
+}
+
+// textosDe recorre un JSON y devuelve todos los valores de texto que contiene.
+func textosDe(valor any, encontrados *[]string) {
+	switch v := valor.(type) {
+	case string:
+		*encontrados = append(*encontrados, v)
+	case map[string]any:
+		for _, hijo := range v {
+			textosDe(hijo, encontrados)
+		}
+	case []any:
+		for _, hijo := range v {
+			textosDe(hijo, encontrados)
+		}
+	}
+}
+
+// verificarDatosDeLaParada compara los datos que la API envió en una parada con lo que el banco
+// permite. La llama TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados en cada parada de
+// las 34 misiones.
+//
+// Parámetros: donde, para el mensaje; sesionID y orden, la parada; vista, la respuesta ya
+// interpretada de GET /api/sesiones/{id}/paradas/{orden}.
+func verificarDatosDeLaParada(t *testing.T, base *pruebas.Base, donde, sesionID string, orden int, vista respuesta) {
+	t.Helper()
+	var varianteID string
+	base.Valor(t, []any{&varianteID}, `
+		SELECT d.variante_elegida_id::text FROM decision_adaptativa d JOIN posicion p ON p.id = d.posicion_id
+		 WHERE d.sesion_destino_id::text = $1 AND d.tipo = 'Variante' AND p.orden = $2`, sesionID, orden)
+
+	esperados := datosPermitidosPorElBanco(t, base, varianteID)
+	enviados, _ := vista.json.(map[string]any)["datos"].([]any)
+
+	// 1. Mismos datos, mismo orden.
+	ordenEnviado := make([]int, 0, len(enviados))
+	for _, elemento := range enviados {
+		ordenEnviado = append(ordenEnviado, int(elemento.(map[string]any)["orden"].(float64)))
+	}
+	ordenEsperado := make([]int, 0, len(esperados))
+	for _, e := range esperados {
+		ordenEsperado = append(ordenEsperado, e.Orden)
+	}
+	if !slices.Equal(ordenEnviado, ordenEsperado) {
+		t.Errorf("%s: la API envió los datos %v y la lista blanca de la variante permite %v", donde, ordenEnviado, ordenEsperado)
+		return
+	}
+
+	// 2. Ningún evento prohibido por nombre (salvo que otro evento permitido se llame igual).
+	permitidos := map[string]bool{}
+	for _, e := range esperados {
+		permitidos[e.Evento] = true
+	}
+	for _, prohibido := range eventosProhibidosDe(t, base, varianteID) {
+		if permitidos[prohibido] {
+			continue
+		}
+		for _, elemento := range enviados {
+			if elemento.(map[string]any)["etiqueta"] == prohibido {
+				t.Errorf("%s: llegó el dato prohibido «%s»", donde, prohibido)
+			}
+		}
+	}
+
+	// 3. Laboratorios: valor y rango de referencia presentes.
+	for i, e := range esperados {
+		if e.TipoEvento != "Laboratorio" {
+			continue
+		}
+		dato := enviados[i].(map[string]any)
+		if valor, _ := dato["valor"].(string); strings.TrimSpace(valor) == "" {
+			t.Errorf("%s: el laboratorio «%s» llegó sin valor", donde, e.Evento)
+		}
+		if referencia, _ := dato["referencia"].(string); e.TieneRef && strings.TrimSpace(referencia) == "" {
+			t.Errorf("%s: el laboratorio «%s» tiene rango de referencia en el banco y llegó sin él", donde, e.Evento)
+		}
+	}
+
+	// 4. Ningún valor de texto de la respuesta es una interpretación («Alto», «Normal»...).
+	var textos []string
+	textosDe(vista.json, &textos)
+	for _, texto := range textos {
+		if slices.Contains(interpretacionesDeLaplanilla, strings.TrimSpace(texto)) {
+			t.Errorf("%s: un valor de la respuesta es la interpretación «%s» de un dato", donde, texto)
+		}
+	}
+}
+
+// TestContrato_UnDatoProhibidoONoPosteriorAlCorteNoLlega es el «control negativo» de la lista
+// blanca: se ensucia el banco A PROPÓSITO, agregando a las dos variantes de PRE-0001
+//
+//   - EVE-0006 (perfil tiroideo), que regla_dato prohíbe para esa pregunta, y
+//   - EVE-0010 (diagnóstico final), que es posterior al corte del nodo,
+//
+// y se comprueba que el servidor no los envía. Así se sabe que el filtro funciona aunque el
+// Excel traiga un error. (En el banco actual ninguna variante lista un evento prohibido: ver
+// el reporte T1.)
+func TestContrato_UnDatoProhibidoONoPosteriorAlCorteNoLlega(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+
+	// Estado real del banco: ninguna variante nombra EVE-0006.
+	var enLaListaBlanca int
+	base.Valor(t, []any{&enLaListaBlanca}, `
+		SELECT count(*) FROM variante_dato vd JOIN evento e ON e.id = vd.evento_id WHERE e.clave_excel = 'EVE-0006'`)
+	if enLaListaBlanca != 0 {
+		t.Fatalf("EVE-0006 aparece en %d filas de variante_dato; el banco real no debía listarlo", enLaListaBlanca)
+	}
+
+	// Se ensucia la lista blanca de las variantes de PRE-0001.
+	base.Ejecutar(t, `
+		INSERT INTO variante_dato (clave_excel, variante_id, tipo_dato, evento_id, funcion, orden_visual)
+		SELECT 'PRUEBA-' || e.clave_excel || '-' || v.id, v.id, 'Evento', e.id, 'Complementario', 90 + row_number() OVER ()
+		  FROM variante v JOIN pregunta p ON p.id = v.pregunta_id
+		  CROSS JOIN evento e
+		 WHERE p.codigo = 'PRE-0001' AND e.clave_excel IN ('EVE-0006', 'EVE-0010')`)
+
+	var misionID string
+	base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0001-v01'`)
+	sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+	vista := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesion["id"].(string)+"/paradas/1", nil)
+	if vista.estado != http.StatusOK {
+		t.Fatalf("pedir la parada 1: %d %s", vista.estado, vista.cuerpo)
+	}
+	// Se mira SOLO la lista de datos: «Hipotiroidismo primario manifiesto» sí puede aparecer en el
+	// texto de una opción de respuesta, que es otra cosa.
+	for _, elemento := range vista.json.(map[string]any)["datos"].([]any) {
+		dato := elemento.(map[string]any)
+		for _, campo := range []string{"etiqueta", "valor", "detalle"} {
+			texto, _ := dato[campo].(string)
+			for _, prohibido := range []string{"Perfil tiroideo", "Hipotiroidismo primario manifiesto", "Solicitar TSH; completar T4 libre"} {
+				if strings.Contains(texto, prohibido) {
+					t.Errorf("la parada 1 de MIS-0001 envió el dato «%s» (campo %s) a pesar del filtro", prohibido, campo)
+				}
+			}
+		}
+	}
+	// Y lo que sí corresponde sigue estando: se compara contra el oráculo del banco.
+	verificarDatosDeLaParada(t, base, "parada 1 con la lista blanca ensuciada", sesion["id"].(string), 1, vista)
+}
+
+// opcionPorEstado devuelve el id de la opción correcta o de una incorrecta de la pregunta de una
+// parada, leyéndolo de la base (la API no lo dice antes de responder).
+func opcionPorEstado(t *testing.T, base *pruebas.Base, sesionID string, orden int, correcta bool) (opcionID string) {
+	t.Helper()
+	base.Valor(t, []any{&opcionID}, `
+		SELECT o.id::text FROM sesion s JOIN posicion p ON p.mision_id = s.mision_id AND p.orden = $2
+		  JOIN opcion o ON o.pregunta_id = p.pregunta_id AND o.es_correcta = $3
+		 WHERE s.id::text = $1 ORDER BY o.orden LIMIT 1`, sesionID, orden, correcta)
+	return opcionID
+}
+
+// textosDeLaPregunta lee de la base lo que la corrección debe repetir: la explicación y la
+// retroalimentación de la pregunta, y la explicación de una opción.
+func textosDeLaPregunta(t *testing.T, base *pruebas.Base, sesionID string, orden int, opcionID string) (explicacion, retro, explicacionOpcion string) {
+	t.Helper()
+	base.Valor(t, []any{&explicacion, &retro, &explicacionOpcion}, `
+		SELECT pr.explicacion, coalesce(pr.retroalimentacion, ''), o.explicacion
+		  FROM sesion s JOIN posicion p ON p.mision_id = s.mision_id AND p.orden = $2
+		  JOIN pregunta pr ON pr.id = p.pregunta_id JOIN opcion o ON o.id::text = $3
+		 WHERE s.id::text = $1`, sesionID, orden, opcionID)
+	return explicacion, retro, explicacionOpcion
+}
+
+// verificarCorreccion comprueba que una corrección trae: si se acertó, la explicación de la
+// opción ELEGIDA, la explicación y la retroalimentación (para recordar) de la pregunta, y el
+// error probable cuando se falló con un distractor que lo tiene.
+func verificarCorreccion(t *testing.T, base *pruebas.Base, donde, sesionID string, orden int, opcionID string, acierta bool, correccion map[string]any) {
+	t.Helper()
+	explicacion, retro, explicacionOpcion := textosDeLaPregunta(t, base, sesionID, orden, opcionID)
+
+	esperado := map[bool]string{true: model.ResultadoCorrecta, false: model.ResultadoIncorrecta}[acierta]
+	if correccion["resultado"] != esperado {
+		t.Errorf("%s: resultado %v; se esperaba %s", donde, correccion["resultado"], esperado)
+	}
+	if correccion["explicacion"] != explicacion || explicacion == "" {
+		t.Errorf("%s: la explicación de la pregunta no coincide con el banco", donde)
+	}
+	if correccion["para_recordar"] != retro || retro == "" {
+		t.Errorf("%s: la retroalimentación de la pregunta (para_recordar) no coincide con el banco", donde)
+	}
+	elegidas := 0
+	for _, elemento := range correccion["opciones"].([]any) {
+		opcion := elemento.(map[string]any)
+		if opcion["elegida"] != true {
+			continue
+		}
+		elegidas++
+		if opcion["id"] != opcionID || opcion["explicacion"] != explicacionOpcion || explicacionOpcion == "" {
+			t.Errorf("%s: la opción elegida no trae su explicación del banco", donde)
+		}
+		if opcion["es_correcta"] != acierta {
+			t.Errorf("%s: la opción elegida dice es_correcta = %v y se respondió %s", donde, opcion["es_correcta"], esperado)
+		}
+	}
+	if elegidas != 1 {
+		t.Errorf("%s: la corrección marca %d opciones como elegidas; debía ser 1", donde, elegidas)
+	}
+}
+
+// TestContrato_FeedbackSegunLaPoliticaDeLaMision: tras cada respuesta, la misión «Tras
+// confirmar» (MIS-0001) devuelve la corrección completa; las «Al finalizar» (MIS-0017) no
+// devuelven nada hasta cerrar y entonces el resultado trae la corrección de todas las paradas.
+func TestContrato_FeedbackSegunLaPoliticaDeLaMision(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+
+	t.Run("Tras confirmar: la corrección llega con cada respuesta", func(t *testing.T) {
+		var misionID string
+		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0001-v01'`)
+		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+		sesionID := sesion["id"].(string)
+		if sesion["feedback_aprendizaje"] != model.FeedbackTrasConfirmar {
+			t.Fatalf("MIS-0001 debía corregir «%s» y corrige «%s»", model.FeedbackTrasConfirmar, sesion["feedback_aprendizaje"])
+		}
+		// Parada 1: se falla; parada 2: se acierta; parada 3: se falla.
+		for _, paso := range []struct {
+			orden    int
+			acierta  bool
+			etiqueta string
+		}{{1, false, "fallando"}, {2, true, "acertando"}, {3, false, "fallando"}} {
+			donde := fmt.Sprintf("MIS-0001 parada %d %s", paso.orden, paso.etiqueta)
+			alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, paso.orden), nil)
+			opcionID := opcionPorEstado(t, base, sesionID, paso.orden, paso.acierta)
+			enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+				"orden": paso.orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": opcionID,
+			})
+			correccion, hay := enviado["correccion"].(map[string]any)
+			if !hay {
+				t.Fatalf("%s: la respuesta no trae corrección", donde)
+			}
+			verificarCorreccion(t, base, donde+" (respuesta)", sesionID, paso.orden, opcionID, paso.acierta, correccion)
+
+			// Volver a pedir la parada la muestra ya respondida y con su corrección.
+			vista := alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, paso.orden), nil)
+			releida, hay := vista["correccion"].(map[string]any)
+			if vista["respondida"] != true || !hay {
+				t.Fatalf("%s: la parada respondida debía volver con su corrección", donde)
+			}
+			verificarCorreccion(t, base, donde+" (parada releída)", sesionID, paso.orden, opcionID, paso.acierta, releida)
+		}
+	})
+
+	t.Run("Al finalizar: nada hasta cerrar, y el resultado lo trae todo", func(t *testing.T) {
+		var misionID string
+		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0017-v01'`)
+		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+		sesionID := sesion["id"].(string)
+		if sesion["feedback_aprendizaje"] != model.FeedbackAlFinalizar {
+			t.Fatalf("MIS-0017 debía corregir «%s» y corrige «%s»", model.FeedbackAlFinalizar, sesion["feedback_aprendizaje"])
+		}
+		paradas := len(sesion["paradas"].([]any))
+		elegidas := make([]string, paradas+1)
+		aciertos := make([]bool, paradas+1)
+		for orden := 1; orden <= paradas; orden++ {
+			alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
+			aciertos[orden] = orden%2 == 1 // se acierta en las impares
+			elegidas[orden] = opcionPorEstado(t, base, sesionID, orden, aciertos[orden])
+			enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+				"orden": orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": elegidas[orden],
+			})
+			if _, hay := enviado["correccion"]; hay {
+				t.Errorf("MIS-0017 parada %d: la respuesta trae corrección en una misión «Al finalizar»", orden)
+			}
+			if sesionAbierta := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil); orden < paradas && sesionAbierta.estado != http.StatusConflict {
+				t.Errorf("MIS-0017: el resultado de una sesión abierta debía dar 409 y dio %d", sesionAbierta.estado)
+			}
+		}
+		resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil)
+		resueltas := resultado["paradas"].([]any)
+		if len(resueltas) != paradas {
+			t.Fatalf("el resultado trae %d paradas y la misión tiene %d", len(resueltas), paradas)
+		}
+		for i, elemento := range resueltas {
+			orden := i + 1
+			verificarCorreccion(t, base, fmt.Sprintf("MIS-0017 resultado, parada %d", orden), sesionID, orden,
+				elegidas[orden], aciertos[orden], elemento.(map[string]any)["correccion"].(map[string]any))
+		}
+	})
+}
