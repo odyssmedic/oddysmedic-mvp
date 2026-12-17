@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict eBWg2ql24gre6C8GjH2okwzf2lmKeU7aWeQ8mTggfAIeg7bfzy7sUZYz7wIYjER
+\restrict ibZaGlIZ20xpx0C5Zz31QeQpooRojIcXrvFSu6H65CDL1rumNKLcp0HUrpgkQag
 
 -- Dumped from database version 16.16
 -- Dumped by pg_dump version 16.16
@@ -17,6 +17,43 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: exigir_competencia_existente(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.exigir_competencia_existente() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM recurso WHERE tipo = 'Competencia' AND codigo = NEW.competencia_codigo) THEN
+        RAISE EXCEPTION 'la competencia % no existe en el banco (ningún recurso de tipo Competencia tiene ese código)',
+            NEW.competencia_codigo
+            USING ERRCODE = 'foreign_key_violation', CONSTRAINT = 'estado_competencia_competencia_codigo_fkey';
+    END IF;
+    RETURN NEW;
+END
+$$;
+
+
+--
+-- Name: proteger_competencia_con_estado(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.proteger_competencia_con_estado() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF OLD.tipo = 'Competencia'
+       AND EXISTS (SELECT 1 FROM estado_competencia WHERE competencia_codigo = OLD.codigo)
+       AND NOT EXISTS (SELECT 1 FROM recurso WHERE tipo = 'Competencia' AND codigo = OLD.codigo AND id <> OLD.id) THEN
+        RAISE EXCEPTION 'no se puede borrar la competencia %: hay alumnos con estado guardado para ella', OLD.codigo
+            USING ERRCODE = 'foreign_key_violation', CONSTRAINT = 'estado_competencia_competencia_codigo_fkey';
+    END IF;
+    RETURN OLD;
+END
+$$;
+
 
 SET default_tablespace = '';
 
@@ -1228,6 +1265,20 @@ CREATE INDEX vinculo_recurso_recurso_idx ON public.vinculo_recurso USING btree (
 
 
 --
+-- Name: estado_competencia estado_competencia_codigo_existe; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER estado_competencia_codigo_existe BEFORE INSERT OR UPDATE OF competencia_codigo ON public.estado_competencia FOR EACH ROW EXECUTE FUNCTION public.exigir_competencia_existente();
+
+
+--
+-- Name: recurso recurso_competencia_con_estado; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER recurso_competencia_con_estado BEFORE DELETE ON public.recurso FOR EACH ROW EXECUTE FUNCTION public.proteger_competencia_con_estado();
+
+
+--
 -- Name: caso_etiqueta caso_etiqueta_caso_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1671,5 +1722,5 @@ ALTER TABLE ONLY public.vinculo_recurso
 -- PostgreSQL database dump complete
 --
 
-\unrestrict eBWg2ql24gre6C8GjH2okwzf2lmKeU7aWeQ8mTggfAIeg7bfzy7sUZYz7wIYjER
+\unrestrict ibZaGlIZ20xpx0C5Zz31QeQpooRojIcXrvFSu6H65CDL1rumNKLcp0HUrpgkQag
 

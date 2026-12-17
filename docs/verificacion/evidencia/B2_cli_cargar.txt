@@ -1,0 +1,46 @@
+Archivo: banco.xlsx · entorno: demo · modo: cargar
+Resultado: Cargada. El banco se cargó completo.
+Bloqueos: 0 · avisos: 116
+
+AVISO    CASOS_MAESTROS     fila 21   CAS-0020-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 22   CAS-0021-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 23   CAS-0022-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 24   CAS-0023-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 25   CAS-0024-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 26   CAS-0025-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    CASOS_MAESTROS     fila 27   CAS-0026-v01   K05         El caso no tiene ningún evento de tipo Diagnóstico con rol «Principal».
+AVISO    EVENTOS_CLINICOS   fila 330  EVE-0329       K05         El evento es de tipo «Signo» y tiene rol «Principal». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 331  EVE-0330       K05         El evento es de tipo «Signo» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 332  EVE-0331       K05         El evento es de tipo «Laboratorio» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 333  EVE-0332       K05         El evento es de tipo «Laboratorio» y tiene rol «Principal». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 334  EVE-0333       K05         El evento es de tipo «Laboratorio» y tiene rol «Principal». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 335  EVE-0334       K05         El evento es de tipo «Laboratorio» y tiene rol «Principal». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 336  EVE-0335       K05         El evento es de tipo «Laboratorio» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 337  EVE-0336       K05         El evento es de tipo «Tratamiento» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 338  EVE-0337       K05         El evento es de tipo «Tratamiento» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 339  EVE-0338       K05         El evento es de tipo «Laboratorio» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 340  EVE-0339       K05         El evento es de tipo «Laboratorio» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 341  EVE-0340       K05         El evento es de tipo «Evolución» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+AVISO    EVENTOS_CLINICOS   fila 342  EVE-0341       K05         El evento es de tipo «Laboratorio» y tiene rol «Secundario». El rol del problema está pensado solo para los diagnósticos.
+... y 96 avisos más.
+
+tabla                 leídas  creadas actualizadas  sin cambios  omitidas
+catalogo                 237        0            0          237         0
+mundo                      2        0            0            2         0
+territorio                 3        0            0            3         0
+caso                      26        0            0           26         0
+evento                   423        0            0          423         0
+nodo                      98        0            0           98         0
+recurso                   79        0            0           79         0
+pregunta                  98        0            0           98         0
+opcion                   392        0            0          392         0
+variante                 128        0            0          128         0
+variante_dato            726        0            0          726         0
+regla_dato                78        0            0           78         0
+vinculo_recurso          226        0            0          226         0
+caso_etiqueta             58        0            0           58         0
+mision                    34        0            0           34         0
+posicion                 109        0            0          109         0
+posicion_variante        141        0            0          141         0
+validacion                 3        0            0            3         0
+regla_adaptacion           2        0            0            2         0

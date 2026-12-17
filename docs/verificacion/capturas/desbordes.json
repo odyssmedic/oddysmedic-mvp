@@ -1,0 +1,182 @@
+{
+  "landing-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "inicio-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "explorar-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "explorar-territorios-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "explorar-misiones-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "mision-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "sesion-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "sesion-corregida-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "resultado-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "progreso-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "admin-carga-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "sesion-feedback-375": {
+    "ancho": 375,
+    "anchoDeLaPagina": 375,
+    "ofensores": []
+  },
+  "landing-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "inicio-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "explorar-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "explorar-territorios-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "explorar-misiones-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "mision-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "sesion-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "sesion-corregida-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "resultado-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "progreso-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "admin-carga-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "sesion-feedback-768": {
+    "ancho": 768,
+    "anchoDeLaPagina": 768,
+    "ofensores": []
+  },
+  "landing-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "inicio-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "explorar-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "explorar-territorios-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "explorar-misiones-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "mision-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "sesion-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "sesion-corregida-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "resultado-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "progreso-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "admin-carga-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  },
+  "sesion-feedback-1280": {
+    "ancho": 1280,
+    "anchoDeLaPagina": 1280,
+    "ofensores": []
+  }
+}

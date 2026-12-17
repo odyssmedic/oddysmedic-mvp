@@ -1,6 +1,6 @@
 # C4 · Datos
 
-El esquema real está en [`schema.sql`](schema.sql): `pg_dump --schema-only --no-owner --no-privileges` de la base `oddysmedic` (PostgreSQL 16.16, migraciones en la versión 5, sin estado `dirty`). Son 26 tablas de dominio, 1 vista (`evidencia`) y `schema_migrations`, que es solo infraestructura de golang-migrate.
+El esquema real está en [`schema.sql`](schema.sql): `pg_dump --schema-only --no-owner --no-privileges` de la base `oddysmedic` (PostgreSQL 16.16, migraciones en la versión 6, sin estado `dirty`). Son 26 tablas de dominio, 1 vista (`evidencia`) y `schema_migrations`, que es solo infraestructura de golang-migrate.
 
 ```bash
 docker exec oddysmedic-postgres-1 pg_dump -U oddys -d oddysmedic --schema-only --no-owner --no-privileges > docs/arquitectura/schema.sql

@@ -1,0 +1,2 @@
+273 comprobaciones sobre 34 misiones del Excel contra http://localhost:8088
+RESULTADO: TODO COINCIDE

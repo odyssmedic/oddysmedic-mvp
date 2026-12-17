@@ -16,7 +16,7 @@ Lo que el código real hace distinto de `docs/OddysMedic_diccionario_de_datos_y_
 | 8 | `estudiante.universidad_codigo` y `etapa_academica` alimentan el registro. | Existen pero la API solo crea alumnos anónimos (`INSERT INTO estudiante DEFAULT VALUES`); nunca se llenan. |
 | 9 | Mundo «Disponible si tiene misiones validadas». | En entorno demo basta con tener misiones cargadas (D-15); en prod se exige validada y no demo (`pg_carga.go:476`). |
 | 10 | `variante.dificultad_motor` y `n_respuestas` aparecen como contenido del banco. | Son estado del motor: la plataforma los reescribe en cada respuesta (`pg_motor.go:295`), en la misma tabla que carga el importador. |
-| 11 | `estado_competencia` por código lógico (D9). | Coincide, pero sin FK: `competencia_codigo` no puede apuntar a `recurso` porque allí `codigo` solo es único junto con `version`. |
+| 11 | `estado_competencia` por código lógico (D9). | Coincide. Una FK no es posible (en `recurso`, `codigo` solo es único junto con `version`), así que desde la migración 000006 lo garantiza un disparador que se comporta como FK (error 23503): el código debe existir como recurso tipo Competencia y no se borra la última revisión de una competencia con estado guardado (D-32, T1). |
 
 ## 2. Reparto de módulos: propuestas
 
@@ -26,13 +26,13 @@ Lo que el código real hace distinto de `docs/OddysMedic_diccionario_de_datos_y_
 | B | **M6 mezcla dos cosas**: `validacion` es dato editorial del banco y depende de cinco tablas de M2, M3, M4 y M5; `importacion` no tiene ninguna FK y no deja traza de qué filas cargó. | Separar «Validación editorial» (`validacion`, después de M5) de «Carga» (`importacion`, junto a `schema_migrations` como infraestructura). |
 | C | **La vista `evidencia` no encaja en M8 por dependencias**: lee de M2, M3, M4, M5 y M7. | Mantenerla en M8 por función (analítica) y documentar que depende de cinco módulos, o crear un módulo de analítica aparte. |
 | D | **Estado del motor dentro de contenido y de sesión**: `variante.dificultad_motor` y `n_respuestas` (M3) y `intento.theta_antes`, `theta_despues`, `probabilidad_estimada` (M7). | Mover la calibración a M8 (p. ej. `calibracion_variante(variante_id, d, n)`) para que el importador no toque estado del motor. Requiere una migración nueva. |
-| E | **`estado_competencia.competencia_codigo` sin integridad referencial.** | Crear una tabla o vista `competencia(codigo)` con la versión vigente de cada competencia y apuntar la FK a ella. |
+| E | **`estado_competencia.competencia_codigo` sin integridad referencial.** ✅ Resuelto en T1 con un disparador (migración 000006). | Si algún día se quiere una FK real: crear una tabla `competencia(codigo)` con la versión vigente y apuntar la FK a ella. |
 
 ## 3. Capas
 
 El detalle y los números de línea están en [03_componentes_api.md](03_componentes_api.md) y [03_componentes_front.md](03_componentes_front.md).
 
 - **API:** `SaludController` consulta la base sin service; `repository` importa `motor` y `config`. Los dos últimos contradicen la regla «los repositorios no tienen reglas de negocio» de `src/back/AGENTS.md`.
-- **Front:** `components/comunes.tsx` importa `datos/mock/desarrollo`; tres páginas importan de `ExplorarPages`.
+- **Front:** tres páginas importan de `ExplorarPages`. (`components/comunes.tsx` ya no importa del mock: `desarrollo.ts` pasó a `datos/` en T1.)
 - **Despliegue:** no hay servidor de producción de la API definido; Vercel sirve solo la demo.
 - **Seguridad:** `RequireAdmin` y `EstudianteActual` son `TODO(auth)`; hoy `/api/admin/*` y `/admin/carga` están abiertos.

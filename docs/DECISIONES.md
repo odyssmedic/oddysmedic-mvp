@@ -360,3 +360,22 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   pendiente F7 de `PLAN.md`.
 - **«Hola, Bruno»** solo en la demo. Con backend no hay nombre: dice «Hola» y el menú muestra «Tú · Invitado»
   hasta que exista el inicio de sesión.
+
+### D-32 · Competencias: un código, un nivel; el código debe existir (T1)
+
+- **Qué:** el banco trae 21 filas de recurso tipo Competencia para 11 códigos (COM-0001…COM-0011): cada
+  código tiene una revisión `-v01` (`es_demo = Sí`) y una `-v02` (`es_demo = No`), salvo COM-0011 que solo
+  tiene la `-v01` y ninguna pregunta. El motor ya guardaba θ por **código** (D9), de modo que las dos
+  revisiones comparten una sola fila de `estado_competencia`; la simulación T1 lo comprueba.
+  La migración 000006 agrega un disparador que rechaza un `competencia_codigo` que no exista en `recurso`
+  (y el borrado de la última revisión de una competencia con estado guardado).
+- **Por qué disparador y no FK:** `recurso.codigo` no es único (lo es `codigo + version`), PostgreSQL no
+  permite una FK a una columna sin restricción de unicidad.
+- **Alternativas:** tabla `competencia(codigo)` con FK real (más piezas que mantener; ver divergencia E).
+
+### D-33 · Qué lee el motor de `regla_adaptacion` (T1)
+
+- **Nada de umbrales.** `META`, `BAJO`, `ALTO`, `a` y `b` son constantes en `internal/motor/constantes.go`.
+  `regla_adaptacion` solo da el `regla_id` que se guarda en cada `decision_adaptativa`; `habilitada` y
+  `parametros` no se leen (ver `05_divergencias.md`, fila 6).
+
