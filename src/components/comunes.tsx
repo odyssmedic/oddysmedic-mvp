@@ -6,7 +6,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { Competencia } from "../datos/fuente";
-import { datosDeDesarrollo } from "../datos/mock/desarrollo";
+import { datosDeDesarrollo } from "../datos/desarrollo";
 import { plural } from "../utilidades/formato";
 import { ArrowLeftIcon, BookmarkIcon, ChevronIcon, CompassMark, heartbeatPath } from "./icons";
 import { portraitSrc, portraitTone } from "./portraits";

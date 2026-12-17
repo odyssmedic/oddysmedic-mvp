@@ -3,6 +3,10 @@
 // Responsabilidad: leer el parámetro una vez y recordarlo durante la pestaña (al navegar sin
 // recargar, la URL ya no lo lleva). Fuera de desarrollo devuelve siempre null: en el build de
 // producción no existe.
+//
+// Vive en datos/ y no en datos/mock/ a propósito: lo lee la interfaz (el selector de datos de
+// desarrollo), y ningún archivo fuera de datos/mock/ debe importar el mock (lo comprueba
+// e2e/api/04-sin-mock-con-api.spec.ts).
 
 const CLAVE = "dev-data";
 

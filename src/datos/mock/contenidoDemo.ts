@@ -8,7 +8,7 @@
 // Solo lo usa MockDataSource. Con backend, este archivo no se carga en ninguna pantalla.
 import type { CompetencyId } from "./motorDemo";
 import { worstCaseLongName, worstCasePatient, worstCaseStop } from "./peorCaso";
-import { usarPeorCaso } from "./desarrollo";
+import { usarPeorCaso } from "../desarrollo";
 
 export const ID_ELENA = "mis-elena";
 export const ID_TERRITORIO = "TER-ENDO";

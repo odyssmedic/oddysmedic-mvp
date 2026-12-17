@@ -41,7 +41,7 @@ interpretation, or `es_correcta` before answering. The front must not try to rec
 - `src/api/` — generated types and the HTTP client
 - `src/datos/` — `fuente.ts` (interface and types), `api.ts`, `contexto.tsx`, `islas.ts` (worlds and
   territories → map islands, route helpers), `mock/` (demo content, demo engine, demo history, `?data=`
-  development fixtures in `desarrollo.ts` / `peorCaso.ts`)
+  development fixtures in `peorCaso.ts`; the `?data=` reader is `src/datos/desarrollo.ts`, outside `mock/`)
 - `src/hooks/useConsulta.ts` — `useConsulta`, `useAccion`, `comoErrorDeApi`
 - `src/components/` — shared UI: `Topbar.tsx`, `comunes.tsx`, `EstadoDeCarga.tsx`, `CalificacionCaso.tsx`
   (1–5 rating + comment → `feedback_sesion`), `MapaMundos.tsx` (island maps), `charts.tsx`, `icons.tsx`,

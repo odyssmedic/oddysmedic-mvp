@@ -43,7 +43,7 @@ import {
   type ParadaDemo,
   type VarianteDemo,
 } from "./contenidoDemo";
-import { datosDeDesarrollo, usarPeorCaso } from "./desarrollo";
+import { datosDeDesarrollo, usarPeorCaso } from "../desarrollo";
 import { seededDecisions, seededSystemDecisions, type Decision } from "./historialDemo";
 import {
   applyAnswer,
