@@ -249,6 +249,11 @@ func TestEsquema_RestriccionesRechazanDatosInvalidos(t *testing.T) {
 			restriccion: "feedback_sesion_calificacion_check",
 		},
 		{
+			nombre:      "estado de una competencia que no existe en el banco",
+			sql:         `INSERT INTO estado_competencia (estudiante_id, competencia_codigo) VALUES ('` + pruebas.IDEstudiante + `', 'COM-9999')`,
+			restriccion: "estado_competencia_competencia_codigo_fkey",
+		},
+		{
 			nombre:      "importación con un entorno desconocido",
 			sql:         `INSERT INTO importacion (archivo, entorno, estado) VALUES ('banco.xlsx', 'pruebas', 'Cargada')`,
 			restriccion: "importacion_entorno_check",
@@ -309,5 +314,21 @@ func TestEsquema_VistaEvidencia(t *testing.T) {
 	}
 	if previasCaso != 0 || previasPregunta != 0 {
 		t.Errorf("es la primera exposición y la vista cuenta previas: caso %d, pregunta %d", previasCaso, previasPregunta)
+	}
+}
+
+// TestEsquema_NoSeBorraUnaCompetenciaConEstado: el disparador de la migración 6 hace de clave
+// foránea también al borrar: la última revisión de una competencia no se puede eliminar mientras
+// haya alumnos con estado guardado para ella; si queda otra revisión del mismo código, sí.
+func TestEsquema_NoSeBorraUnaCompetenciaConEstado(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	pruebas.SembrarContenidoMinimo(t, base)
+	base.Ejecutar(t, `INSERT INTO estado_competencia (estudiante_id, competencia_codigo) VALUES ($1, $2)`,
+		pruebas.IDEstudiante, pruebas.CodigoCompetencia1)
+
+	err := base.Intentar(`DELETE FROM recurso WHERE tipo = 'Competencia' AND codigo = $1`, pruebas.CodigoCompetencia1)
+	var errorPostgres *pgconn.PgError
+	if !errors.As(err, &errorPostgres) || errorPostgres.ConstraintName != "estado_competencia_competencia_codigo_fkey" {
+		t.Fatalf("borrar la única revisión de una competencia con estado debía rechazarse; resultado: %v", err)
 	}
 }
