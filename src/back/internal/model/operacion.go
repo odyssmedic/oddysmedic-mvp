@@ -19,7 +19,11 @@ type Estudiante struct {
 	ID                string
 	UniversidadCodigo *string // código del catálogo «universidad»
 	EtapaAcademica    *string // 1.º a 7.º año, Internado, Residente, Otro
-	CreadoEn          time.Time
+	// Nombre y Correo los llenan, por ahora, solo los perfiles de la demo; la Tarea 4 los usará
+	// para los alumnos reales. Son nil en un alumno anónimo.
+	Nombre   *string
+	Correo   *string
+	CreadoEn time.Time
 }
 
 // Sesion es una exposición de un estudiante a una misión (a una revisión exacta de ella).
@@ -91,6 +95,9 @@ type EstadoCompetencia struct {
 	Theta             float64 // θ[s, c]
 	N                 int     // n[s, c]
 	Estado            string  // Sin evidencia suficiente, En progreso, Refuerzo sugerido, Adecuado
+	// ActualizadoEn es cuándo se guardó este nivel. Si va vacío, la base pone la hora actual.
+	// Lo pone el servicio con su reloj (inyectable) para que una simulación tenga fechas coherentes.
+	ActualizadoEn time.Time
 }
 
 // DecisionAdaptativa explica por qué el alumno vio lo que vio. Es REGISTRAR-DECISIÓN del
@@ -108,11 +115,13 @@ type DecisionAdaptativa struct {
 	SesionDestinoID      *string  // sesión en la que se aplicó la decisión
 	ProbabilidadEstimada *float64 // P de acierto que el motor estimó para lo elegido
 	Motivo               string   // el porqué, en una frase
-	Fecha                time.Time
-	EsDemo               bool
-	Tipo                 string  // Misión o Variante
-	PosicionID           *string // solo en decisiones de variante
-	VarianteElegidaID    *string // solo en decisiones de variante
+	// Fecha es cuándo se tomó la decisión. Si va vacía al registrar, la base pone la hora actual;
+	// el servicio la llena con su reloj (inyectable) para que una simulación tenga fechas coherentes.
+	Fecha             time.Time
+	EsDemo            bool
+	Tipo              string  // Misión o Variante
+	PosicionID        *string // solo en decisiones de variante
+	VarianteElegidaID *string // solo en decisiones de variante
 	// Detalle guarda los números de la decisión: la P de cada candidata, el error que
 	// disparó la regla, la distancia a la meta. Se guarda como JSON.
 	//

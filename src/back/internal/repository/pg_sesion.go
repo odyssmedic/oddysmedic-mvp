@@ -296,14 +296,14 @@ func (r *SesionPG) ExposicionesPrevias(ctx context.Context, estudianteID, pregun
 // reemplaza la anterior: hay un solo feedback por sesión.
 func (r *SesionPG) GuardarFeedback(ctx context.Context, feedback model.FeedbackSesion) (model.FeedbackSesion, error) {
 	const sql = `
-		INSERT INTO feedback_sesion (sesion_id, calificacion, comentario)
-		VALUES ($1, $2, $3)
+		INSERT INTO feedback_sesion (sesion_id, calificacion, comentario, creado_en)
+		VALUES ($1, $2, $3, COALESCE($4, now()))
 		ON CONFLICT (sesion_id) DO UPDATE
-		   SET calificacion = EXCLUDED.calificacion, comentario = EXCLUDED.comentario, creado_en = now()
+		   SET calificacion = EXCLUDED.calificacion, comentario = EXCLUDED.comentario, creado_en = EXCLUDED.creado_en
 		RETURNING sesion_id, calificacion, comentario, creado_en`
 
 	var guardado model.FeedbackSesion
-	err := r.bd.consultor(ctx).QueryRow(ctx, sql, feedback.SesionID, feedback.Calificacion, feedback.Comentario).
+	err := r.bd.consultor(ctx).QueryRow(ctx, sql, feedback.SesionID, feedback.Calificacion, feedback.Comentario, horaOpcional(feedback.CreadoEn)).
 		Scan(&guardado.SesionID, &guardado.Calificacion, &guardado.Comentario, &guardado.CreadoEn)
 	if err != nil {
 		return model.FeedbackSesion{}, fmt.Errorf("guardar feedback de la sesión: %w", err)
@@ -329,4 +329,15 @@ func (r *SesionPG) Feedback(ctx context.Context, sesionID string) (*model.Feedba
 		return nil, fmt.Errorf("leer feedback de la sesión: %w", err)
 	}
 	return &feedback, nil
+}
+
+// horaOpcional convierte una hora en el valor que espera un parámetro SQL «opcional»: nil si
+// la hora está vacía (y entonces la consulta usa COALESCE($n, now()), la hora de la base) o la
+// hora tal cual. Existe para que un servicio con reloj inyectable pueda fijar las fechas
+// (decisiones, niveles, calificaciones) sin que el resto del código tenga que hacerlo.
+func horaOpcional(hora time.Time) *time.Time {
+	if hora.IsZero() {
+		return nil
+	}
+	return &hora
 }

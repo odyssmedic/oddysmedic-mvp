@@ -65,10 +65,10 @@ func (r *DecisionPG) Registrar(ctx context.Context, decision model.DecisionAdapt
 	const sql = `
 		INSERT INTO decision_adaptativa
 		    (estudiante_id, sesion_origen_id, regla_id, mision_elegida_id, sesion_destino_id,
-		     probabilidad_estimada, motivo, es_demo, tipo, posicion_id, variante_elegida_id, detalle)
+		     probabilidad_estimada, motivo, es_demo, tipo, posicion_id, variante_elegida_id, detalle, fecha)
 		VALUES ($1, $2,
 		        (SELECT id FROM regla_adaptacion WHERE codigo = $3 ORDER BY version DESC LIMIT 1),
-		        $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		        $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13, now()))
 		RETURNING id, fecha`
 
 	detalle := decision.Detalle
@@ -79,7 +79,7 @@ func (r *DecisionPG) Registrar(ctx context.Context, decision model.DecisionAdapt
 	err := r.bd.consultor(ctx).QueryRow(ctx, sql,
 		decision.EstudianteID, decision.SesionOrigenID, decision.ReglaCodigo, decision.MisionElegidaID,
 		decision.SesionDestinoID, decision.ProbabilidadEstimada, decision.Motivo, decision.EsDemo,
-		decision.Tipo, decision.PosicionID, decision.VarianteElegidaID, detalle,
+		decision.Tipo, decision.PosicionID, decision.VarianteElegidaID, detalle, horaOpcional(decision.Fecha),
 	).Scan(&decision.ID, &decision.Fecha)
 	if err != nil {
 		return model.DecisionAdaptativa{}, fmt.Errorf("registrar decisión (%s, regla %s): %w", decision.Tipo, decision.ReglaCodigo, err)

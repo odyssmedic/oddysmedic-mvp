@@ -178,6 +178,7 @@ func (s *MotorService) elegirVariante(ctx context.Context, sesion model.Sesion, 
 	probabilidad := eleccion.Elegida.Probabilidad
 	// REGISTRAR-DECISIÓN(s, pos, mejor, P de cada candidata)
 	return s.decisiones.Registrar(ctx, model.DecisionAdaptativa{
+		Fecha:                s.reloj(),
 		EstudianteID:         sesion.EstudianteID,
 		ReglaCodigo:          model.ReglaElegirVariante,
 		MisionElegidaID:      sesion.MisionID,
@@ -399,6 +400,7 @@ func (s *MotorService) actualizar(ctx context.Context, estudianteID string, vari
 		Theta:             actualizacion.Alumno.Theta,
 		N:                 actualizacion.Alumno.Respuestas,
 		Estado:            motor.Estado(actualizacion.Alumno), // ESTADO(s, c)
+		ActualizadoEn:     s.reloj(),
 	}
 	if err := s.competencias.Guardar(ctx, despues); err != nil {
 		return nil, err
@@ -491,6 +493,7 @@ func (s *MotorService) RecomendarMision(ctx context.Context, estudianteID string
 
 	decision := decisionDeRecomendacion(estudianteID, origen, recomendacion, errores, esRepeticion)
 	decision.EsDemo = esDemo(misiones, recomendacion.MisionID)
+	decision.Fecha = s.reloj()
 	// REGISTRAR-DECISIÓN(s, mejor, dist)
 	registrada, err := s.decisiones.Registrar(ctx, decision)
 	if err != nil {

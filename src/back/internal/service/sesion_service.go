@@ -357,7 +357,8 @@ func (s *SesionService) Calificar(ctx context.Context, estudianteID, sesionID st
 		return dto.FeedbackDeSesion{}, model.Conflicto("podrás calificar la misión cuando la termines")
 	}
 
-	feedback := model.FeedbackSesion{SesionID: sesion.ID, Calificacion: entrada.Calificacion}
+	// La hora sale del reloj del motor (el mismo que usa toda la sesión): inyectable en las simulaciones.
+	feedback := model.FeedbackSesion{SesionID: sesion.ID, Calificacion: entrada.Calificacion, CreadoEn: s.motor.reloj()}
 	if comentario != "" {
 		feedback.Comentario = &comentario
 	}
