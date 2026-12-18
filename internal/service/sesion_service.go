@@ -354,7 +354,7 @@ func (s *SesionService) Calificar(ctx context.Context, estudianteID, sesionID st
 		return dto.FeedbackDeSesion{}, err
 	}
 	if sesion.Estado != model.SesionFinalizada {
-		return dto.FeedbackDeSesion{}, model.Conflicto("podrás calificar el caso cuando lo termines")
+		return dto.FeedbackDeSesion{}, model.Conflicto("podrás calificar la misión cuando la termines")
 	}
 
 	feedback := model.FeedbackSesion{SesionID: sesion.ID, Calificacion: entrada.Calificacion}

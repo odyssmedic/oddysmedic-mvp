@@ -24,7 +24,7 @@ const (
 	reglaAPICercana       = "cercana_a_tu_nivel"
 
 	decisionesEnElProgreso = 30
-	tipoSiguienteCaso      = "Siguiente caso"
+	tipoSiguienteCaso      = "Siguiente misión"
 	formatoDeVariante      = "%s, parada %d: versión %s"
 )
 

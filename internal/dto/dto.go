@@ -89,7 +89,7 @@ type Paciente struct {
 	ContextoAsistencial *string  `json:"contexto_asistencial,omitempty"`
 }
 
-// Mision es una misión en la lista de un territorio o como siguiente caso.
+// Mision es una misión en la lista de un territorio o como siguiente misión.
 type Mision struct {
 	ID              string   `json:"id"`
 	Codigo          string   `json:"codigo"`
@@ -387,7 +387,7 @@ type ErrorRepetido struct {
 
 // DecisionDelSistema es algo que el motor eligió por el alumno, con su porqué.
 type DecisionDelSistema struct {
-	Tipo         string    `json:"tipo"` // Siguiente caso o Variante
+	Tipo         string    `json:"tipo"` // Siguiente misión o Variante
 	Eleccion     string    `json:"eleccion"`
 	Motivo       string    `json:"motivo"`
 	Probabilidad *int      `json:"probabilidad,omitempty"`

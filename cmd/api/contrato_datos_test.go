@@ -368,6 +368,21 @@ func TestContrato_ElFeedbackEsInmediatoEnTodasLasMisiones(t *testing.T) {
 			}
 		})
 	}
+
+	// «Misiones completadas: N de M»: M es lo que lista el territorio (34, no los 26 casos) y N las
+	// misiones terminadas (2: MIS-0001 y MIS-0017).
+	lista := alumno.ok(http.MethodGet, "/api/territorios/TER-ENDO/misiones", nil)
+	avance := alumno.ok(http.MethodGet, "/api/progreso", nil)["avance"].([]any)
+	if len(avance) != 1 {
+		t.Fatalf("el avance trae %d territorios; se esperaba 1", len(avance))
+	}
+	territorio := avance[0].(map[string]any)
+	if total := int(territorio["total"].(float64)); total != len(lista["misiones"].([]any)) {
+		t.Errorf("el total del avance (%d) no coincide con las misiones que lista el territorio (%d)", total, len(lista["misiones"].([]any)))
+	}
+	if completadas := territorio["completadas"]; completadas != float64(len(casos)) {
+		t.Errorf("misiones completadas: %v; se jugaron %d", completadas, len(casos))
+	}
 }
 
 // TestContrato_LaTarjetaDelPacienteTraeSiempreEdadYSexo: con el banco real, las 34 misiones

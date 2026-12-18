@@ -569,13 +569,16 @@ func (r *ContenidoPG) Decisiones(ctx context.Context, estudianteID string, limit
 //
 // Parámetros: ctx; estudianteID. Devuelve una fila por territorio disponible.
 // Errores: fallo de la base.
-// Existe para «N de M misiones» del progreso: se cuenta de los datos, nunca a mano.
+// Existe para «N de M misiones» del progreso: se cuenta de los datos, nunca a mano. Tanto M
+// como N cuentan MISIONES (no casos) y solo las que el alumno ve en la lista del territorio
+// (misionVigente): una misión retirada no suma ni al total ni a las completadas.
 func (r *ContenidoPG) Avance(ctx context.Context, estudianteID string) ([]model.AvanceDeTerritorio, error) {
 	sql := `
 		SELECT t.codigo, t.nombre, mu.nombre,
 		       (SELECT count(DISTINCT jugada.codigo)
 		          FROM sesion s JOIN mision jugada ON jugada.id = s.mision_id
-		         WHERE s.estudiante_id::text = $1 AND s.estado = 'Finalizada' AND jugada.territorio_codigo = t.codigo),
+		         WHERE s.estudiante_id::text = $1 AND s.estado = 'Finalizada' AND jugada.territorio_codigo = t.codigo
+		           AND EXISTS (SELECT 1 FROM mision m WHERE m.codigo = jugada.codigo AND ` + misionVigente + `)),
 		       (SELECT count(DISTINCT m.codigo) FROM mision m WHERE m.territorio_codigo = t.codigo AND ` + misionVigente + `)
 		  FROM territorio t
 		  JOIN mundo mu ON mu.codigo = t.mundo_codigo
