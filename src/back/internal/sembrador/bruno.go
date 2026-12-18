@@ -410,7 +410,10 @@ func elegirErrorObjetivo(infos map[string]*infoDeMision) (errorObjetivo, error) 
 		misiones map[string]bool
 	}
 	porCodigo := map[string]*apariciones{}
-	for _, info := range infos {
+	// Un mapa de Go se recorre en orden ALEATORIO. Aquí el orden importa (la competencia de un
+	// error se toma de la primera pregunta donde aparece), así que se recorre por código de misión:
+	// de lo contrario dos siembras con la misma semilla podrían dar Brunos distintos.
+	for _, info := range misionesOrdenadas(infos) {
 		for _, parada := range info.paradas {
 			for _, opcion := range info.resoluciones[parada.PreguntaID].Opciones {
 				if opcion.ErrorCodigo == nil {
@@ -518,6 +521,16 @@ func (i *infoDeMision) tieneElError(codigo string) int {
 		}
 	}
 	return 0
+}
+
+// misionesOrdenadas devuelve las misiones por código (el orden de un mapa de Go no es estable).
+func misionesOrdenadas(infos map[string]*infoDeMision) []*infoDeMision {
+	misiones := make([]*infoDeMision, 0, len(infos))
+	for _, info := range infos {
+		misiones = append(misiones, info)
+	}
+	sort.Slice(misiones, func(a, b int) bool { return misiones[a].mision.Codigo < misiones[b].mision.Codigo })
+	return misiones
 }
 
 // misionesConCompetencia devuelve, por código, las misiones con al menos una parada de esa competencia.

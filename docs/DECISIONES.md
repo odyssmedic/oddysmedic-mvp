@@ -467,3 +467,47 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   `main`): al subir `MVP` hay que apuntar Vercel a este repo con «Root Directory» = `src/front`. (3) Mientras no se
   haga eso, el repo de GitHub del front **no recibe** estos cambios.
 - **Alternativas:** dejar tres repos (como estaba); submódulos o `git subtree` (más ceremonia).
+
+### D-40 · ⚠ Solo se ofrecen las misiones adaptables (T2)
+
+- **Qué:** con `SOLO_MISIONES_ADAPTABLES=true` (activada por defecto en `ENTORNO=demo`, desactivada en prod) solo
+  son visibles las misiones que tienen **al menos una casilla (`posicion`) con 2 o más variantes permitidas en
+  `posicion_variante`**. Con el banco actual quedan **27 de 34**; fuera: MIS-0002, 0007, 0008, 0009, 0023, 0026 y
+  0028 (todas con una sola variante por casilla).
+- **Una sola definición:** `repository.PoliticaDeVisibilidad.MisionVisible()` (`visibilidad.go`) devuelve la condición
+  SQL «vigente (no retirada, última versión) Y adaptable». La usan explorar (mundos, territorios y misiones),
+  la ficha de una misión, iniciar una sesión, el progreso («N de M»), el mapa del recorrido y el motor
+  (`MisionesHabilitadas`, o sea las reglas 1 y 2). La política llega desde la configuración (`cmd/api/aplicacion.go`).
+- **Las ocultas siguen cargadas:** no se borra nada; su ficha y `POST /api/sesiones` responden 404.
+- **Por qué:** sin elegir entre variantes, el motor no tiene nada que adaptar dentro de la misión; para la demo
+  interesa mostrar la adaptación.
+- **Alternativas:** filtrar en el front (el motor seguiría pudiendo recomendarlas: descartado).
+
+### D-41 · Perfiles de demo sin login (T2) — temporal hasta la Tarea 4
+
+- **Qué:** la pantalla `/entrar` ofrece «Entrar como Bruno» y «Empezar como alumno nuevo». El back expone
+  `GET /api/demo/perfiles`, `POST /api/demo/entrar` y `POST /api/demo/reiniciar` (solo con `ENTORNO=demo`); el
+  perfil se reconoce por el **correo** (`bruno@demo.oddysmedic.test`, `nuevo@demo.oddysmedic.test`).
+  `estudiante` tiene ahora `nombre` y `correo` (NULL-ables; la Tarea 4 los usará; migración 000007).
+- **Reiniciar este perfil:** borra solo el progreso del estudiante que lo pide y solo si es un perfil reiniciable
+  (el nuevo); con Bruno o un alumno anónimo responde 409. **No** toca la calibración de las variantes (d y n), que
+  es global.
+- **Aislamiento para la Tarea 4:** back: `service/demo_service.go`, `controller/demo_controller.go` y las rutas
+  `/api/demo/*` (se borran) más `middleware.EstudianteActual` (`TODO(auth)`). Front: `datos/identidad.ts` (el único
+  módulo que guarda y lee el id), `pages/EntradaPage.tsx` y `OpcionesDeEntrada` en `datos/fuente.ts`.
+- **Alternativas:** reutilizar `POST /api/estudiantes` (anónimo): no distingue perfiles ni permite una historia.
+
+### D-42 · Bruno se siembra jugando, con reloj inyectable (T2)
+
+- **Qué:** `cmd/sembrar_bruno` (paquete `internal/sembrador`) «juega» como Bruno por `SesionService.Responder`, con
+  la lógica real del motor: nada de escribir θ o d a mano. Lo único simulado es la **hora** (`RelojSimulado`, que
+  se le pasa a `MotorService` como su reloj) y las decisiones del alumno (qué misión elige y qué responde), que
+  salen de un generador con **semilla**: misma semilla y misma fecha de referencia = mismo Bruno.
+- **Reloj:** las fechas de las decisiones del motor, de los niveles y de las calificaciones también salen del reloj
+  del servicio (antes eran `now()` de la base); un valor vacío sigue usando `now()`.
+- **Perfil:** 14 misiones visibles en los últimos 20 días; aciertos con un «crédito» por competencia (estable aun con
+  pocas paradas); un error probable que repite 3 veces y cuyo refuerzo (regla 1) es su siguiente misión.
+- **Límite del banco:** solo hay 3 paradas de «Formulación diagnóstica» en misiones visibles, así que Bruno las juega
+  todas; con 3 respuestas el nivel más alto posible es ~68 %.
+- **Semilla:** 29, elegida entre 80 por dar un perfil coherente (fuerte en Formulación diagnóstica, flojo en Manejo
+  terapéutico); queda como valor por defecto del comando y de la prueba.

@@ -77,6 +77,18 @@ E2E_FRONT_URL=http://localhost:5173 corepack pnpm test:e2e --project=api
 
 La primera vez, Playwright necesita su navegador: `corepack pnpm exec playwright install chromium`.
 
+## Preparar la demo para presentar
+
+```bash
+docker compose up -d --build        # API, front y Postgres con el código actual
+./scripts/preparar_demo.sh          # reinicia el progreso, recarga el banco y siembra a Bruno
+```
+
+`preparar_demo.sh` pide confirmación (con `-si` no) y es idempotente: correrlo dos veces el mismo día deja la
+misma demo. En la pantalla de entrada (`/entrar`) hay dos perfiles: **Entrar como Bruno** (un alumno con unas 14
+misiones en las últimas 3 semanas) y **Empezar como alumno nuevo** (vacío, con «Reiniciar este perfil»). Solo se
+ofrecen las misiones adaptables (`SOLO_MISIONES_ADAPTABLES`, activada por defecto en demo). Ver D-40, D-41 y D-42.
+
 Los e2e del proyecto `api` juegan misiones de verdad en la base de la demo. Para dejarla limpia después
 (borra el progreso de los alumnos y devuelve cada variante a su dificultad inicial; pide confirmación):
 
