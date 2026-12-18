@@ -483,8 +483,7 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 		                         PARTITION BY competencia.codigo, (i.theta_despues IS NOT NULL)
 		                         ORDER BY i.respondido_en, i.id)
 		           END::int,
-		           error.codigo, error.titulo, pr.retroalimentacion,
-		           (s.estado = 'Finalizada' OR m.feedback_aprendizaje = 'Tras confirmar')
+		           error.codigo, error.titulo, pr.retroalimentacion
 		      FROM intento i
 		      JOIN sesion s ON s.id = i.sesion_id
 		      JOIN mision m ON m.id = s.mision_id
@@ -515,7 +514,7 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 		if err := filas.Scan(&h.SesionID, &h.MisionID, &h.MisionTitulo, &h.PacienteAlias, &h.PosicionID, &h.Orden,
 			&h.Titulo, &h.CompetenciaCodigo, &h.TipoRespuesta, &h.Resultado, &h.OpcionID, &h.RespuestaTexto,
 			&h.Confianza, &h.Segundos, &h.TiempoEstimadoS, &h.RespondidoEn, &h.Probabilidad, &h.ThetaAntes,
-			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion, &h.Corregible); err != nil {
+			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion); err != nil {
 			return nil, fmt.Errorf("leer intento del historial: %w", err)
 		}
 		historial = append(historial, h)

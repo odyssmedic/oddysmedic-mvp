@@ -285,84 +285,87 @@ func verificarCorreccion(t *testing.T, base *pruebas.Base, donde, sesionID strin
 	}
 }
 
-// TestContrato_FeedbackSegunLaPoliticaDeLaMision: tras cada respuesta, la misión «Tras
-// confirmar» (MIS-0001) devuelve la corrección completa; las «Al finalizar» (MIS-0017) no
-// devuelven nada hasta cerrar y entonces el resultado trae la corrección de todas las paradas.
-func TestContrato_FeedbackSegunLaPoliticaDeLaMision(t *testing.T) {
+// TestContrato_ElFeedbackEsInmediatoEnTodasLasMisiones: la política efectiva es «Tras
+// confirmar» siempre (D-34). Se juegan dos misiones del banco real, una que el Excel marca «Tras
+// confirmar» (MIS-0001) y otra que marca «Al finalizar» (MIS-0017), y en las dos:
+//   - la respuesta trae la corrección completa (acierto, explicación de la opción elegida y de
+//     la correcta, explicación de la pregunta, «Para recordar» y error probable);
+//   - releer la parada respondida devuelve 200 con la misma corrección, nunca 409;
+//   - el resultado de la sesión abierta sigue dando 409 (es el resumen del final) y el
+//     resultado final trae la corrección de todas las paradas.
+func TestContrato_ElFeedbackEsInmediatoEnTodasLasMisiones(t *testing.T) {
 	base := pruebas.NuevaBase(t)
 	cargarBancoReal(t, base)
 	alumno := nuevaAplicacion(t, base).conEstudiante()
 
-	t.Run("Tras confirmar: la corrección llega con cada respuesta", func(t *testing.T) {
-		var misionID string
-		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0001-v01'`)
-		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
-		sesionID := sesion["id"].(string)
-		if sesion["feedback_aprendizaje"] != model.FeedbackTrasConfirmar {
-			t.Fatalf("MIS-0001 debía corregir «%s» y corrige «%s»", model.FeedbackTrasConfirmar, sesion["feedback_aprendizaje"])
-		}
-		// Parada 1: se falla; parada 2: se acierta; parada 3: se falla.
-		for _, paso := range []struct {
-			orden    int
-			acierta  bool
-			etiqueta string
-		}{{1, false, "fallando"}, {2, true, "acertando"}, {3, false, "fallando"}} {
-			donde := fmt.Sprintf("MIS-0001 parada %d %s", paso.orden, paso.etiqueta)
-			alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, paso.orden), nil)
-			opcionID := opcionPorEstado(t, base, sesionID, paso.orden, paso.acierta)
-			enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
-				"orden": paso.orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": opcionID,
-			})
-			correccion, hay := enviado["correccion"].(map[string]any)
-			if !hay {
-				t.Fatalf("%s: la respuesta no trae corrección", donde)
+	casos := []struct {
+		clave         string // clave de la misión en el Excel
+		politicaExcel string // lo que dice la columna feedback_aprendizaje (no decide nada)
+	}{
+		{"MIS-0001-v01", model.FeedbackTrasConfirmar},
+		{"MIS-0017-v01", model.FeedbackAlFinalizar},
+	}
+	for _, caso := range casos {
+		t.Run(caso.clave+" (Excel: "+caso.politicaExcel+")", func(t *testing.T) {
+			var misionID, enElExcel string
+			base.Valor(t, []any{&misionID, &enElExcel},
+				`SELECT id::text, feedback_aprendizaje FROM mision WHERE clave_excel = $1`, caso.clave)
+			if enElExcel != caso.politicaExcel {
+				t.Fatalf("%s: el Excel dice «%s» y la prueba esperaba «%s»", caso.clave, enElExcel, caso.politicaExcel)
 			}
-			verificarCorreccion(t, base, donde+" (respuesta)", sesionID, paso.orden, opcionID, paso.acierta, correccion)
+			sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+			sesionID := sesion["id"].(string)
+			if sesion["feedback_aprendizaje"] != model.PoliticaDeFeedbackEfectiva {
+				t.Fatalf("%s informa la política «%s»; debía informar «%s»", caso.clave,
+					sesion["feedback_aprendizaje"], model.PoliticaDeFeedbackEfectiva)
+			}
 
-			// Volver a pedir la parada la muestra ya respondida y con su corrección.
-			vista := alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, paso.orden), nil)
-			releida, hay := vista["correccion"].(map[string]any)
-			if vista["respondida"] != true || !hay {
-				t.Fatalf("%s: la parada respondida debía volver con su corrección", donde)
-			}
-			verificarCorreccion(t, base, donde+" (parada releída)", sesionID, paso.orden, opcionID, paso.acierta, releida)
-		}
-	})
+			paradas := len(sesion["paradas"].([]any))
+			elegidas := make([]string, paradas+1)
+			aciertos := make([]bool, paradas+1)
+			for orden := 1; orden <= paradas; orden++ {
+				donde := fmt.Sprintf("%s parada %d", caso.clave, orden)
+				alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
+				aciertos[orden] = orden%2 == 0 // se falla la 1, se acierta la 2, se falla la 3…
+				elegidas[orden] = opcionPorEstado(t, base, sesionID, orden, aciertos[orden])
 
-	t.Run("Al finalizar: nada hasta cerrar, y el resultado lo trae todo", func(t *testing.T) {
-		var misionID string
-		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0017-v01'`)
-		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
-		sesionID := sesion["id"].(string)
-		if sesion["feedback_aprendizaje"] != model.FeedbackAlFinalizar {
-			t.Fatalf("MIS-0017 debía corregir «%s» y corrige «%s»", model.FeedbackAlFinalizar, sesion["feedback_aprendizaje"])
-		}
-		paradas := len(sesion["paradas"].([]any))
-		elegidas := make([]string, paradas+1)
-		aciertos := make([]bool, paradas+1)
-		for orden := 1; orden <= paradas; orden++ {
-			alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
-			aciertos[orden] = orden%2 == 1 // se acierta en las impares
-			elegidas[orden] = opcionPorEstado(t, base, sesionID, orden, aciertos[orden])
-			enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
-				"orden": orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": elegidas[orden],
-			})
-			if _, hay := enviado["correccion"]; hay {
-				t.Errorf("MIS-0017 parada %d: la respuesta trae corrección en una misión «Al finalizar»", orden)
+				enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+					"orden": orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": elegidas[orden],
+				})
+				correccion, hay := enviado["correccion"].(map[string]any)
+				if !hay {
+					t.Fatalf("%s: la respuesta no trae corrección", donde)
+				}
+				verificarCorreccion(t, base, donde+" (respuesta)", sesionID, orden, elegidas[orden], aciertos[orden], correccion)
+
+				// Releer la parada ya respondida: 200 y la misma corrección, aunque la sesión siga abierta.
+				relectura := alumno.pedir(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
+				if relectura.estado != http.StatusOK {
+					t.Fatalf("%s: releer la parada respondida dio %d (¿409 por sesión abierta?): %s", donde, relectura.estado, relectura.cuerpo)
+				}
+				vista := relectura.json.(map[string]any)
+				releida, hay := vista["correccion"].(map[string]any)
+				if vista["respondida"] != true || !hay {
+					t.Fatalf("%s: la parada respondida debía volver con su corrección", donde)
+				}
+				verificarCorreccion(t, base, donde+" (parada releída)", sesionID, orden, elegidas[orden], aciertos[orden], releida)
+
+				// El resultado de una sesión que sigue abierta es el resumen del final: 409.
+				if abierta := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil); orden < paradas && abierta.estado != http.StatusConflict {
+					t.Errorf("%s: el resultado de una sesión abierta debía dar 409 y dio %d", donde, abierta.estado)
+				}
 			}
-			if sesionAbierta := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil); orden < paradas && sesionAbierta.estado != http.StatusConflict {
-				t.Errorf("MIS-0017: el resultado de una sesión abierta debía dar 409 y dio %d", sesionAbierta.estado)
+
+			resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil)
+			resueltas := resultado["paradas"].([]any)
+			if len(resueltas) != paradas {
+				t.Fatalf("%s: el resultado trae %d paradas y la misión tiene %d", caso.clave, len(resueltas), paradas)
 			}
-		}
-		resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil)
-		resueltas := resultado["paradas"].([]any)
-		if len(resueltas) != paradas {
-			t.Fatalf("el resultado trae %d paradas y la misión tiene %d", len(resueltas), paradas)
-		}
-		for i, elemento := range resueltas {
-			orden := i + 1
-			verificarCorreccion(t, base, fmt.Sprintf("MIS-0017 resultado, parada %d", orden), sesionID, orden,
-				elegidas[orden], aciertos[orden], elemento.(map[string]any)["correccion"].(map[string]any))
-		}
-	})
+			for i, elemento := range resueltas {
+				orden := i + 1
+				verificarCorreccion(t, base, fmt.Sprintf("%s resultado, parada %d", caso.clave, orden), sesionID, orden,
+					elegidas[orden], aciertos[orden], elemento.(map[string]any)["correccion"].(map[string]any))
+			}
+		})
+	}
 }

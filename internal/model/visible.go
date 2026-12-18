@@ -198,10 +198,6 @@ type IntentoDelHistorial struct {
 	ErrorTitulo *string
 	// Retroalimentacion es el mensaje educativo general de la pregunta.
 	Retroalimentacion *string
-	// Corregible dice si la corrección de este intento ya puede mostrarse: la sesión terminó,
-	// o la misión da la corrección tras cada respuesta. Mientras sea false no se puede revelar
-	// ni el resultado ni la explicación.
-	Corregible bool
 }
 
 // DecisionVisible es una decisión del motor contada para el alumno.

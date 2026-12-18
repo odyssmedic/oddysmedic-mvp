@@ -239,25 +239,19 @@ func (s *CatalogoService) SiguienteCaso(ctx context.Context, estudianteID string
 // repetidos y las decisiones del sistema.
 // Errores: fallo de la base.
 // Existe para «progreso». Todas las cifras se calculan aquí, en el servidor: el navegador
-// solo las dibuja. Solo cuentan las respuestas cuya corrección ya puede mostrarse; así una
-// misión «Al finalizar» que está a medias no revela nada por esta vía.
+// solo las dibuja. Cuentan todas las respuestas ya dadas: con el feedback inmediato en todas
+// las misiones (model.PoliticaDeFeedbackEfectiva) no hay respuestas con la corrección pendiente.
 func (s *CatalogoService) Progreso(ctx context.Context, estudianteID string) (dto.Progreso, error) {
 	historial, err := s.contenido.Historial(ctx, estudianteID, "")
 	if err != nil {
 		return dto.Progreso{}, err
 	}
-	corregibles := historial[:0:0] // lista nueva y vacía del mismo tipo
-	for _, intento := range historial {
-		if intento.Corregible {
-			corregibles = append(corregibles, intento)
-		}
-	}
 
 	progreso := dto.Progreso{
-		Historial:  historialDTO(corregibles),
-		Confianza:  confianzaDTO(corregibles),
-		Errores:    erroresDTO(corregibles),
-		Resumen:    resumenDTO(corregibles),
+		Historial:  historialDTO(historial),
+		Confianza:  confianzaDTO(historial),
+		Errores:    erroresDTO(historial),
+		Resumen:    resumenDTO(historial),
 		Avance:     []dto.AvanceDeTerritorio{},
 		Decisiones: []dto.DecisionDelSistema{},
 	}

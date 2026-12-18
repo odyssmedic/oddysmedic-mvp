@@ -65,10 +65,22 @@ const (
 )
 
 // Momento del feedback de una misión (mision.feedback_aprendizaje).
+//
+// La columna se sigue importando tal cual viene en el Excel, pero YA NO decide qué ve el alumno
+// (ver PoliticaDeFeedbackEfectiva y la decisión D-34).
 const (
 	FeedbackTrasConfirmar = "Tras confirmar" // la corrección se muestra tras cada respuesta
 	FeedbackAlFinalizar   = "Al finalizar"   // la corrección se muestra al cerrar la misión
 )
+
+// PoliticaDeFeedbackEfectiva es la política de corrección que aplica el servidor en TODAS las
+// misiones: el alumno recibe la corrección (acierto, explicaciones, «Para recordar» y error
+// probable) apenas responde cada parada.
+//
+// Por qué una constante: el equipo decidió que el feedback sea siempre inmediato, aunque el
+// Excel marque «Al finalizar» en 33 de las 34 misiones. Tener el valor en un solo sitio evita
+// que la regla se reparta en varios `if` y permite cambiarla algún día en un único lugar.
+const PoliticaDeFeedbackEfectiva = FeedbackTrasConfirmar
 
 // Estados de mundos y territorios.
 const (

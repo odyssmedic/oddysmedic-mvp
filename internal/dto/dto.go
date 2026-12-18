@@ -169,7 +169,8 @@ type Sesion struct {
 	ID     string `json:"id"`
 	Estado string `json:"estado"` // En curso, Finalizada, Abandonada
 	Mision Mision `json:"mision"`
-	// FeedbackAprendizaje: «Tras confirmar» (corrección tras cada respuesta) o «Al finalizar».
+	// FeedbackAprendizaje es la política de corrección que se aplica: hoy siempre «Tras
+	// confirmar» (corrección tras cada respuesta), sea cual sea el valor del Excel.
 	FeedbackAprendizaje string         `json:"feedback_aprendizaje"`
 	Paradas             []ParadaDeRuta `json:"paradas"`
 	// ParadaActual es el orden de la siguiente parada por responder (0 si ya no queda ninguna).
@@ -238,7 +239,7 @@ type Parada struct {
 	MostradaEn time.Time `json:"mostrada_en"`
 	// Respondida es true si esta parada ya tiene una respuesta registrada.
 	Respondida bool `json:"respondida"`
-	// Correccion solo viene si la parada ya se respondió Y la corrección puede mostrarse.
+	// Correccion solo viene si la parada ya se respondió; antes de responder nunca.
 	Correccion *Correccion `json:"correccion,omitempty"`
 }
 
@@ -291,8 +292,8 @@ type Intento struct {
 	SesionFinalizada bool `json:"sesion_finalizada"`
 	// SiguienteOrden es la parada que sigue; no viene si la sesión terminó.
 	SiguienteOrden *int `json:"siguiente_orden,omitempty"`
-	// Correccion viene solo si la misión da la corrección «Tras confirmar». En las misiones
-	// «Al finalizar» llega con el resultado.
+	// Correccion es la retroalimentación de la parada recién respondida. Viene siempre: el
+	// feedback es inmediato en todas las misiones.
 	Correccion *Correccion `json:"correccion,omitempty"`
 }
 

@@ -224,7 +224,8 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 		t.Fatalf("el territorio debía listar 34 misiones y lista %d", len(misiones))
 	}
 
-	conCorreccionInmediata, conCorreccionAlFinal := 0, 0
+	// Cuántas misiones tienen «Al finalizar» en el Excel: la política efectiva las ignora.
+	conExcelAlFinalizar := 0
 	for _, elemento := range misiones {
 		mision := elemento.(map[string]any)
 		id, titulo := mision["id"].(string), mision["titulo_publico"].(string)
@@ -238,11 +239,15 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 		guardia.revisar("POST sesión «"+titulo+"»", creada, false)
 		sesion := creada.json.(map[string]any)
 		sesionID := sesion["id"].(string)
-		inmediata := sesion["feedback_aprendizaje"] == model.FeedbackTrasConfirmar
-		if inmediata {
-			conCorreccionInmediata++
-		} else {
-			conCorreccionAlFinal++
+		// La política que informa la API es siempre la efectiva (D-34), no la del Excel.
+		if sesion["feedback_aprendizaje"] != model.PoliticaDeFeedbackEfectiva {
+			t.Errorf("«%s»: la sesión informa la política «%s»; debía ser «%s»",
+				titulo, sesion["feedback_aprendizaje"], model.PoliticaDeFeedbackEfectiva)
+		}
+		var politicaDelExcel string
+		base.Valor(t, []any{&politicaDelExcel}, `SELECT feedback_aprendizaje FROM mision WHERE id::text = $1`, id)
+		if politicaDelExcel == model.FeedbackAlFinalizar {
+			conExcelAlFinalizar++
 		}
 
 		paradas := len(sesion["paradas"].([]any))
@@ -271,27 +276,22 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 			if enviado.estado != http.StatusCreated {
 				t.Fatalf("responder %s: %d %s", donde, enviado.estado, enviado.cuerpo)
 			}
-			ultima := orden == paradas
-			// Tras responder: la corrección solo llega si la misión corrige «Tras confirmar».
-			guardia.revisar("POST intento "+donde, enviado, inmediata)
-			_, traeCorreccion := enviado.json.(map[string]any)["correccion"]
-			if traeCorreccion != inmediata {
-				t.Errorf("%s: ¿trae corrección? %v; la misión corrige «%s»", donde, traeCorreccion, sesion["feedback_aprendizaje"])
+			// Tras responder: la corrección llega SIEMPRE, en todas las misiones (D-34).
+			guardia.revisar("POST intento "+donde, enviado, true)
+			if _, traeCorreccion := enviado.json.(map[string]any)["correccion"]; !traeCorreccion {
+				t.Errorf("%s: la respuesta no trae corrección", donde)
 			}
 
-			// Mientras una misión «Al finalizar» sigue abierta, ni la sesión, ni la parada ya
-			// respondida, ni el progreso pueden revelar si se acertó.
-			permite := inmediata || ultima
-			guardia.revisar("GET sesión tras "+donde, alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID, nil), permite)
-			guardia.revisar("GET parada respondida "+donde,
-				alumno.pedir(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil), permite)
-			if !ultima && !inmediata {
-				abierta := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID, nil).json.(map[string]any)
-				for _, paso := range abierta["paradas"].([]any) {
-					if _, revela := paso.(map[string]any)["resultado"]; revela {
-						t.Errorf("%s: la ruta de una misión «Al finalizar» abierta revela un resultado", donde)
-					}
-				}
+			// La sesión y la parada ya respondida siguen abiertas a la consulta: ninguna misión
+			// devuelve 409 por «sesión abierta» al pedir la corrección de una parada respondida.
+			guardia.revisar("GET sesión tras "+donde, alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID, nil), true)
+			releida := alumno.pedir(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
+			if releida.estado != http.StatusOK {
+				t.Fatalf("%s: releer la parada respondida dio %d (¿409 por sesión abierta?): %s", donde, releida.estado, releida.cuerpo)
+			}
+			guardia.revisar("GET parada respondida "+donde, releida, true)
+			if _, traeCorreccion := releida.json.(map[string]any)["correccion"]; !traeCorreccion {
+				t.Errorf("%s: la parada respondida no trae su corrección", donde)
 			}
 		}
 
@@ -308,10 +308,10 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 		}
 	}
 
-	// El banco tiene una misión «Tras confirmar» (la de Elena) y 33 «Al finalizar».
-	if conCorreccionInmediata != 1 || conCorreccionAlFinal != 33 {
-		t.Errorf("misiones por política de feedback: %d inmediata y %d al final; se esperaban 1 y 33",
-			conCorreccionInmediata, conCorreccionAlFinal)
+	// El Excel marca «Al finalizar» en 33 de las 34 misiones; la prueba confirma que el banco
+	// real sigue así, o sea, que el comportamiento inmediato viene de la política y no del dato.
+	if conExcelAlFinalizar != 33 {
+		t.Errorf("misiones con «Al finalizar» en el Excel: %d; se esperaban 33", conExcelAlFinalizar)
 	}
 
 	// --- Con todo jugado: progreso y siguiente caso.
@@ -320,32 +320,34 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 	guardia.revisar("GET misiones (final)", alumno.pedir(http.MethodGet, "/api/territorios/TER-ENDO/misiones", nil), false)
 }
 
-// TestContrato_ElProgresoNoAdelantaLaCorreccion: una misión «Al finalizar» a medias no puede
-// revelar, por la pantalla de progreso, si la respuesta fue correcta.
-func TestContrato_ElProgresoNoAdelantaLaCorreccion(t *testing.T) {
+// TestContrato_ElProgresoCuentaLaRespuestaAlInstante: con el feedback inmediato en todas las
+// misiones, una misión que el Excel marca «Al finalizar» y que está a medias ya aparece en el
+// progreso con la respuesta dada. El RESULTADO de la sesión, en cambio, sigue siendo del final:
+// pedirlo con la sesión abierta da 409.
+func TestContrato_ElProgresoCuentaLaRespuestaAlInstante(t *testing.T) {
 	base := pruebas.NuevaBase(t)
 	pruebas.SembrarContenidoMinimo(t, base)
 	alumno := (&cliente{t: t, aplicacion: nuevaAplicacion(t, base).aplicacion, estudiante: pruebas.IDEstudiante})
 
-	// Misión 1 (2 paradas). Se cambia su política a «Al finalizar» y se responde solo la primera.
+	// Misión 1 (2 paradas). El Excel la marca «Al finalizar» y se responde solo la primera.
 	base.Ejecutar(t, `UPDATE mision SET feedback_aprendizaje = 'Al finalizar' WHERE id = $1`, pruebas.IDMision1)
 	sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": pruebas.IDMision1})
 	sesionID := sesion["id"].(string)
 	alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/paradas/1", nil)
-	alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+	enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
 		"orden": 1, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": pruebas.IDOpcionA1Error,
 	})
+	if _, hay := enviado["correccion"]; !hay {
+		t.Error("la respuesta de una misión «Al finalizar» en el Excel debía traer la corrección")
+	}
 
 	progreso := alumno.ok(http.MethodGet, "/api/progreso", nil)
-	if historial := progreso["historial"].([]any); len(historial) != 0 {
-		t.Errorf("el progreso muestra %d respuestas de una misión que aún no termina", len(historial))
-	}
-	if errores := progreso["errores"].([]any); len(errores) != 0 {
-		t.Errorf("el progreso muestra %d errores de una misión que aún no termina", len(errores))
+	if historial := progreso["historial"].([]any); len(historial) != 1 {
+		t.Errorf("el progreso muestra %d respuestas y debía mostrar la 1 ya dada", len(historial))
 	}
 	resultado := alumno.pedir(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil)
 	if resultado.estado != http.StatusConflict {
-		t.Errorf("pedir el resultado de una sesión abierta debía dar 409 y dio %d", resultado.estado)
+		t.Errorf("pedir el RESULTADO de una sesión abierta debía dar 409 y dio %d", resultado.estado)
 	}
 }
 

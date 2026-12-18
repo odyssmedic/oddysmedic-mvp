@@ -8,8 +8,9 @@
 //   - una parada solo se entrega cuando las anteriores ya se respondieron (las paradas
 //     siguientes suelen revelar la respuesta de las previas);
 //   - de una parada sale solo lo que su variante autoriza, hasta el corte del nodo;
-//   - qué opción era la correcta y por qué solo sale DESPUÉS de responder, y solo cuando la
-//     política de feedback de la misión lo permite («Tras confirmar» o «Al finalizar»).
+//   - qué opción era la correcta y por qué solo sale DESPUÉS de responder; y sale siempre en
+//     cuanto se responde, porque la política efectiva es model.PoliticaDeFeedbackEfectiva
+//     («Tras confirmar») en todas las misiones, diga lo que diga el Excel (decisión D-34).
 //
 // Es el flujo de una misión del documento de modelo y flujos, visto desde el servidor.
 package service
@@ -98,12 +99,13 @@ func (s *SesionService) vista(ctx context.Context, sesion model.Sesion) (dto.Ses
 		return dto.Sesion{}, err
 	}
 
-	ruta, actual := rutaDeLaSesion(paradas, intentos, puedeCorregirse(sesion, mision.FeedbackAprendizaje))
+	ruta, actual := rutaDeLaSesion(paradas, intentos)
 	return dto.Sesion{
-		ID:                  sesion.ID,
-		Estado:              sesion.Estado,
-		Mision:              misionDTO(mision, nil),
-		FeedbackAprendizaje: mision.FeedbackAprendizaje,
+		ID:     sesion.ID,
+		Estado: sesion.Estado,
+		Mision: misionDTO(mision, nil),
+		// Se informa la política que de verdad se aplica, no la columna del Excel.
+		FeedbackAprendizaje: model.PoliticaDeFeedbackEfectiva,
 		Paradas:             ruta,
 		ParadaActual:        actual,
 		Inicio:              sesion.Inicio,
@@ -197,18 +199,14 @@ func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID strin
 		Respondida: intento.EstaRespondido(),
 	}
 
+	// Una parada ya respondida (por ejemplo, tras recargar la página) vuelve con su corrección:
+	// con la política efectiva, responder y poder corregir son lo mismo.
 	if intento.EstaRespondido() {
-		mision, err := s.contenido.Mision(ctx, sesion.MisionID, estudianteID)
+		correccion, err := s.correccion(ctx, sesion, parada)
 		if err != nil {
 			return dto.Parada{}, err
 		}
-		if puedeCorregirse(sesion, mision.FeedbackAprendizaje) {
-			correccion, err := s.correccion(ctx, sesion, parada)
-			if err != nil {
-				return dto.Parada{}, err
-			}
-			respuesta.Correccion = &correccion
-		}
+		respuesta.Correccion = &correccion
 	}
 	return respuesta, nil
 }
@@ -216,8 +214,8 @@ func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID strin
 // Responder registra la respuesta del alumno a una parada.
 //
 // Parámetros: ctx; estudianteID; sesionID; entrada, lo que envió el navegador.
-// Devuelve si la sesión terminó, cuál es la siguiente parada y, si la misión da feedback
-// «Tras confirmar», la corrección.
+// Devuelve si la sesión terminó, cuál es la siguiente parada y la corrección de la parada
+// recién respondida (siempre: ver model.PoliticaDeFeedbackEfectiva).
 // Errores: los de MotorService.RegistrarRespuesta (no encontrado, conflicto, validación).
 // Existe para «enviar intento». Es la fase 3 del flujo: se guarda el intento y el motor
 // aprende de él, todo en una transacción.
@@ -253,20 +251,14 @@ func (s *SesionService) Responder(ctx context.Context, estudianteID, sesionID st
 		respuesta.SiguienteOrden = puntero(parada.Orden + 1)
 	}
 
-	mision, err := s.contenido.Mision(ctx, sesion.MisionID, estudianteID)
+	// La corrección llega con la respuesta, en todas las misiones. Es seguro: la respuesta ya
+	// está guardada y las variantes de las paradas siguientes se fijaron al iniciar la sesión,
+	// así que ver la corrección no puede cambiar lo que viene.
+	correccion, err := s.correccion(ctx, sesion, parada)
 	if err != nil {
 		return dto.Intento{}, err
 	}
-	// Política de feedback de la misión. En una misión «Al finalizar» la respuesta NO dice si
-	// se acertó: eso llega con el resultado, cuando ya no puede influir en las paradas
-	// siguientes.
-	if mision.FeedbackAprendizaje == model.FeedbackTrasConfirmar {
-		correccion, err := s.correccion(ctx, sesion, parada)
-		if err != nil {
-			return dto.Intento{}, err
-		}
-		respuesta.Correccion = &correccion
-	}
+	respuesta.Correccion = &correccion
 	return respuesta, nil
 }
 
@@ -416,21 +408,12 @@ func (s *SesionService) decisionDeLaParada(ctx context.Context, sesionID, posici
 
 // --- Funciones auxiliares sin estado ---
 
-// puedeCorregirse dice si ya se puede mostrar qué respuestas eran correctas.
-//
-// Parámetros: sesion; feedback, la política de la misión.
-// Devuelve true si la misión corrige tras cada respuesta o si la sesión ya terminó.
-// Existe porque esta regla decide, en tres sitios distintos, si `es_correcta` puede salir.
-func puedeCorregirse(sesion model.Sesion, feedback string) bool {
-	return feedback == model.FeedbackTrasConfirmar || sesion.Estado == model.SesionFinalizada
-}
-
 // rutaDeLaSesion arma la lista de paradas con su estado y dice cuál es la actual.
 //
-// Parámetros: paradas de la misión; intentos de la sesión; conResultado, si se puede mostrar
-// el resultado de cada parada.
-// Devuelve la ruta y el orden de la parada actual (0 si no queda ninguna).
-func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento, conResultado bool) ([]dto.ParadaDeRuta, int) {
+// Parámetros: paradas de la misión; intentos de la sesión.
+// Devuelve la ruta (cada parada respondida con su resultado) y el orden de la parada actual
+// (0 si no queda ninguna).
+func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento) ([]dto.ParadaDeRuta, int) {
 	ruta := make([]dto.ParadaDeRuta, 0, len(paradas))
 	actual := 0
 	for _, parada := range paradas {
@@ -439,10 +422,8 @@ func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento, co
 		switch {
 		case mostrado && intento.EstaRespondido():
 			paso.Estado = paradaRespondida
-			if conResultado {
-				// Una omisión no tiene resultado: se informa con su tipo de respuesta.
-				paso.Resultado = puntero(textoO(intento.Resultado, intento.TipoRespuesta))
-			}
+			// Una omisión no tiene resultado: se informa con su tipo de respuesta.
+			paso.Resultado = puntero(textoO(intento.Resultado, intento.TipoRespuesta))
 		case actual == 0:
 			paso.Estado = paradaActual
 			actual = parada.Orden
