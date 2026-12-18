@@ -780,6 +780,19 @@ components:
         elegida: { type: boolean }
         error_probable: { type: string, description: Hipótesis de error del distractor elegido }
 
+    Perla:
+      type: object
+      description: >-
+        Mensaje breve y memorable. Solo sale tras responder (dentro de la corrección, cuando el alumno falló y el error
+        probable de su opción tiene una perla de uso automático «Tras error») o en el resultado de la misión
+        («Fin de misión»). Nunca antes de responder (D-47).
+      required: [codigo, titulo, contenido, sin_validar]
+      properties:
+        codigo: { type: string }
+        titulo: { type: string }
+        contenido: { type: string }
+        sin_validar: { type: boolean, description: "El contenido no está validado: mostrar «Contenido sin validación médica»." }
+
     Correccion:
       type: object
       required: [tipo_respuesta, opciones, explicacion, confianza, tiempo_s]
@@ -794,6 +807,7 @@ components:
         confianza: { $ref: "#/components/schemas/Confianza" }
         tiempo_s: { type: integer }
         competencia: { $ref: "#/components/schemas/CambioDeCompetencia" }
+        perla: { $ref: "#/components/schemas/Perla" }
 
     Intento:
       type: object
@@ -836,7 +850,7 @@ components:
 
     Resultado:
       type: object
-      required: [sesion_id, mision, resumen, paradas, competencias]
+      required: [sesion_id, mision, resumen, paradas, competencias, perlas]
       properties:
         sesion_id: { type: string, format: uuid }
         mision: { $ref: "#/components/schemas/Mision" }
@@ -847,6 +861,10 @@ components:
         competencias:
           type: array
           items: { $ref: "#/components/schemas/CambioDeCompetencia" }
+        perlas:
+          type: array
+          description: Perlas «Fin de misión» de las preguntas de la misión, sin duplicados. Vacía si no hay (no se muestra la tarjeta).
+          items: { $ref: "#/components/schemas/Perla" }
         feedback: { $ref: "#/components/schemas/FeedbackDeSesion" }
 
     SiguienteCaso:

@@ -119,6 +119,9 @@ type vigilante struct {
 	t *testing.T
 	// valoresPrivados son textos sacados de la base (títulos internos, objetivos, notas).
 	valoresPrivados []string
+	// textosDeCorreccion son textos que SOLO pueden salir tras responder: los títulos y contenidos
+	// de las perlas. Antes de que la corrección pueda mostrarse, no deben aparecer.
+	textosDeCorreccion []string
 }
 
 // revisar comprueba que una respuesta al alumno no filtra nada privado.
@@ -136,9 +139,14 @@ func (v *vigilante) revisar(donde string, r respuesta, permiteCorreccion bool) {
 		}
 	}
 	if !permiteCorreccion {
-		for _, clave := range []string{claveDeCorreccion, "explicacion", "error_probable", "para_recordar"} {
+		for _, clave := range []string{claveDeCorreccion, "explicacion", "error_probable", "para_recordar", "perla", "perlas"} {
 			if claves[clave] {
 				v.t.Errorf("%s: la respuesta incluye %q antes de que la corrección pueda mostrarse", donde, clave)
+			}
+		}
+		for _, texto := range v.textosDeCorreccion {
+			if strings.Contains(r.cuerpo, texto) {
+				v.t.Errorf("%s: la respuesta contiene el texto de una perla antes de responder: %q", donde, texto)
 			}
 		}
 	}
@@ -203,6 +211,21 @@ func valoresPrivadosDeLaBase(t *testing.T, base *pruebas.Base) []string {
 	return valores
 }
 
+// textosDeLasPerlas reúne los títulos y contenidos de todas las perlas de la base: no pueden
+// aparecer en ninguna respuesta anterior a la corrección (la perla solo sale tras responder).
+func textosDeLasPerlas(t *testing.T, base *pruebas.Base) []string {
+	t.Helper()
+	textos := base.Mapa(t, `SELECT clave_excel, titulo || '␞' || contenido FROM recurso WHERE tipo = 'Perla'`)
+	var lista []string
+	for _, junto := range textos {
+		lista = append(lista, strings.Split(junto, "␞")...)
+	}
+	if len(lista) == 0 {
+		t.Fatal("el banco no tiene perlas: la prueba no estaría comprobando nada")
+	}
+	return lista
+}
+
 // TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados juega las 34 misiones del banco
 // real, parada por parada, y revisa cada respuesta de la API.
 func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
@@ -210,7 +233,7 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 	cargarBancoReal(t, base)
 	anonimo := nuevaAplicacion(t, base)
 	alumno := anonimo.conEstudiante()
-	guardia := &vigilante{t: t, valoresPrivados: valoresPrivadosDeLaBase(t, base)}
+	guardia := &vigilante{t: t, valoresPrivados: valoresPrivadosDeLaBase(t, base), textosDeCorreccion: textosDeLasPerlas(t, base)}
 
 	// --- Navegación: nada de esto puede traer correcciones.
 	guardia.revisar("GET /api/mundos", alumno.pedir(http.MethodGet, "/api/mundos", nil), false)

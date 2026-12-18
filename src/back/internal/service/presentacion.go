@@ -299,6 +299,10 @@ func correccionDTO(intento model.IntentoDelHistorial, resuelta model.PreguntaRes
 		}
 		if elegida {
 			resueltaDTO.ErrorProbable = textoO(opcion.ErrorTitulo, "")
+			// La perla «tras error» solo acompaña a quien ELIGIÓ esta opción y falló.
+			if opcion.PerlaTrasError != nil && textoO(intento.Resultado, "") == model.ResultadoIncorrecta {
+				correccion.Perla = perlaDTO(*opcion.PerlaTrasError)
+			}
 		}
 		correccion.Opciones = append(correccion.Opciones, resueltaDTO)
 	}
@@ -331,4 +335,15 @@ func etapaDeDiagnostico(ctx context.Context, motor *MotorService, estudianteID s
 		return nil, err
 	}
 	return &dto.EtapaDeDiagnostico{MisionActual: actual, Total: total}, nil
+}
+
+// perlaDTO convierte una perla para el alumno.
+//
+// Parámetro: perla. Devuelve su DTO, marcando si el contenido está sin validar (cualquier estado
+// editorial distinto de «Validado»).
+func perlaDTO(perla model.PerlaClinica) *dto.Perla {
+	return &dto.Perla{
+		Codigo: perla.Codigo, Titulo: perla.Titulo, Contenido: perla.Contenido,
+		SinValidar: perla.EstadoEditorial != model.EditorialValidado,
+	}
 }

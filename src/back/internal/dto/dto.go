@@ -335,6 +335,17 @@ type OpcionResuelta struct {
 	ErrorProbable string `json:"error_probable,omitempty"`
 }
 
+// Perla es un mensaje breve y memorable. Solo sale tras responder (dentro de la corrección, cuando
+// el alumno falló) o en el resultado de la misión.
+type Perla struct {
+	Codigo    string `json:"codigo"`
+	Titulo    string `json:"titulo"`
+	Contenido string `json:"contenido"`
+	// SinValidar es true si el contenido no está validado (estado distinto de «Validado»): la
+	// pantalla muestra «Contenido sin validación médica».
+	SinValidar bool `json:"sin_validar"`
+}
+
 // Correccion es la retroalimentación de una parada ya respondida.
 type Correccion struct {
 	TipoRespuesta string `json:"tipo_respuesta"`
@@ -349,6 +360,9 @@ type Correccion struct {
 	TiempoS      int    `json:"tiempo_s"`
 	// Competencia es cómo cambió el nivel del alumno. No viene si no hubo evidencia.
 	Competencia *CambioDeCompetencia `json:"competencia,omitempty"`
+	// Perla viene solo si el alumno falló y el error probable de la opción que eligió tiene una perla
+	// de uso automático «Tras error».
+	Perla *Perla `json:"perla,omitempty"`
 }
 
 // Intento es la respuesta de POST /api/sesiones/{id}/intentos.
@@ -398,7 +412,10 @@ type Resultado struct {
 	Resumen      ResumenDeSesion       `json:"resumen"`
 	Paradas      []ParadaResuelta      `json:"paradas"`
 	Competencias []CambioDeCompetencia `json:"competencias"`
-	Feedback     *FeedbackDeSesion     `json:"feedback,omitempty"`
+	// Perlas son las perlas «Fin de misión» de las preguntas de la misión, sin duplicados. Vacía si
+	// no hay: entonces la pantalla no muestra la tarjeta.
+	Perlas   []Perla           `json:"perlas"`
+	Feedback *FeedbackDeSesion `json:"feedback,omitempty"`
 }
 
 // --- Recomendación ---

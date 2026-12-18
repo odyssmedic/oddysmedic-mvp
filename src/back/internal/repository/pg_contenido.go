@@ -41,6 +41,8 @@ type ContenidoRepository interface {
 	DatosAutorizados(ctx context.Context, varianteID string) ([]model.DatoAutorizado, error)
 	// CasoDeVariante devuelve los campos estables del caso de una variante.
 	CasoDeVariante(ctx context.Context, varianteID string) (model.CasoVisible, error)
+	// PerlasDeFinDeMision devuelve las perlas «Fin de misión» ligadas a las preguntas de la misión.
+	PerlasDeFinDeMision(ctx context.Context, misionID string) ([]model.PerlaClinica, error)
 	// Resolucion devuelve la corrección de una pregunta. Solo se llama tras responder.
 	Resolucion(ctx context.Context, preguntaID string) (model.PreguntaResuelta, error)
 	// Competencias devuelve las competencias que evalúa alguna pregunta.
@@ -469,7 +471,74 @@ func (r *ContenidoPG) Resolucion(ctx context.Context, preguntaID string) (model.
 		}
 		resuelta.Opciones = append(resuelta.Opciones, o)
 	}
-	return resuelta, filas.Err()
+	if err := filas.Err(); err != nil {
+		return model.PreguntaResuelta{}, err
+	}
+
+	// Perlas «Tras error» de uso automático: ligadas (como destino) al error probable de la opción.
+	// Se compara por código lógico del error porque el vínculo y la opción pueden apuntar a
+	// revisiones distintas del mismo error. DISTINCT ON deja una perla por opción.
+	const perlas = `
+		SELECT DISTINCT ON (o.id) o.id, perla.codigo, perla.titulo, perla.contenido, perla.estado_editorial
+		  FROM opcion o
+		  JOIN recurso error ON error.id IN (o.error_principal_id, o.error_secundario_id)
+		  JOIN vinculo_recurso v ON v.momento_uso = 'Tras error' AND v.uso_automatico
+		  JOIN recurso destino ON destino.id = v.recurso_destino_id AND destino.codigo = error.codigo
+		  JOIN recurso perla ON perla.id = v.recurso_id AND perla.tipo = 'Perla' AND perla.estado_editorial <> 'Retirado'
+		 WHERE o.pregunta_id::text = $1
+		 ORDER BY o.id, perla.codigo, perla.version DESC`
+	filasPerlas, err := r.bd.consultor(ctx).Query(ctx, perlas, preguntaID)
+	if err != nil {
+		return model.PreguntaResuelta{}, fmt.Errorf("leer las perlas «tras error»: %w", err)
+	}
+	defer filasPerlas.Close()
+	for filasPerlas.Next() {
+		var opcionID string
+		var perla model.PerlaClinica
+		if err := filasPerlas.Scan(&opcionID, &perla.Codigo, &perla.Titulo, &perla.Contenido, &perla.EstadoEditorial); err != nil {
+			return model.PreguntaResuelta{}, fmt.Errorf("leer perla «tras error»: %w", err)
+		}
+		for i := range resuelta.Opciones {
+			if resuelta.Opciones[i].ID == opcionID {
+				copia := perla
+				resuelta.Opciones[i].PerlaTrasError = &copia
+			}
+		}
+	}
+	return resuelta, filasPerlas.Err()
+}
+
+// PerlasDeFinDeMision devuelve las perlas que se muestran al terminar una misión.
+//
+// Parámetros: ctx; misionID.
+// Devuelve las perlas vinculadas con momento_uso = «Fin de misión» a CUALQUIER pregunta de la
+// misión, sin duplicados (una perla ligada a dos preguntas sale una vez) y ordenadas por código.
+// Errores: fallo de la base.
+// Existe para la tarjeta «Perla clínica» del resultado. Solo se llama cuando la sesión terminó:
+// la API nunca expone perlas antes de responder (D-47).
+func (r *ContenidoPG) PerlasDeFinDeMision(ctx context.Context, misionID string) ([]model.PerlaClinica, error) {
+	const sql = `
+		SELECT DISTINCT ON (perla.codigo) perla.codigo, perla.titulo, perla.contenido, perla.estado_editorial
+		  FROM posicion p
+		  JOIN vinculo_recurso v ON v.pregunta_id = p.pregunta_id AND v.momento_uso = 'Fin de misión'
+		  JOIN recurso perla ON perla.id = v.recurso_id AND perla.tipo = 'Perla' AND perla.estado_editorial <> 'Retirado'
+		 WHERE p.mision_id::text = $1
+		 ORDER BY perla.codigo, perla.version DESC`
+
+	filas, err := r.bd.consultor(ctx).Query(ctx, sql, misionID)
+	if err != nil {
+		return nil, fmt.Errorf("leer las perlas de fin de misión: %w", err)
+	}
+	defer filas.Close()
+	var perlas []model.PerlaClinica
+	for filas.Next() {
+		var perla model.PerlaClinica
+		if err := filas.Scan(&perla.Codigo, &perla.Titulo, &perla.Contenido, &perla.EstadoEditorial); err != nil {
+			return nil, fmt.Errorf("leer perla: %w", err)
+		}
+		perlas = append(perlas, perla)
+	}
+	return perlas, filas.Err()
 }
 
 // Competencias devuelve las competencias que alguna pregunta evalúa como principal.

@@ -157,6 +157,17 @@ type DatoAutorizado struct {
 }
 
 // OpcionResuelta es una alternativa DESPUÉS de responder: ya dice si es correcta y por qué.
+// PerlaClinica es un mensaje breve y memorable de un recurso tipo «Perla». Solo sale tras responder
+// (dentro de la corrección) o en el resultado de la misión: nunca antes.
+type PerlaClinica struct {
+	Codigo    string // PER-0003
+	Titulo    string
+	Contenido string
+	// EstadoEditorial dice si el contenido está validado; con cualquier otro estado la pantalla
+	// avisa «Contenido sin validación médica».
+	EstadoEditorial string
+}
+
 type OpcionResuelta struct {
 	ID          string
 	Orden       int
@@ -165,6 +176,9 @@ type OpcionResuelta struct {
 	Explicacion *string
 	ErrorCodigo *string // error probable del distractor (ERR-0003)
 	ErrorTitulo *string
+	// PerlaTrasError es la perla de uso automático «Tras error» ligada al error probable de esta
+	// opción (nil si no hay). Solo se muestra si el alumno ELIGIÓ esta opción y falló.
+	PerlaTrasError *PerlaClinica
 }
 
 // PreguntaResuelta es la corrección de una pregunta: solo se pide tras responder.

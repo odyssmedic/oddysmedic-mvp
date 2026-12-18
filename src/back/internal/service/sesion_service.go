@@ -342,6 +342,16 @@ func (s *SesionService) Resultado(ctx context.Context, estudianteID, sesionID st
 	}
 	resultado.Competencias = cambiosPorCompetencia(historial, paradas)
 
+	// La tarjeta «Perla clínica»: las perlas «Fin de misión» de las preguntas de la misión.
+	perlas, err := s.contenido.PerlasDeFinDeMision(ctx, sesion.MisionID)
+	if err != nil {
+		return dto.Resultado{}, err
+	}
+	resultado.Perlas = make([]dto.Perla, 0, len(perlas))
+	for _, perla := range perlas {
+		resultado.Perlas = append(resultado.Perlas, *perlaDTO(perla))
+	}
+
 	feedback, err := s.sesiones.Feedback(ctx, sesion.ID)
 	if err != nil {
 		return dto.Resultado{}, err

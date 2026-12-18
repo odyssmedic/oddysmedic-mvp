@@ -501,3 +501,157 @@ func TestContrato_ElProgresoTraeElPerfilDelPaciente(t *testing.T) {
 	}
 	esElena("errores.casos", casos[0].(map[string]any))
 }
+
+// TestContrato_PerlaClinica (D-47): las perlas solo salen DESPUÉS de responder.
+//   - «Fin de misión»: aparecen en el resultado, sin duplicados, con su título y contenido y la
+//     marca de «sin validar»; una misión sin perlas trae la lista vacía (la tarjeta no se muestra);
+//   - «Tras error» de uso automático: aparecen dentro de la corrección SOLO si el alumno falló
+//     eligiendo la opción cuyo error probable tiene esa perla (no al acertar ni con otro error);
+//   - antes de responder (la parada, la sesión, la ficha) no hay ni rastro de ellas.
+func TestContrato_PerlaClinica(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+	guardia := &vigilante{t: t, textosDeCorreccion: textosDeLasPerlas(t, base)}
+
+	t.Run("Fin de misión: en el resultado y nunca antes", func(t *testing.T) {
+		var misionID, titulo, contenido string
+		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0003-v01'`)
+		base.Valor(t, []any{&titulo, &contenido}, `SELECT titulo, contenido FROM recurso WHERE codigo = 'PER-0003'`)
+
+		guardia.revisar("ficha de MIS-0003", alumno.pedir(http.MethodGet, "/api/misiones/"+misionID, nil), false)
+		sesion := alumno.pedir(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+		guardia.revisar("sesión de MIS-0003", sesion, false)
+		sesionID := sesion.json.(map[string]any)["id"].(string)
+		paradas := len(sesion.json.(map[string]any)["paradas"].([]any))
+		for orden := 1; orden <= paradas; orden++ {
+			vista := alumno.pedir(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, orden), nil)
+			guardia.revisar(fmt.Sprintf("parada %d antes de responder", orden), vista, false)
+			alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+				"orden": orden, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": opcionPorEstado(t, base, sesionID, orden, true),
+			})
+		}
+		resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/resultado", nil)
+		perlas := resultado["perlas"].([]any)
+		if len(perlas) != 1 {
+			t.Fatalf("el resultado de MIS-0003 trae %d perlas; se esperaba 1 (PER-0003): %v", len(perlas), perlas)
+		}
+		perla := perlas[0].(map[string]any)
+		if perla["codigo"] != "PER-0003" || perla["titulo"] != titulo || perla["contenido"] != contenido {
+			t.Errorf("la perla del resultado no coincide con el banco: %v", perla)
+		}
+		if perla["sin_validar"] != true {
+			t.Error("PER-0003 está en Borrador: debía marcarse sin_validar para mostrar «Contenido sin validación médica»")
+		}
+	})
+
+	t.Run("Sin duplicados: una perla ligada a dos preguntas sale una vez", func(t *testing.T) {
+		var misionID string
+		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0004-v01'`)
+		// PER-0004 ya está ligada a una pregunta de MIS-0004: se la liga también a otra.
+		base.Ejecutar(t, `
+			INSERT INTO vinculo_recurso (clave_excel, recurso_id, rol, pregunta_id, momento_uso, uso_automatico)
+			SELECT 'VIN-DUPLICADO-PRUEBA', r.id, 'Apoyo',
+			       (SELECT p.pregunta_id FROM posicion p JOIN mision m ON m.id = p.mision_id
+			         WHERE m.clave_excel = 'MIS-0004-v01' AND p.orden = 2),
+			       'Fin de misión', false
+			  FROM recurso r WHERE r.codigo = 'PER-0004'`)
+		resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+jugarMisionCompleta(t, base, alumno, misionID)+"/resultado", nil)
+		perlas := resultado["perlas"].([]any)
+		if len(perlas) != 1 || perlas[0].(map[string]any)["codigo"] != "PER-0004" {
+			t.Errorf("con la perla ligada a dos preguntas debía salir una vez: %v", perlas)
+		}
+	})
+
+	t.Run("Misión sin perlas: lista vacía", func(t *testing.T) {
+		var misionID string
+		base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0010-v01'`)
+		resultado := alumno.ok(http.MethodGet, "/api/sesiones/"+jugarMisionCompleta(t, base, alumno, misionID)+"/resultado", nil)
+		perlas, hay := resultado["perlas"].([]any)
+		if !hay || len(perlas) != 0 {
+			t.Errorf("MIS-0010 no tiene perlas «Fin de misión»: se esperaba [] y llegó %v", resultado["perlas"])
+		}
+	})
+
+	t.Run("Tras error: en la corrección solo si falla con ese error", func(t *testing.T) {
+		// La opción cuyo error probable (ERR-0001 o ERR-0003) tiene una perla «Tras error» automática.
+		var misionID, opcionConPerla string
+		var orden int
+		base.Valor(t, []any{&misionID, &orden, &opcionConPerla}, `
+			SELECT m.id::text, p.orden, o.id::text
+			  FROM opcion o
+			  JOIN recurso e ON e.id IN (o.error_principal_id, o.error_secundario_id)
+			  JOIN posicion p ON p.pregunta_id = o.pregunta_id
+			  JOIN mision m ON m.id = p.mision_id
+			 WHERE e.codigo = 'ERR-0003' AND NOT o.es_correcta
+			 ORDER BY m.codigo, p.orden LIMIT 1`)
+		var tituloEsperado string
+		base.Valor(t, []any{&tituloEsperado}, `SELECT titulo FROM recurso WHERE codigo = 'PER-0002'`)
+
+		jugarHasta := func(responder func(sesionID string, orden int) map[string]any) map[string]any {
+			sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+			sesionID := sesion["id"].(string)
+			var correccion map[string]any
+			for o := 1; o <= orden; o++ {
+				vista := alumno.pedir(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, o), nil)
+				guardia.revisar(fmt.Sprintf("parada %d antes de responder", o), vista, false)
+				correccion = responder(sesionID, o)
+			}
+			return correccion
+		}
+		enviar := func(sesionID string, o int, opcionID string) map[string]any {
+			enviado := alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+				"orden": o, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": opcionID,
+			})
+			return enviado["correccion"].(map[string]any)
+		}
+
+		// Falla con la opción del error: la corrección trae la perla.
+		conPerla := jugarHasta(func(sesionID string, o int) map[string]any {
+			if o == orden {
+				return enviar(sesionID, o, opcionConPerla)
+			}
+			return enviar(sesionID, o, opcionPorEstado(t, base, sesionID, o, true))
+		})
+		perla, hay := conPerla["perla"].(map[string]any)
+		if !hay || perla["titulo"] != tituloEsperado {
+			t.Fatalf("la corrección de la opción con ERR-0003 debía traer la perla «%s»: %v", tituloEsperado, conPerla["perla"])
+		}
+		if perla["sin_validar"] != true {
+			t.Error("la perla «tras error» está en Borrador: debía marcarse sin_validar")
+		}
+
+		// Acierta la misma parada: no hay perla.
+		acierta := jugarHasta(func(sesionID string, o int) map[string]any {
+			return enviar(sesionID, o, opcionPorEstado(t, base, sesionID, o, true))
+		})
+		if _, hay := acierta["perla"]; hay {
+			t.Error("al acertar la parada no debía salir la perla «tras error»")
+		}
+
+		// Falla con una opción cuyo error NO tiene perla (en otra misión): tampoco sale ninguna.
+		var otraMision, opcionSinPerla string
+		var otroOrden int
+		base.Valor(t, []any{&otraMision, &otroOrden, &opcionSinPerla}, `
+			SELECT m.id::text, p.orden, o.id::text
+			  FROM opcion o JOIN posicion p ON p.pregunta_id = o.pregunta_id JOIN mision m ON m.id = p.mision_id
+			  LEFT JOIN recurso e ON e.id = o.error_principal_id
+			 WHERE NOT o.es_correcta AND (e.codigo IS NULL OR e.codigo NOT IN ('ERR-0001', 'ERR-0003'))
+			   AND m.clave_excel = 'MIS-0003-v01'
+			 ORDER BY p.orden, o.orden LIMIT 1`)
+		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": otraMision})
+		sesionID := sesion["id"].(string)
+		var sinPerla map[string]any
+		for o := 1; o <= otroOrden; o++ {
+			alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesionID, o), nil)
+			if o == otroOrden {
+				sinPerla = enviar(sesionID, o, opcionSinPerla)
+			} else {
+				enviar(sesionID, o, opcionPorEstado(t, base, sesionID, o, true))
+			}
+		}
+		if _, hay := sinPerla["perla"]; hay {
+			t.Error("al fallar con un error sin perla no debía salir ninguna perla «tras error»")
+		}
+	})
+}
