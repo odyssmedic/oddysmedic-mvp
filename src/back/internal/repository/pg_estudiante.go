@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -135,12 +136,12 @@ func (r *CompetenciaPG) Guardar(ctx context.Context, estado model.EstadoCompeten
 	// se intentó insertar.
 	const sql = `
 		INSERT INTO estado_competencia (estudiante_id, competencia_codigo, theta, n, estado, actualizado_en)
-		VALUES ($1, $2, $3, $4, $5, now())
+		VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()))
 		ON CONFLICT (estudiante_id, competencia_codigo) DO UPDATE
-		   SET theta = EXCLUDED.theta, n = EXCLUDED.n, estado = EXCLUDED.estado, actualizado_en = now()`
+		   SET theta = EXCLUDED.theta, n = EXCLUDED.n, estado = EXCLUDED.estado, actualizado_en = EXCLUDED.actualizado_en`
 
 	_, err := r.bd.consultor(ctx).Exec(ctx, sql,
-		estado.EstudianteID, estado.CompetenciaCodigo, estado.Theta, estado.N, estado.Estado)
+		estado.EstudianteID, estado.CompetenciaCodigo, estado.Theta, estado.N, estado.Estado, horaOpcional(estado.ActualizadoEn))
 	if err != nil {
 		return fmt.Errorf("guardar nivel de %s: %w", estado.CompetenciaCodigo, err)
 	}
@@ -180,4 +181,59 @@ func (r *CompetenciaPG) ListarDeEstudiante(ctx context.Context, estudianteID str
 		return nil, fmt.Errorf("recorrer niveles: %w", err)
 	}
 	return niveles, nil
+}
+
+// columnasDeEstudiante son las columnas que lee leerEstudiante, en ese orden.
+const columnasDeEstudiante = `id, nombre, correo, creado_en`
+
+// leerEstudiante copia una fila de estudiante en la estructura del dominio.
+func leerEstudiante(f fila) (model.Estudiante, error) {
+	var estudiante model.Estudiante
+	err := f.Scan(&estudiante.ID, &estudiante.Nombre, &estudiante.Correo, &estudiante.CreadoEn)
+	return estudiante, err
+}
+
+// CrearConPerfil inserta un estudiante con nombre y correo.
+//
+// Parámetros: ctx; nombre; correo; creadoEn, la fecha de alta (vacía = la hora actual de la base).
+// Devuelve el estudiante creado.
+// Errores: el correo ya existe (índice único) o fallo de la base.
+// Existe para los perfiles de la demo, que se identifican por su correo. La Tarea 4 lo usará
+// para los alumnos reales.
+func (r *EstudiantePG) CrearConPerfil(ctx context.Context, nombre, correo string, creadoEn time.Time) (model.Estudiante, error) {
+	sql := `INSERT INTO estudiante (nombre, correo, creado_en) VALUES ($1, $2, COALESCE($3, now())) RETURNING ` + columnasDeEstudiante
+
+	estudiante, err := leerEstudiante(r.bd.consultor(ctx).QueryRow(ctx, sql, nombre, correo, horaOpcional(creadoEn)))
+	if err != nil {
+		return model.Estudiante{}, fmt.Errorf("crear el estudiante %s: %w", correo, err)
+	}
+	return estudiante, nil
+}
+
+// BuscarPorCorreo devuelve el estudiante con ese correo.
+//
+// Parámetros: ctx; correo (se compara sin distinguir mayúsculas). Devuelve el estudiante.
+// Errores: model.ErrNoEncontrado si no hay ninguno; fallo de la base.
+func (r *EstudiantePG) BuscarPorCorreo(ctx context.Context, correo string) (model.Estudiante, error) {
+	sql := `SELECT ` + columnasDeEstudiante + ` FROM estudiante WHERE lower(correo) = lower($1)`
+
+	estudiante, err := leerEstudiante(r.bd.consultor(ctx).QueryRow(ctx, sql, correo))
+	if err != nil {
+		return model.Estudiante{}, fmt.Errorf("buscar al estudiante %s: %w", correo, traducirSinFilas(err))
+	}
+	return estudiante, nil
+}
+
+// Obtener devuelve un estudiante por su id.
+//
+// Parámetros: ctx; id. Devuelve el estudiante.
+// Errores: model.ErrNoEncontrado si no existe (un id mal formado también cuenta como «no existe»).
+func (r *EstudiantePG) Obtener(ctx context.Context, id string) (model.Estudiante, error) {
+	sql := `SELECT ` + columnasDeEstudiante + ` FROM estudiante WHERE id::text = $1`
+
+	estudiante, err := leerEstudiante(r.bd.consultor(ctx).QueryRow(ctx, sql, id))
+	if err != nil {
+		return model.Estudiante{}, fmt.Errorf("obtener al estudiante %s: %w", id, traducirSinFilas(err))
+	}
+	return estudiante, nil
 }

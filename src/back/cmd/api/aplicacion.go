@@ -54,8 +54,15 @@ func construirAplicacion(cfg config.Config, bd *repository.BaseDeDatos) http.Han
 	catalogo := service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes)
 	importacionService := service.NuevoImportacionService(bd, importaciones, carga)
 
+	// Perfiles de la demo: solo existen en el entorno demo. TEMPORAL hasta la Tarea 4.
+	var demo *controller.DemoController
+	if cfg.Entorno == config.EntornoDemo {
+		demo = controller.NuevoDemoController(service.NuevoDemoService(bd, estudiantes, repository.NuevoReinicioPG(bd)))
+	}
+
 	// 3. Controllers y 4. router.
 	return router.Nuevo(router.Dependencias{
+		Demo:             demo,
 		Alumno:           controller.NuevoAlumnoController(catalogo, sesionService),
 		Admin:            controller.NuevoAdminController(importacionService, cfg.BytesMaximosExcel),
 		Salud:            controller.NuevoSaludController(bd.Responde, cfg.Entorno),

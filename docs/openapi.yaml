@@ -30,6 +30,8 @@ tags:
     description: Progreso y siguiente caso
   - name: admin
     description: Carga del banco de Excel
+  - name: demo
+    description: Perfiles de la demo (TEMPORAL hasta el inicio de sesión real). Solo existen con ENTORNO=demo.
   - name: sistema
 
 paths:
@@ -49,6 +51,57 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Salud" }
+
+  /api/demo/perfiles:
+    get:
+      tags: [demo]
+      operationId: listarPerfilesDemo
+      summary: Los perfiles que ofrece la pantalla de entrada de la demo
+      description: >-
+        TEMPORAL hasta la Tarea 4. «Bruno» solo está disponible si se sembró (`scripts/preparar_demo.sh`);
+        «nuevo» siempre.
+      responses:
+        "200":
+          description: Los perfiles, con su disponibilidad
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PerfilesDemo" }
+
+  /api/demo/entrar:
+    post:
+      tags: [demo]
+      operationId: entrarComoPerfilDemo
+      summary: Entra como un perfil de la demo y devuelve su id de estudiante
+      description: >-
+        TEMPORAL hasta la Tarea 4. El id devuelto se envía después en `X-Estudiante-Id`. El perfil
+        «nuevo» se crea si no existe; «bruno» devuelve 404 si aún no se sembró.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EntrarDemo" }
+      responses:
+        "200":
+          description: Con quién se entró
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntradaDemo" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /api/demo/reiniciar:
+    post:
+      tags: [demo]
+      operationId: reiniciarPerfilDemo
+      summary: Borra el progreso del perfil actual (solo el perfil «nuevo»)
+      description: >-
+        TEMPORAL hasta la Tarea 4. Borra únicamente el progreso del estudiante identificado
+        (sesiones, respuestas, niveles, decisiones y calificaciones). No toca la calibración de las variantes,
+        que es global. Con Bruno o un alumno anónimo responde 409.
+      security: [{ estudiante: [] }]
+      responses:
+        "204": { description: Progreso borrado }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+        "409": { $ref: "#/components/responses/Conflicto" }
 
   /api/estudiantes:
     post:
@@ -392,6 +445,39 @@ components:
       required: [id]
       properties:
         id: { type: string, format: uuid }
+
+    PerfilDemo:
+      type: object
+      required: [perfil, nombre, descripcion, disponible, reiniciable]
+      properties:
+        perfil: { type: string, enum: [bruno, nuevo] }
+        nombre: { type: string }
+        descripcion: { type: string }
+        disponible: { type: boolean, description: Falso si el perfil aún no existe en la base (Bruno sin sembrar). }
+        reiniciable: { type: boolean }
+
+    PerfilesDemo:
+      type: object
+      required: [perfiles]
+      properties:
+        perfiles:
+          type: array
+          items: { $ref: "#/components/schemas/PerfilDemo" }
+
+    EntrarDemo:
+      type: object
+      required: [perfil]
+      properties:
+        perfil: { type: string, enum: [bruno, nuevo] }
+
+    EntradaDemo:
+      type: object
+      required: [estudiante_id, perfil, nombre, reiniciable]
+      properties:
+        estudiante_id: { type: string, format: uuid }
+        perfil: { type: string, enum: [bruno, nuevo] }
+        nombre: { type: string }
+        reiniciable: { type: boolean }
 
     EstadoDeNavegacion:
       type: string

@@ -34,6 +34,14 @@ type EstudianteRepository interface {
 	Crear(ctx context.Context) (model.Estudiante, error)
 	// Existe dice si hay un estudiante con ese id.
 	Existe(ctx context.Context, id string) (bool, error)
+	// CrearConPerfil inserta un estudiante con nombre y correo. Con creadoEn vacío, la base pone
+	// la hora actual. Falla si el correo ya existe.
+	CrearConPerfil(ctx context.Context, nombre, correo string, creadoEn time.Time) (model.Estudiante, error)
+	// BuscarPorCorreo devuelve el estudiante con ese correo (sin distinguir mayúsculas), o
+	// model.ErrNoEncontrado.
+	BuscarPorCorreo(ctx context.Context, correo string) (model.Estudiante, error)
+	// Obtener devuelve un estudiante por su id, o model.ErrNoEncontrado.
+	Obtener(ctx context.Context, id string) (model.Estudiante, error)
 }
 
 // CompetenciaRepository guarda la memoria del tutor: θ y n por alumno y competencia.
@@ -87,6 +95,10 @@ type ReinicioRepository interface {
 	VariantesParaReiniciar(ctx context.Context) ([]model.VarianteParaReiniciar, error)
 	// RestaurarCalibracion fija d de una variante y deja n_respuestas en 0.
 	RestaurarCalibracion(ctx context.Context, varianteID string, dificultad float64) error
+	// BorrarProgresoDe borra el progreso de UN estudiante (sesiones, respuestas, niveles,
+	// decisiones y calificaciones) y deja su fila de estudiante. No toca la calibración de las
+	// variantes: es global y la comparten todos los alumnos.
+	BorrarProgresoDe(ctx context.Context, estudianteID string) error
 }
 
 // DecisionRepository guarda y consulta las decisiones del motor.

@@ -40,6 +40,41 @@ type Estudiante struct {
 	ID string `json:"id"`
 }
 
+// --- Perfiles de la demo (TEMPORAL hasta la Tarea 4, el inicio de sesión real) ---
+
+// PerfilDemo es una de las opciones de la pantalla de entrada: «Entrar como Bruno» o
+// «Empezar como alumno nuevo».
+type PerfilDemo struct {
+	// Perfil es la clave del perfil: «bruno» o «nuevo».
+	Perfil      string `json:"perfil"`
+	Nombre      string `json:"nombre"`
+	Descripcion string `json:"descripcion"`
+	// Disponible es false si el perfil aún no existe en la base (Bruno hasta que se corra
+	// scripts/preparar_demo.sh); entonces la pantalla avisa en vez de ofrecerlo.
+	Disponible bool `json:"disponible"`
+	// Reiniciable dice si «Reiniciar este perfil» puede borrar su progreso.
+	Reiniciable bool `json:"reiniciable"`
+}
+
+// PerfilesDemo es la respuesta de GET /api/demo/perfiles.
+type PerfilesDemo struct {
+	Perfiles []PerfilDemo `json:"perfiles"`
+}
+
+// EntrarDemo es el cuerpo de POST /api/demo/entrar.
+type EntrarDemo struct {
+	Perfil string `json:"perfil"`
+}
+
+// EntradaDemo es la respuesta de POST /api/demo/entrar: con quién se entró.
+type EntradaDemo struct {
+	// EstudianteID es el id que el front guarda y envía en la cabecera X-Estudiante-Id.
+	EstudianteID string `json:"estudiante_id"`
+	Perfil       string `json:"perfil"`
+	Nombre       string `json:"nombre"`
+	Reiniciable  bool   `json:"reiniciable"`
+}
+
 // --- Navegación: mundos, territorios y misiones ---
 
 // Mundo es un mundo del mapa.

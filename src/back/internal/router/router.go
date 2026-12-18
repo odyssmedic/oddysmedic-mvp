@@ -21,6 +21,9 @@ type Dependencias struct {
 	Alumno *controller.AlumnoController
 	Admin  *controller.AdminController
 	Salud  *controller.SaludController
+	// Demo atiende los perfiles de la demo (/api/demo/*). Es nil fuera del entorno demo: en prod
+	// esas rutas no existen. TEMPORAL hasta la Tarea 4 (inicio de sesión real).
+	Demo *controller.DemoController
 	// ExisteEstudiante comprueba el id del estudiante que llega en la cabecera.
 	ExisteEstudiante middleware.VerificadorDeEstudiante
 	// OrigenesCORS son las direcciones del front autorizadas.
@@ -73,6 +76,14 @@ func Nuevo(deps Dependencias) http.Handler {
 
 	// Devuelve otro handler que primero llama a middleware.EstudianteActual y luego al handler del alumno.
 	identificar := middleware.EstudianteActual(deps.ExisteEstudiante)
+
+	// Perfiles de la demo (solo con el entorno demo). TEMPORAL hasta la Tarea 4.
+	if deps.Demo != nil {
+		publicas = append(publicas,
+			ruta{"GET /api/demo/perfiles", deps.Demo.Perfiles},
+			ruta{"POST /api/demo/entrar", deps.Demo.Entrar})
+		delAlumno = append(delAlumno, ruta{"POST /api/demo/reiniciar", deps.Demo.Reiniciar})
+	}
 
 	// Se registran las rutas y su handler en el enrutador.
 	for _, r := range publicas {

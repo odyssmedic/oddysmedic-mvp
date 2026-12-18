@@ -104,3 +104,27 @@ func (r *ReinicioPG) RestaurarCalibracion(ctx context.Context, varianteID string
 	}
 	return nil
 }
+
+// BorrarProgresoDe borra el progreso de UN estudiante y deja su fila de estudiante.
+//
+// Parámetros: ctx (conviene que lleve una transacción); estudianteID.
+// Errores: fallo de la base.
+// Existe para «Reiniciar este perfil» de la demo. Borra, en este orden (de lo que depende de
+// otras tablas a lo que no): calificaciones y respuestas de sus sesiones, sus decisiones, sus
+// sesiones y sus niveles de competencia. NO toca la calibración de las variantes (d y n): es
+// global y la comparten todos los alumnos, así que no se puede deshacer por alumno.
+func (r *ReinicioPG) BorrarProgresoDe(ctx context.Context, estudianteID string) error {
+	sentencias := []string{
+		`DELETE FROM feedback_sesion WHERE sesion_id IN (SELECT id FROM sesion WHERE estudiante_id::text = $1)`,
+		`DELETE FROM decision_adaptativa WHERE estudiante_id::text = $1`,
+		`DELETE FROM intento WHERE sesion_id IN (SELECT id FROM sesion WHERE estudiante_id::text = $1)`,
+		`DELETE FROM sesion WHERE estudiante_id::text = $1`,
+		`DELETE FROM estado_competencia WHERE estudiante_id::text = $1`,
+	}
+	for _, sql := range sentencias {
+		if _, err := r.bd.consultor(ctx).Exec(ctx, sql, estudianteID); err != nil {
+			return fmt.Errorf("borrar el progreso del estudiante %s: %w", estudianteID, err)
+		}
+	}
+	return nil
+}

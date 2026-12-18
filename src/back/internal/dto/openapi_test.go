@@ -38,6 +38,8 @@ var esquemasYTipos = map[string]any{
 	"AvanceDeTerritorio": dto.AvanceDeTerritorio{}, "ResumenDeProgreso": dto.ResumenDeProgreso{},
 	"Progreso": dto.Progreso{}, "Hallazgo": dto.Hallazgo{}, "ConteoDeTabla": dto.ConteoDeTabla{},
 	"Importacion": dto.Importacion{}, "Importaciones": dto.Importaciones{},
+	"PerfilDemo": dto.PerfilDemo{}, "PerfilesDemo": dto.PerfilesDemo{}, "EntrarDemo": dto.EntrarDemo{},
+	"EntradaDemo": dto.EntradaDemo{},
 }
 
 // documento es la parte de openapi.yaml que le interesa a esta prueba.
