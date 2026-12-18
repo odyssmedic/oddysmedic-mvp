@@ -591,3 +591,55 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   `contrato_test.go` rechaza las claves `perla`/`perlas` y el **texto** de cualquier perla en una respuesta previa a la
   corrección.
 - **Contenido en Borrador:** la perla trae `sin_validar = true` y la interfaz muestra «Contenido sin validación médica».
+
+### D-48 · Bienvenida del alumno nuevo, una sola vez y guardada en el estudiante (T3C)
+
+- **Qué:** antes del primer inicio, 3 pantallas cortas a pantalla completa (qué es OddysMedic, cómo funciona,
+  «Empezar»), saltables. Sin las palabras «evaluación» ni «examen»: el diagnóstico de inicio (D-44) va camuflado.
+- **Dónde vive la marca:** `estudiante.bienvenida_vista` (migración 000010), como el tutorial (D-46). `GET
+  /api/estado-del-alumno` dice `bienvenida_pendiente`; `POST /api/bienvenida/completar` (204) la apaga, tanto con
+  «Saltar» como con «Empezar». «Reiniciar este perfil» la reactiva (`BorrarProgresoDe`). Bruno nace con ella vista.
+- **Dónde se aplica:** `/inicio` (`InicioConBienvenida` en `App.tsx`) desvía a `/bienvenida` si está pendiente;
+  `/bienvenida` devuelve al inicio a quien ya la vio. La demo sin servidor no tiene bienvenida.
+- **Alternativas:** `localStorage` (descartado, igual que en D-46: debe seguir al estudiante y reiniciarse con él).
+
+### D-49 · De dónde viene la pregunta de refuerzo (T3C)
+
+- **Qué:** la parada de refuerzo muestra su origen: si la pregunta trae `fuente_opcional` (p. ej. «ENAM 2023») se
+  muestra tal cual; si no y es de ejemplo, «Práctica basada en el caso de <paciente>», con el paciente del caso de la
+  pregunta de origen (sin la marca «(sintético)»). Si no hay ninguno de los dos, no se muestra nada.
+- **Cómo se guarda:** columna `pregunta_origen` (opcional, `PRE-0034`, regla X09) en `PREGUNTAS_EXAMEN` →
+  `pregunta.origen_codigo`. El ejemplo ya no usa `fuente_opcional` para esto: queda vacía, reservada para fuentes
+  reales. `Parada.origen` (solo en refuerzo) lo arma `service.textoDeOrigen` con `ContenidoRepository.OrigenDePregunta`.
+
+### D-50 · Explicar el refuerzo la primera vez, una sola vez (T3C)
+
+- **Qué:** la primera parada de refuerzo que ve un alumno trae `explicar_refuerzo = true` y la interfaz muestra una
+  nota breve («no forma parte del caso…») con «Entendido». `estudiante.refuerzo_explicado` (migración 000010); `POST
+  /api/refuerzo/explicado` (204), que la interfaz llama al pulsar «Entendido» o al responder. «Reiniciar este perfil»
+  la reactiva; Bruno nace con ella vista.
+
+### D-51 · El tutorial bloquea el resto de la pantalla (T3C)
+
+- **Qué:** mientras está activo, nada fuera del paso responde a clics ni teclado. Se logra con `inert` sobre
+  `#root` (cubre clic, teclado y lectores de pantalla) y el tutorial en un **portal** fuera de `#root`; además los
+  atajos 1–4 de la pregunta se ignoran porque los eventos de un portal suben por el árbol de React.
+- **Halo:** el resto se oscurece con una sombra enorme del halo; este queda rodeado por un borde blanco y un anillo
+  aguamarina que **pulsa 3 veces** (`animation-iteration-count: 3`) y desaparece. Con `prefers-reduced-motion`,
+  halo fijo sin pulso. Los pasos sin elemento (refuerzo, final) oscurecen toda la pantalla.
+- **Tarjeta:** se ancla al elemento señalado (debajo, arriba, a la derecha o a la izquierda: la primera que no lo
+  tape) y se recalcula al cambiar de paso, de scroll y de tamaño. Hasta 520 px va como hoja inferior y el elemento se
+  sube a la parte alta (la pantalla gana 280 px abajo mientras dura).
+- **Pasos:** historia y pestañas, pregunta, seguridad, «No sé», corrección, **refuerzo** («Si te equivocas, al final
+  puede aparecer una pregunta tipo examen. Te diremos de dónde viene») y **final** («¡Ahora te toca a ti! Prueba
+  completando este caso» → «Empezar», que desbloquea todo y lo marca como visto). «Saltar tutorial» y Esc también.
+- **Consecuencia para las pruebas:** un alumno con el tutorial pendiente no puede responder; los helpers de e2e lo
+  completan por la API salvo que se pida lo contrario.
+
+### D-52 · Transiciones y siluetas de carga, con mesura (T3C)
+
+- Fundido corto (180 ms, con un desliz de 6 px) al cambiar de pantalla; la clave es la ruta, así que pasar de parada
+  dentro de una sesión no vuelve a animar. La corrección ya entraba suave (`.reveal`, D-34); no se anima cada clic de opción.
+- La carga muestra **siluetas grises quietas** (sin brillo en bucle) en lugar de un texto suelto; el texto
+  «Cargando…» sigue en el DOM para lectores de pantalla.
+- `prefers-reduced-motion`: solo un fundido de opacidad. Nada en bucle ni decorativo.
