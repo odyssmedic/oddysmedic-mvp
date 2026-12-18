@@ -50,7 +50,7 @@ func nuevoEntorno(t *testing.T) *entorno {
 		return instante
 	}
 
-	contenido := repository.NuevoMotorPG(base.BD)
+	contenido := repository.NuevoMotorPG(base.BD, repository.PoliticaDeVisibilidad{})
 	sesiones := repository.NuevoSesionPG(base.BD)
 	motor := service.NuevoMotorService(base.BD, contenido, repository.NuevoCompetenciaPG(base.BD),
 		repository.NuevoDecisionPG(base.BD), sesiones, reloj)

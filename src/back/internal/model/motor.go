@@ -72,6 +72,9 @@ type MisionBasica struct {
 	FeedbackAprendizaje string // Tras confirmar, Al finalizar
 	// Jugable es true si su territorio y su mundo están «Disponible».
 	Jugable bool
+	// Visible es true si la política de visibilidad la ofrece al alumno (por ejemplo, con
+	// «solo misiones adaptables», las que no tienen ninguna casilla con 2+ variantes no lo son).
+	Visible bool
 }
 
 // RespuestaDelAlumno es lo que el alumno envía al responder una parada.

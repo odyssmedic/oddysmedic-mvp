@@ -40,6 +40,9 @@ services:
       # Direcciones del front autorizadas a llamar a la API desde el navegador (CORS).
       ORIGENES_CORS: http://localhost:${PUERTO_FRONT:-5173},http://127.0.0.1:${PUERTO_FRONT:-5173}
       MIGRAR_AL_INICIAR: "true"
+      # Solo se ofrecen las misiones adaptables (con alguna casilla de 2+ variantes). Vacío = por defecto
+      # (activada en demo, desactivada en prod). Las misiones ocultas siguen cargadas en la base.
+      SOLO_MISIONES_ADAPTABLES: ${SOLO_MISIONES_ADAPTABLES:-}
     ports:
       - "127.0.0.1:${PUERTO_API:-8088}:8080"
     depends_on:

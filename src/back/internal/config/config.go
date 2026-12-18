@@ -17,19 +17,20 @@ import (
 
 // Valores por defecto. Están aquí con nombre para que no haya números ni textos sueltos.
 const (
-	puertoPorDefecto     = "8080"
-	entornoPorDefecto    = EntornoDemo
-	origenCORSPorDefecto = "http://localhost:5173"
-	megasExcelPorDefecto = 20
-	bytesPorMega         = 1 << 20 // 1 048 576: desplazar 1 veinte bits a la izquierda es 2^20
-	migrarPorDefecto     = true
-	variableBaseDeDatos  = "DATABASE_URL"
-	variablePuerto       = "PUERTO"
-	variableEntorno      = "ENTORNO"
-	variableOrigenesCORS = "ORIGENES_CORS"
-	variableMigrar       = "MIGRAR_AL_INICIAR"
-	variableMegasExcel   = "TAMANO_MAXIMO_EXCEL_MB"
-	separadorDeOrigenes  = ","
+	puertoPorDefecto       = "8080"
+	entornoPorDefecto      = EntornoDemo
+	origenCORSPorDefecto   = "http://localhost:5173"
+	megasExcelPorDefecto   = 20
+	bytesPorMega           = 1 << 20 // 1 048 576: desplazar 1 veinte bits a la izquierda es 2^20
+	migrarPorDefecto       = true
+	variableBaseDeDatos    = "DATABASE_URL"
+	variablePuerto         = "PUERTO"
+	variableEntorno        = "ENTORNO"
+	variableOrigenesCORS   = "ORIGENES_CORS"
+	variableMigrar         = "MIGRAR_AL_INICIAR"
+	variableMegasExcel     = "TAMANO_MAXIMO_EXCEL_MB"
+	variableSoloAdaptables = "SOLO_MISIONES_ADAPTABLES"
+	separadorDeOrigenes    = ","
 )
 
 // Entornos válidos. Deciden qué contenido se puede cargar (regla 6 del importador):
@@ -53,6 +54,10 @@ type Config struct {
 	MigrarAlIniciar bool
 	// BytesMaximosExcel es el tamaño máximo del .xlsx que acepta la pantalla de carga.
 	BytesMaximosExcel int64
+	// SoloMisionesAdaptables: si es true, solo se ofrecen las misiones que tienen al menos una
+	// casilla con 2 o más variantes permitidas (ver repository.PoliticaDeVisibilidad). Por
+	// defecto está activada en el entorno demo y desactivada en prod.
+	SoloMisionesAdaptables bool
 }
 
 // Cargar lee las variables de entorno y devuelve la configuración validada.
@@ -88,6 +93,13 @@ func Cargar() (Config, error) {
 		return Config{}, err
 	}
 	cfg.BytesMaximosExcel = int64(megas) * bytesPorMega
+
+	// Por defecto, solo misiones adaptables en demo; la variable permite cambiarlo en cualquier entorno.
+	soloAdaptables, err := booleanoO(variableSoloAdaptables, cfg.Entorno == EntornoDemo)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.SoloMisionesAdaptables = soloAdaptables
 
 	return cfg, nil
 }

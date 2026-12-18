@@ -172,6 +172,14 @@ func (s *CatalogoService) Misiones(ctx context.Context, territorioCodigo, estudi
 // del alumno.
 // Errores: model.ErrNoEncontrado.
 func (s *CatalogoService) Mision(ctx context.Context, misionID, estudianteID string) (dto.MisionDetalle, error) {
+	// Una misión oculta por la política de visibilidad no tiene ficha, aunque se conozca su id.
+	visible, err := s.contenido.EsMisionVisible(ctx, misionID)
+	if err != nil {
+		return dto.MisionDetalle{}, err
+	}
+	if !visible {
+		return dto.MisionDetalle{}, fmt.Errorf("la misión %s no se ofrece: %w", misionID, model.ErrNoEncontrado)
+	}
 	mision, err := s.contenido.Mision(ctx, misionID, estudianteID)
 	if err != nil {
 		return dto.MisionDetalle{}, err

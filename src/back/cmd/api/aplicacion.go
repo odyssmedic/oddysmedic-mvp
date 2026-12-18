@@ -38,8 +38,10 @@ func construirAplicacion(cfg config.Config, bd *repository.BaseDeDatos) http.Han
 	// 1. Repositorios. Todos comparten la misma conexión.
 	estudiantes := repository.NuevoEstudiantePG(bd)
 	competencias := repository.NuevoCompetenciaPG(bd)
-	contenidoDelMotor := repository.NuevoMotorPG(bd)
-	contenidoVisible := repository.NuevoContenidoPG(bd)
+	// La política de visibilidad (qué misiones se ofrecen) es la misma para el motor y para las pantallas.
+	visibilidad := repository.PoliticaDeVisibilidad{SoloAdaptables: cfg.SoloMisionesAdaptables}
+	contenidoDelMotor := repository.NuevoMotorPG(bd, visibilidad)
+	contenidoVisible := repository.NuevoContenidoPG(bd, visibilidad)
 	decisiones := repository.NuevoDecisionPG(bd)
 	sesiones := repository.NuevoSesionPG(bd)
 	importaciones := repository.NuevoImportacionPG(bd)

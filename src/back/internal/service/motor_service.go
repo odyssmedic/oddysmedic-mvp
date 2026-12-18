@@ -94,6 +94,10 @@ func (s *MotorService) IniciarMision(ctx context.Context, estudianteID, misionID
 	if !mision.Jugable || mision.EstadoEditorial == model.EditorialRetirado {
 		return model.Sesion{}, nil, model.Conflicto("esta misión todavía no está disponible")
 	}
+	// Una misión oculta por la política de visibilidad no se puede empezar: no se ofrece.
+	if !mision.Visible {
+		return model.Sesion{}, nil, fmt.Errorf("la misión %s no se ofrece: %w", misionID, model.ErrNoEncontrado)
+	}
 	posiciones, err := s.contenido.PosicionesDeMision(ctx, misionID)
 	if err != nil {
 		return model.Sesion{}, nil, err

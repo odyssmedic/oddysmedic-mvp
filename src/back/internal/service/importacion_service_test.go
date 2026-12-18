@@ -282,7 +282,7 @@ func TestImportacion_ProtegeVersionesUsadas(t *testing.T) {
 func jugarPrimeraParada(t *testing.T, base *pruebas.Base, misionClave string) {
 	t.Helper()
 	ctx := context.Background()
-	contenido := repository.NuevoMotorPG(base.BD)
+	contenido := repository.NuevoMotorPG(base.BD, repository.PoliticaDeVisibilidad{})
 	motor := service.NuevoMotorService(base.BD, contenido, repository.NuevoCompetenciaPG(base.BD),
 		repository.NuevoDecisionPG(base.BD), repository.NuevoSesionPG(base.BD), time.Now)
 

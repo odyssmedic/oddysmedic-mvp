@@ -18,13 +18,15 @@ import (
 // MotorPG implementa MotorRepository sobre PostgreSQL.
 type MotorPG struct {
 	bd *BaseDeDatos
+	// visibilidad decide qué misiones puede recomendar el motor (ver visibilidad.go).
+	visibilidad PoliticaDeVisibilidad
 }
 
 // NuevoMotorPG construye el repositorio del motor.
 //
 // Parámetro: bd, la conexión. Devuelve el repositorio listo.
-func NuevoMotorPG(bd *BaseDeDatos) *MotorPG {
-	return &MotorPG{bd: bd}
+func NuevoMotorPG(bd *BaseDeDatos, visibilidad PoliticaDeVisibilidad) *MotorPG {
+	return &MotorPG{bd: bd, visibilidad: visibilidad}
 }
 
 // Fragmento compartido: una fila por (posición, variante permitida), con la competencia
@@ -55,9 +57,10 @@ const ordenDePosicion = `p.orden, pv.por_defecto DESC, v.clave_excel`
 // Errores: model.ErrNoEncontrado si no existe; fallo de la base.
 // Existe para validar que una misión se puede jugar antes de crear la sesión.
 func (r *MotorPG) Mision(ctx context.Context, misionID string) (model.MisionBasica, error) {
-	const sql = `
+	sql := `
 		SELECT m.id, m.codigo, c.codigo, m.es_demo, m.estado_editorial, m.feedback_aprendizaje,
-		       (t.estado = 'Disponible' AND mu.estado = 'Disponible') AS jugable
+		       (t.estado = 'Disponible' AND mu.estado = 'Disponible') AS jugable,
+		       (` + r.visibilidad.MisionVisible() + `) AS visible
 		  FROM mision m
 		  JOIN caso c ON c.id = m.caso_id
 		  JOIN territorio t ON t.codigo = m.territorio_codigo
@@ -67,7 +70,7 @@ func (r *MotorPG) Mision(ctx context.Context, misionID string) (model.MisionBasi
 	var mision model.MisionBasica
 	err := r.bd.consultor(ctx).QueryRow(ctx, sql, misionID).Scan(
 		&mision.ID, &mision.Codigo, &mision.CasoCodigo, &mision.EsDemo,
-		&mision.EstadoEditorial, &mision.FeedbackAprendizaje, &mision.Jugable)
+		&mision.EstadoEditorial, &mision.FeedbackAprendizaje, &mision.Jugable, &mision.Visible)
 	if err != nil {
 		return model.MisionBasica{}, fmt.Errorf("leer misión %s: %w", misionID, traducirSinFilas(err))
 	}
@@ -135,7 +138,9 @@ func agregarVariante(posiciones []model.PosicionDeMision, posicion model.Posicio
 // Devuelve las misiones con sus posiciones, ordenadas por nivel de progresión y código.
 // Errores: fallo de la base.
 // Existe porque es HABILITADAS() del pseudocódigo. «Habilitada» significa: su territorio y su
-// mundo están disponibles, no está retirada y es la última versión de su código.
+// mundo están disponibles y la misión es visible (no retirada, última versión y, si la política
+// lo pide, adaptable: ver PoliticaDeVisibilidad). Así el motor NUNCA recomienda una misión que
+// la pantalla no ofrece.
 func (r *MotorPG) MisionesHabilitadas(ctx context.Context, estudianteID string) ([]model.MisionHabilitada, error) {
 	sql := `
 		SELECT m.id, m.codigo, m.nivel_progresion, m.es_demo,
@@ -150,8 +155,7 @@ func (r *MotorPG) MisionesHabilitadas(ctx context.Context, estudianteID string) 
 		  JOIN territorio t ON t.codigo = m.territorio_codigo AND t.estado = 'Disponible'
 		  JOIN mundo mu ON mu.codigo = t.mundo_codigo AND mu.estado = 'Disponible'
 		  ` + juntasDePosicion + `
-		 WHERE m.estado_editorial <> 'Retirado'
-		   AND m.version = (SELECT max(otra.version) FROM mision otra WHERE otra.codigo = m.codigo)
+		 WHERE ` + r.visibilidad.MisionVisible() + `
 		 ORDER BY m.nivel_progresion, m.codigo, ` + ordenDePosicion
 
 	filas, err := r.bd.consultor(ctx).Query(ctx, sql, estudianteID)

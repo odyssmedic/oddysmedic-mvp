@@ -26,6 +26,9 @@ type ContenidoRepository interface {
 	Territorios(ctx context.Context, mundoCodigo string) ([]model.TerritorioVisible, error)
 	// MisionesDeTerritorio devuelve las misiones de un territorio con el avance del alumno.
 	MisionesDeTerritorio(ctx context.Context, territorioCodigo, estudianteID string) ([]model.MisionVisible, error)
+	// EsMisionVisible dice si una misión se le ofrece al alumno (política de visibilidad). Una
+	// misión oculta sigue existiendo: las sesiones que ya la jugaron la siguen leyendo con Mision.
+	EsMisionVisible(ctx context.Context, misionID string) (bool, error)
 	// Mision devuelve una misión con el avance del alumno.
 	Mision(ctx context.Context, misionID, estudianteID string) (model.MisionVisible, error)
 	// Paradas devuelve los pasos de una misión con su título y su competencia.
@@ -54,18 +57,17 @@ type ContenidoRepository interface {
 // ContenidoPG implementa ContenidoRepository sobre PostgreSQL.
 type ContenidoPG struct {
 	bd *BaseDeDatos
+	// visibilidad decide qué misiones se cuentan y se listan (ver visibilidad.go).
+	visibilidad PoliticaDeVisibilidad
 }
 
 // NuevoContenidoPG construye el repositorio de contenido visible.
 //
-// Parámetro: bd, la conexión. Devuelve el repositorio listo.
-func NuevoContenidoPG(bd *BaseDeDatos) *ContenidoPG {
-	return &ContenidoPG{bd: bd}
+// Parámetros: bd, la conexión; visibilidad, qué misiones se ofrecen al alumno.
+// Devuelve el repositorio listo.
+func NuevoContenidoPG(bd *BaseDeDatos, visibilidad PoliticaDeVisibilidad) *ContenidoPG {
+	return &ContenidoPG{bd: bd, visibilidad: visibilidad}
 }
-
-// «Misión vigente»: no retirada y última versión de su código. Se repite en varias consultas.
-const misionVigente = `m.estado_editorial <> 'Retirado'
-	AND m.version = (SELECT max(otra.version) FROM mision otra WHERE otra.codigo = m.codigo)`
 
 // Mundos devuelve todos los mundos con cuántos territorios y misiones tienen.
 //
@@ -78,7 +80,7 @@ func (r *ContenidoPG) Mundos(ctx context.Context) ([]model.MundoVisible, error) 
 		       (SELECT count(*) FROM territorio t WHERE t.mundo_codigo = mu.codigo),
 		       (SELECT count(DISTINCT m.codigo)
 		          FROM mision m JOIN territorio t ON t.codigo = m.territorio_codigo
-		         WHERE t.mundo_codigo = mu.codigo AND ` + misionVigente + `)
+		         WHERE t.mundo_codigo = mu.codigo AND ` + r.visibilidad.MisionVisible() + `)
 		  FROM mundo mu
 		 ORDER BY (mu.estado = 'Disponible') DESC, mu.orden, mu.codigo`
 
@@ -108,7 +110,7 @@ func (r *ContenidoPG) Mundos(ctx context.Context) ([]model.MundoVisible, error) 
 func (r *ContenidoPG) Territorios(ctx context.Context, mundoCodigo string) ([]model.TerritorioVisible, error) {
 	sql := `
 		SELECT t.codigo, t.nombre, t.estado, t.icono, t.orden,
-		       (SELECT count(DISTINCT m.codigo) FROM mision m WHERE m.territorio_codigo = t.codigo AND ` + misionVigente + `),
+		       (SELECT count(DISTINCT m.codigo) FROM mision m WHERE m.territorio_codigo = t.codigo AND ` + r.visibilidad.MisionVisible() + `),
 		       mu.codigo, mu.nombre
 		  FROM territorio t
 		  JOIN mundo mu ON mu.codigo = t.mundo_codigo
@@ -205,7 +207,7 @@ func leerMision(f fila) (model.MisionVisible, error) {
 // Existe para la lista de misiones. Solo expone el título público: nunca el tema ni el objetivo.
 func (r *ContenidoPG) MisionesDeTerritorio(ctx context.Context, territorioCodigo, estudianteID string) ([]model.MisionVisible, error) {
 	sql := consultaDeMisiones + `
-		 WHERE m.territorio_codigo = $2 AND ` + misionVigente + `
+		 WHERE m.territorio_codigo = $2 AND ` + r.visibilidad.MisionVisible() + `
 		 ORDER BY m.nivel_progresion, m.codigo`
 
 	filas, err := r.bd.consultor(ctx).Query(ctx, sql, estudianteID, territorioCodigo)
@@ -223,6 +225,21 @@ func (r *ContenidoPG) MisionesDeTerritorio(ctx context.Context, territorioCodigo
 		misiones = append(misiones, mision)
 	}
 	return misiones, filas.Err()
+}
+
+// EsMisionVisible dice si una misión se ofrece al alumno según la política de visibilidad.
+//
+// Parámetros: ctx; misionID. Devuelve true si es visible (false también si no existe).
+// Errores: fallo de la base.
+// Existe para que la ficha de una misión oculta responda «no encontrada» aunque se conozca su id.
+func (r *ContenidoPG) EsMisionVisible(ctx context.Context, misionID string) (bool, error) {
+	sql := `SELECT EXISTS (SELECT 1 FROM mision m WHERE m.id::text = $1 AND ` + r.visibilidad.MisionVisible() + `)`
+
+	var visible bool
+	if err := r.bd.consultor(ctx).QueryRow(ctx, sql, misionID).Scan(&visible); err != nil {
+		return false, fmt.Errorf("comprobar si la misión %s es visible: %w", misionID, err)
+	}
+	return visible, nil
 }
 
 // Mision devuelve una misión por su id.
@@ -571,15 +588,15 @@ func (r *ContenidoPG) Decisiones(ctx context.Context, estudianteID string, limit
 // Errores: fallo de la base.
 // Existe para «N de M misiones» del progreso: se cuenta de los datos, nunca a mano. Tanto M
 // como N cuentan MISIONES (no casos) y solo las que el alumno ve en la lista del territorio
-// (misionVigente): una misión retirada no suma ni al total ni a las completadas.
+// (PoliticaDeVisibilidad.MisionVisible): una misión retirada no suma ni al total ni a las completadas.
 func (r *ContenidoPG) Avance(ctx context.Context, estudianteID string) ([]model.AvanceDeTerritorio, error) {
 	sql := `
 		SELECT t.codigo, t.nombre, mu.nombre,
 		       (SELECT count(DISTINCT jugada.codigo)
 		          FROM sesion s JOIN mision jugada ON jugada.id = s.mision_id
 		         WHERE s.estudiante_id::text = $1 AND s.estado = 'Finalizada' AND jugada.territorio_codigo = t.codigo
-		           AND EXISTS (SELECT 1 FROM mision m WHERE m.codigo = jugada.codigo AND ` + misionVigente + `)),
-		       (SELECT count(DISTINCT m.codigo) FROM mision m WHERE m.territorio_codigo = t.codigo AND ` + misionVigente + `)
+		           AND EXISTS (SELECT 1 FROM mision m WHERE m.codigo = jugada.codigo AND ` + r.visibilidad.MisionVisible() + `)),
+		       (SELECT count(DISTINCT m.codigo) FROM mision m WHERE m.territorio_codigo = t.codigo AND ` + r.visibilidad.MisionVisible() + `)
 		  FROM territorio t
 		  JOIN mundo mu ON mu.codigo = t.mundo_codigo
 		 WHERE t.estado = 'Disponible'
