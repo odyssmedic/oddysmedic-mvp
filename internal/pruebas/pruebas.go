@@ -8,23 +8,34 @@
 // Equivalente en Java: una clase base de pruebas con @Testcontainers, o un perfil de test
 // con una base aparte.
 //
-// Aislamiento: cada prueba recibe su propio ESQUEMA de Postgres (un espacio de nombres con
-// sus propias tablas), creado al empezar y borrado al terminar. Así las pruebas pueden correr
-// a la vez sin pisarse, y nunca tocan los datos de desarrollo.
+// Aislamiento, en dos niveles:
+//
+//  1. Una BASE aparte (por defecto `oddysmedic_test`, en el mismo servidor Postgres de la demo).
+//     Se crea sola la primera vez y NUNCA es la base de la demo: si TEST_DATABASE_URL apunta a
+//     una base cuyo nombre no termina en «_test», la prueba se detiene en vez de usarla. Así
+//     `go test ./...` no puede volver a dejar sesiones de prueba ni mover la calibración de
+//     las variantes reales (la dificultad_motor y las n_respuestas de la demo).
+//  2. Un ESQUEMA por prueba (un espacio de nombres con sus propias tablas), creado al empezar
+//     y borrado al terminar, con las migraciones ya aplicadas. Así las pruebas pueden correr a
+//     la vez sin pisarse.
 package pruebas
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"oddysmedic/internal/repository"
@@ -32,7 +43,19 @@ import (
 
 const (
 	// VariableBaseDePruebas es la variable de entorno con la URL de PostgreSQL para pruebas.
+	// Es opcional: sin ella se usa URLPorDefecto.
 	VariableBaseDePruebas = "TEST_DATABASE_URL"
+	// URLPorDefecto es la base de pruebas del Postgres que levanta `docker compose up -d postgres`.
+	// Es OTRA base que la de la demo (oddysmedic), en el mismo servidor.
+	URLPorDefecto = "postgres://oddys:oddys_local@localhost:54330/oddysmedic_test?sslmode=disable"
+	// sufijoDeBaseDePruebas es lo que debe terminar el nombre de la base para aceptarla.
+	sufijoDeBaseDePruebas = "_test"
+	// baseDeAdministracion es la base que trae todo Postgres; desde ella se crea la de pruebas.
+	baseDeAdministracion = "postgres"
+	// códigos de error de PostgreSQL que significan «esa base ya existe» (por ejemplo, porque
+	// otro paquete de pruebas la acaba de crear a la vez).
+	codigoBaseDuplicada  = "42P04"
+	codigoClaveDuplicada = "23505"
 	// VariableBanco permite indicar otra ruta para el banco de Excel.
 	VariableBanco = "BANCO_XLSX"
 
@@ -58,19 +81,15 @@ type Base struct {
 // Parámetro: t, la prueba en curso.
 // Devuelve la base de prueba lista.
 // Errores: no devuelve errores; si algo falla, detiene la prueba con t.Fatalf.
-// Si TEST_DATABASE_URL no está definida, SALTA la prueba (no la da por buena ni por mala).
+// Se SALTA la prueba (no se da por buena ni por mala) si no hay un Postgres al que conectarse.
+// Se DETIENE si TEST_DATABASE_URL apunta a una base que no es de pruebas.
 // Existe para que escribir una prueba con base de datos sea una sola línea.
 func NuevaBase(t *testing.T) *Base {
 	// t.Helper() hace que, si algo falla aquí, el reporte señale la línea de la prueba que
 	// llamó a esta función y no una línea de este archivo.
 	t.Helper()
 
-	urlBase := os.Getenv(VariableBaseDePruebas)
-	if urlBase == "" {
-		t.Skipf("se salta: define %s para correr las pruebas con base de datos "+
-			"(por ejemplo postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable)",
-			VariableBaseDePruebas)
-	}
+	urlBase := urlDeLaBaseDePruebas(t)
 
 	ctx, cancelar := context.WithTimeout(context.Background(), plazoDePreparacion)
 	defer cancelar()
@@ -101,6 +120,86 @@ func NuevaBase(t *testing.T) *Base {
 	}
 	t.Cleanup(pool.Close)
 	return &Base{BD: bd, URL: url, pool: pool}
+}
+
+// urlDeLaBaseDePruebas decide a qué base se conectan las pruebas y se asegura de que exista.
+//
+// Parámetro: t, la prueba en curso.
+// Devuelve la URL de la base de pruebas (TEST_DATABASE_URL, o URLPorDefecto si no se definió).
+// Errores: detiene la prueba si la base elegida no se llama «…_test»; la salta si no hay servidor.
+// Existe para que NINGUNA prueba pueda tocar la base de la demo: es una guarda de seguridad,
+// no una comodidad. Si alguien apunta TEST_DATABASE_URL a `oddysmedic`, falla con un mensaje
+// claro antes de crear un solo esquema.
+func urlDeLaBaseDePruebas(t *testing.T) string {
+	t.Helper()
+
+	direccion := os.Getenv(VariableBaseDePruebas)
+	if direccion == "" {
+		direccion = URLPorDefecto
+	}
+	partes, err := url.Parse(direccion)
+	if err != nil {
+		t.Fatalf("%s no es una URL válida: %v", VariableBaseDePruebas, err)
+	}
+	nombre := strings.TrimPrefix(partes.Path, "/")
+	if !strings.HasSuffix(nombre, sufijoDeBaseDePruebas) {
+		t.Fatalf("%s apunta a la base %q, que no es de pruebas. Las pruebas solo se conectan a bases cuyo "+
+			"nombre termina en %q (por ejemplo oddysmedic_test), para no tocar nunca la base de la demo.",
+			VariableBaseDePruebas, nombre, sufijoDeBaseDePruebas)
+	}
+
+	creacionDeLaBase.Do(func() { errorAlCrearLaBase = crearBaseSiFalta(partes, nombre) })
+	if errorAlCrearLaBase != nil {
+		t.Skipf("se salta: no se pudo preparar la base de pruebas %q (¿está corriendo `docker compose up -d postgres`?): %v",
+			nombre, errorAlCrearLaBase)
+	}
+	return direccion
+}
+
+var (
+	// creacionDeLaBase hace que la base se compruebe una sola vez por proceso de pruebas
+	// (≈ un bloque `static {}` de Java que corre una vez).
+	creacionDeLaBase   sync.Once
+	errorAlCrearLaBase error
+)
+
+// crearBaseSiFalta crea la base de pruebas si todavía no existe.
+//
+// Parámetros: partes, la URL ya separada; nombre, la base que se necesita.
+// Devuelve nil si la base existe al terminar, o el error de conexión o de creación.
+// Existe para que «crear la base de pruebas» no sea un paso manual: la primera ejecución la crea
+// y las siguientes la reutilizan. Cada paquete de Go corre en su propio proceso y puede llegar
+// a la vez, así que «ya existe» (por una carrera) no se trata como error. Las migraciones se
+// aplican después, en el esquema de cada prueba (ver NuevaBase).
+func crearBaseSiFalta(partes *url.URL, nombre string) error {
+	ctx, cancelar := context.WithTimeout(context.Background(), plazoDePreparacion)
+	defer cancelar()
+
+	// Se entra por la base «postgres», que siempre existe: no se puede crear una base estando
+	// conectado a ella.
+	administracion := *partes
+	administracion.Path = "/" + baseDeAdministracion
+	conexion, err := pgx.Connect(ctx, administracion.String())
+	if err != nil {
+		return err
+	}
+	defer conexion.Close(ctx)
+
+	var existe bool
+	if err := conexion.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", nombre).Scan(&existe); err != nil {
+		return err
+	}
+	if existe {
+		return nil
+	}
+	// El nombre ya se validó (termina en «_test»); aun así se cita como identificador porque
+	// CREATE DATABASE no admite parámetros ($1).
+	_, err = conexion.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{nombre}.Sanitize())
+	var errorDePostgres *pgconn.PgError
+	if errors.As(err, &errorDePostgres) && (errorDePostgres.Code == codigoBaseDuplicada || errorDePostgres.Code == codigoClaveDuplicada) {
+		return nil // otro paquete de pruebas la creó justo antes
+	}
+	return err
 }
 
 // RutaDelBanco devuelve la ruta de docs/banco.xlsx.
