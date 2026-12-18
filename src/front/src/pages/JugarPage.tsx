@@ -515,8 +515,9 @@ function ParadaEnJuego({
             <div className="level-adjustment variant-note">
               <CompassLogo />
               <span>
-                Para ti elegimos la versión {parada.variante.nombre.toLowerCase()} de esta parada:{" "}
-                {parada.eleccion.probabilidad} % de acierto estimado.
+                {parada.variante.nombre.toLowerCase() === "guiada"
+                  ? "Para ti elegimos una versión con más apoyo en esta parada."
+                  : `Para ti elegimos la versión ${parada.variante.nombre.toLowerCase()} de esta parada.`}
               </span>
             </div>
           )}

@@ -108,7 +108,7 @@ var preguntas = []pregunta{
 	},
 	{
 		id: "EXA-0006", competencia: "COM-0007-v02", origen: "PRE-0009", dificultad: "Intermedia", tiempo: 60, correcta: "C",
-		enunciado: "Se inicia cristaloide isotónico y el potasio sérico es inferior a 3,5 mmol/L. ¿Qué debe priorizarse antes de la infusión de insulina?",
+		enunciado: "En una cetoacidosis diabética, se inicia cristaloide isotónico y el potasio sérico es inferior a 3,5 mmol/L. ¿Qué debe priorizarse antes de la infusión de insulina?",
 		opciones: [4]opcion{
 			{"Esperar cetonas urinarias antes de decidir", "Ya hay pruebas suficientes y la demora perjudica.", "ERR-0006-v01"},
 			{"Iniciar insulina inmediatamente y reponer potasio después", "Ignora el riesgo inmediato de K bajo.", "ERR-0007-v01"},

@@ -41,7 +41,7 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
   await expect(page).toHaveURL(/\/sesion\/[0-9a-f-]+$/);
 
   // Parada 1: la variante la eligió el motor y la corrección llega al responder.
-  await expect(page.getByText(/Para ti elegimos la versión/)).toBeVisible();
+  await expect(page.getByText(/Para ti elegimos (la versión|una versión)/)).toBeVisible();
   await expect(page.getByRole("tab", { name: /Laboratorio/ })).toBeVisible();
   await responderConLaPrimeraOpcion(page);
   await expect(page.getByText("Correcto.")).toBeVisible();

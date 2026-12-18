@@ -132,8 +132,7 @@ function NextCaseAside({ siguiente }: { siguiente: SiguienteCaso }) {
         <p className="decision-copy">
           {siguiente.regla === "error_repetido"
             ? "Repetiste un mismo error en dos o más respuestas: te proponemos una misión que refuerza esa competencia."
-            : "Entre las misiones disponibles, elegimos la que deja tu probabilidad de acierto más cerca del 75 %"}
-          {siguiente.probabilidad ? `: ${siguiente.probabilidad} % de acierto estimado.` : "."}
+            : "Entre las misiones disponibles, elegimos la que deja tu probabilidad de acierto más cerca del 75 %."}
         </p>
       )}
       {siguiente.mision.paradas > 0 ? (
