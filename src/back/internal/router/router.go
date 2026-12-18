@@ -41,9 +41,11 @@ type ruta struct {
 // Devuelve el manejador raíz, ya envuelto en los middlewares generales.
 // Existe para que agregar un endpoint sea agregar UNA línea en la tabla que le corresponde.
 func Nuevo(deps Dependencias) http.Handler {
+	// Crea un objeto vacio. Sabe buscar a qué handler corresponde cada ruta y extraer los parámetros de la URL.
 	rutas := http.NewServeMux()
 
 	// Rutas públicas: no necesitan identificar al alumno.
+	// Se guarda la ruta y tambien el handler que le corresponde.
 	publicas := []ruta{
 		{"GET /api/salud", deps.Salud.Salud},
 		{"POST /api/estudiantes", deps.Alumno.CrearEstudiante},
@@ -69,7 +71,10 @@ func Nuevo(deps Dependencias) http.Handler {
 	// TODO(auth): hoy RequireAdmin deja pasar todo; ver internal/middleware/middleware.go.
 	deAdministracion := RutasDeAdministracion(deps.Admin)
 
+	// Devuelve otro handler que primero llama a middleware.EstudianteActual y luego al handler del alumno.
 	identificar := middleware.EstudianteActual(deps.ExisteEstudiante)
+
+	// Se registran las rutas y su handler en el enrutador.
 	for _, r := range publicas {
 		rutas.Handle(r.patron, r.manejador)
 	}

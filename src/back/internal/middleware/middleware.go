@@ -31,7 +31,7 @@ const (
 	segundosDeCacheCORS = "600"
 )
 
-// Middleware es una función que envuelve un manejador.
+// Middleware es una función que envuelve un handler.
 type Middleware func(http.Handler) http.Handler
 
 // Encadenar aplica varios middlewares a un manejador. El primero de la lista queda por fuera.
