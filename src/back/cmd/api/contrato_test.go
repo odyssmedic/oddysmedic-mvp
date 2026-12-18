@@ -233,14 +233,37 @@ func textosDeLasPerlas(t *testing.T, base *pruebas.Base) []string {
 	return lista
 }
 
+// textosDeExamen reúne las explicaciones y los «para recordar» de las preguntas tipo examen: como las
+// perlas, no pueden aparecer en ninguna respuesta anterior a la corrección.
+func textosDeExamen(t *testing.T, base *pruebas.Base) []string {
+	t.Helper()
+	textos := base.Mapa(t, `SELECT codigo, explicacion || '␞' || coalesce(retroalimentacion, '') FROM pregunta WHERE formato = 'Examen'`)
+	var lista []string
+	for _, junto := range textos {
+		for _, texto := range strings.Split(junto, "␞") {
+			if texto != "" {
+				lista = append(lista, texto)
+			}
+		}
+	}
+	if len(lista) == 0 {
+		t.Fatal("no hay preguntas tipo examen: la prueba no estaría comprobando nada")
+	}
+	return lista
+}
+
 // TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados juega las 34 misiones del banco
 // real, parada por parada, y revisa cada respuesta de la API.
 func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 	base := pruebas.NuevaBase(t)
 	cargarBancoReal(t, base)
+	// Con el banco de examen cargado, quien falla recibe además paradas de refuerzo (D-45): también se vigilan.
+	cargarBancoDeExamen(t, base)
 	anonimo := nuevaAplicacion(t, base)
 	alumno := anonimo.conEstudiante()
 	guardia := &vigilante{t: t, valoresPrivados: valoresPrivadosDeLaBase(t, base), textosDeCorreccion: textosDeLasPerlas(t, base)}
+	guardia.textosDeCorreccion = append(guardia.textosDeCorreccion, textosDeExamen(t, base)...)
+	refuerzosVistos := 0
 
 	// --- Navegación: nada de esto puede traer correcciones.
 	guardia.revisar("GET /api/mundos", alumno.pedir(http.MethodGet, "/api/mundos", nil), false)
@@ -290,12 +313,20 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 				t.Fatalf("%s: %d %s", donde, vista.estado, vista.cuerpo)
 			}
 			guardia.revisar("GET "+donde, vista, false)
-			// Sección E: los datos son exactamente la lista blanca de la variante (ver contrato_datos_test.go).
-			verificarDatosDeLaParada(t, base, donde, sesionID, orden, vista)
 			parada := vista.json.(map[string]any)
 			opciones := parada["opciones"].([]any)
-			if len(opciones) < 2 || len(parada["datos"].([]any)) == 0 {
-				t.Errorf("%s: %d opciones y %d datos", donde, len(opciones), len(parada["datos"].([]any)))
+			if parada["tipo"] == model.ParadaRefuerzo {
+				// Una pregunta tipo examen no tiene paciente ni datos: solo enunciado y cuatro opciones.
+				refuerzosVistos++
+				if len(opciones) != 4 || len(parada["datos"].([]any)) != 0 {
+					t.Errorf("%s (refuerzo): %d opciones y %d datos", donde, len(opciones), len(parada["datos"].([]any)))
+				}
+			} else {
+				// Sección E: los datos son exactamente la lista blanca de la variante (ver contrato_datos_test.go).
+				verificarDatosDeLaParada(t, base, donde, sesionID, orden, vista)
+				if len(opciones) < 2 || len(parada["datos"].([]any)) == 0 {
+					t.Errorf("%s: %d opciones y %d datos", donde, len(opciones), len(parada["datos"].([]any)))
+				}
 			}
 
 			// Se responde con la primera opción.
@@ -310,6 +341,10 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 			guardia.revisar("POST intento "+donde, enviado, true)
 			if _, traeCorreccion := enviado.json.(map[string]any)["correccion"]; !traeCorreccion {
 				t.Errorf("%s: la respuesta no trae corrección", donde)
+			}
+			// Si falló, la respuesta abre la parada de refuerzo: se sigue hasta que la misión termine.
+			if siguiente, hay := enviado.json.(map[string]any)["siguiente_orden"].(float64); hay && int(siguiente) > paradas {
+				paradas = int(siguiente)
 			}
 
 			// La sesión y la parada ya respondida siguen abiertas a la consulta: ninguna misión
@@ -336,6 +371,10 @@ func TestContrato_NingunaRespuestaAlAlumnoFiltraDatosPrivados(t *testing.T) {
 		if !claves[claveDeCorreccion] {
 			t.Errorf("el resultado de «%s» no trae la corrección", titulo)
 		}
+	}
+
+	if refuerzosVistos == 0 {
+		t.Error("ninguna misión abrió una parada de refuerzo: la prueba no vigiló ese camino")
 	}
 
 	// El Excel marca «Al finalizar» en 33 de las 34 misiones; la prueba confirma que el banco

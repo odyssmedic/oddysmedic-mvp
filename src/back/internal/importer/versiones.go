@@ -184,6 +184,9 @@ func (r *Resultado) ProtegerVersiones(existentes map[string]map[string]model.Ver
 // Parámetros: tabla; version del banco; existente, la que está en la base.
 func (r *Resultado) bloquearVersionProtegida(tabla string, version model.Version, existente model.VersionExistente) {
 	descripcion := hojaDeTabla[tabla]
+	if esBancoDeExamen(r.libro) {
+		descripcion.Hoja = hojaExamen // en el banco de examen todo sale de una sola hoja
+	}
 	fila, _ := r.libro.Hoja(descripcion.Hoja).Buscar(version.ClaveExcel)
 	motivo := "ya está validada"
 	if existente.Usada {

@@ -20,13 +20,13 @@ func (r Resumen) Markdown() string {
 	fmt.Fprintf(&b, "%d misiones completadas · %d de %d decisiones acertadas (%d %%) · tiempo medio por decisión %d s\n\n",
 		len(r.Misiones), aciertos, total, porcentaje(aciertos, total), r.SegundosMedio)
 
-	b.WriteString("| # | Fecha | Misión | Paciente | Aciertos | «No sé» | Estrellas |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+	b.WriteString("| # | Fecha | Misión | Paciente | Aciertos | Refuerzo | «No sé» | Estrellas |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	for i, m := range r.Misiones {
 		estrellas := "—"
 		if m.Calificacion > 0 {
 			estrellas = fmt.Sprint(m.Calificacion)
 		}
-		fmt.Fprintf(&b, "| %d | %s | %s (%s) | %s | %d/%d | %d | %s |\n", i+1, m.Inicio.Format("02/01 15:04"), m.Titulo, m.Codigo, m.Paciente, m.Aciertos, m.Total, m.NoSe, estrellas)
+		fmt.Fprintf(&b, "| %d | %s | %s (%s) | %s | %d/%d | %d | %d | %s |\n", i+1, m.Inicio.Format("02/01 15:04"), m.Titulo, m.Codigo, m.Paciente, m.Aciertos, m.Total, m.Refuerzo, m.NoSe, estrellas)
 	}
 
 	b.WriteString("\n| Competencia | Aciertos | θ | Nivel | Estado |\n| --- | --- | --- | --- | --- |\n")

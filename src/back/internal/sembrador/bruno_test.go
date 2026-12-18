@@ -36,6 +36,13 @@ func sembrarEnBaseNueva(t *testing.T, semilla int64) (*pruebas.Base, sembrador.R
 	if err != nil || importacion.Estado != model.ImportacionCargada {
 		t.Fatalf("cargar el banco: estado %q, error %v", importacion.Estado, err)
 	}
+	// El banco de examen de ejemplo también está en la demo: quien falla juega las preguntas de refuerzo.
+	examen, err := importador.Ejecutar(context.Background(), service.SolicitudDeImportacion{
+		Archivo: "banco_examen_ejemplo.xlsx", Contenido: pruebas.LeerBancoDeExamen(t), Modo: model.ModoCargar, Entorno: config.EntornoDemo,
+	})
+	if err != nil || examen.Estado != model.ImportacionCargada {
+		t.Fatalf("cargar el banco de examen: estado %q, error %v", examen.Estado, err)
+	}
 	reloj := sembrador.NuevoRelojSimulado(hoyDePrueba)
 	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, diagnosticoDeLaDemo, reloj)
 	resumen, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(semilla, hoyDePrueba))

@@ -93,8 +93,10 @@ type Dependencias struct {
 	Catalogo  *service.CatalogoService
 	Demo      *service.DemoService
 	Contenido repository.ContenidoRepository
-	Reinicio  repository.ReinicioRepository
-	Reloj     *RelojSimulado
+	// Decisiones se lee para saber qué preguntas tipo examen planificó el motor como refuerzo.
+	Decisiones repository.DecisionRepository
+	Reinicio   repository.ReinicioRepository
+	Reloj      *RelojSimulado
 }
 
 // Construir arma los servicios con la misma estructura que cmd/api/aplicacion.go, pero con un
@@ -116,12 +118,13 @@ func Construir(bd *repository.BaseDeDatos, visibilidad repository.PoliticaDeVisi
 	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, reloj.Ahora).
 		ConDiagnostico(misionesDeDiagnostico)
 	return Dependencias{
-		Sesiones:  service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones, estudiantes),
-		Catalogo:  service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes),
-		Demo:      service.NuevoDemoService(bd, estudiantes, reinicio),
-		Contenido: contenidoVisible,
-		Reinicio:  reinicio,
-		Reloj:     reloj,
+		Sesiones:   service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones, estudiantes),
+		Catalogo:   service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes),
+		Demo:       service.NuevoDemoService(bd, estudiantes, reinicio),
+		Contenido:  contenidoVisible,
+		Decisiones: decisiones,
+		Reinicio:   reinicio,
+		Reloj:      reloj,
 	}
 }
 
@@ -154,6 +157,7 @@ type MisionJugada struct {
 	Aciertos     int
 	Total        int
 	NoSe         int
+	Refuerzo     int // preguntas tipo examen que respondió al final (0 si no falló nada)
 	Calificacion int // 0 si no la calificó
 	Comentario   string
 }
@@ -213,6 +217,8 @@ type jugador struct {
 	// paradas, en lugar de depender de la suerte de un sorteo (con 3 paradas, un sorteo puro puede
 	// dar 0 % o 100 %). La posición de partida y un pequeño ruido salen del generador con semilla.
 	acumulador map[string]float64
+	// nombreDeCompetencia traduce el código (COM-0009) al nombre con el que se llevan las cuentas.
+	nombreDeCompetencia map[string]string
 }
 
 // SembrarBruno juega las misiones de Bruno y devuelve su perfil final.
@@ -236,6 +242,10 @@ func SembrarBruno(ctx context.Context, deps Dependencias, opciones Opciones) (Re
 	// Los dos perfiles de la demo. El alumno nuevo queda vacío.
 	bruno, err := deps.Demo.AsegurarPerfil(ctx, service.PerfilBruno, horarios[0].Add(-altaAntesDeLaPrimeraSesion))
 	if err != nil {
+		return Resumen{}, err
+	}
+	// Bruno ya pasó por el tutorial de la primera misión: no debe volver a verlo (el alumno nuevo sí).
+	if err := deps.Catalogo.CompletarTutorial(ctx, bruno.ID); err != nil {
 		return Resumen{}, err
 	}
 	nuevo, err := deps.Demo.AsegurarPerfil(ctx, service.PerfilNuevo, time.Time{})
@@ -272,7 +282,7 @@ func SembrarBruno(ctx context.Context, deps Dependencias, opciones Opciones) (Re
 	juego := &jugador{
 		rng: rng, objetivo: objetivo, vecesPorError: map[string]int{},
 		aciertosPorCompeten: map[string]int{}, totalPorCompetencia: map[string]int{},
-		acumulador: map[string]float64{},
+		acumulador: map[string]float64{}, nombreDeCompetencia: nombresDeCompetencia(infos),
 	}
 
 	// Las misiones con paradas de la competencia FUERTE son pocas (3 en el banco actual): Bruno
@@ -467,13 +477,13 @@ func elegirErrorObjetivo(infos map[string]*infoDeMision) (errorObjetivo, error) 
 func (j *jugador) elegirMision(sugerida dto.SiguienteCaso, infos map[string]*infoDeMision, completadas, reservadas map[string]bool) *infoDeMision {
 	aceptar := j.rng.Float64() < probabilidadAceptarRecomendacion
 	if aceptar && sugerida.Regla != reglaErrorRepetido && !completadas[sugerida.Mision.ID] && !reservadas[sugerida.Mision.ID] {
-		if info, existe := infos[sugerida.Mision.ID]; existe {
+		if info, existe := infos[sugerida.Mision.ID]; existe && info.sePuedeEmpezar(completadas) {
 			return info
 		}
 	}
 	pendientes := make([]*infoDeMision, 0, len(infos))
 	for _, info := range infos {
-		if !completadas[info.mision.ID] && !reservadas[info.mision.ID] {
+		if !completadas[info.mision.ID] && !reservadas[info.mision.ID] && info.sePuedeEmpezar(completadas) {
 			pendientes = append(pendientes, info)
 		}
 	}
@@ -496,6 +506,28 @@ func (j *jugador) elegirMision(sugerida dto.SiguienteCaso, infos map[string]*inf
 		sorteo -= peso
 	}
 	return pendientes[len(pendientes)-1]
+}
+
+// sePuedeEmpezar dice si Bruno puede jugar la misión ahora: una continuación (cuya historia ya
+// empezó en otra misión) solo se juega si completó antes la misión anterior. Un alumno que jugara el
+// final de una historia sin haber visto el comienzo no sería creíble (D-43).
+func (i *infoDeMision) sePuedeEmpezar(completadas map[string]bool) bool {
+	continuacion := i.mision.Continuacion
+	if continuacion == nil {
+		return true
+	}
+	return continuacion.AnteriorID != nil && completadas[*continuacion.AnteriorID]
+}
+
+// nombresDeCompetencia arma la tabla código → nombre de las competencias de las misiones ofrecidas.
+func nombresDeCompetencia(infos map[string]*infoDeMision) map[string]string {
+	nombres := map[string]string{}
+	for _, info := range infos {
+		for _, parada := range info.paradas {
+			nombres[parada.CompetenciaCodigo] = parada.CompetenciaNombre
+		}
+	}
+	return nombres
 }
 
 // pesoDelError es cuánto más probable es elegir una misión que tiene una pregunta con el error
@@ -573,38 +605,41 @@ func (j *jugador) jugarMision(ctx context.Context, deps Dependencias, estudiante
 	}
 	jugada := MisionJugada{Codigo: info.mision.Codigo, Titulo: info.mision.TituloPublico, Paciente: info.mision.Paciente.Alias, Inicio: deps.Reloj.Ahora()}
 
+	var siguiente *int
 	for _, paradaDeMision := range info.paradas {
-		// Mostrar la parada (queda registrada la hora) y «pensar» antes de responder.
-		parada, err := deps.Sesiones.Parada(ctx, estudianteID, sesion.ID, paradaDeMision.Orden)
+		var err error
+		siguiente, err = j.jugarParada(ctx, deps, estudianteID, sesion.ID, paradaDeMision, info.resoluciones[paradaDeMision.PreguntaID], &jugada, false)
 		if err != nil {
 			return MisionJugada{}, err
 		}
-		respuesta := j.responder(parada, paradaDeMision, info.resoluciones[paradaDeMision.PreguntaID])
-		segundos := segundosMinimosPorDecision + j.rng.Intn(segundosMaximosPorDecision-segundosMinimosPorDecision+1)
-		deps.Reloj.Avanzar(time.Duration(segundos) * time.Second)
+	}
 
-		intento, err := deps.Sesiones.Responder(ctx, estudianteID, sesion.ID, dto.EnviarIntento{
-			Orden: paradaDeMision.Orden, TipoRespuesta: respuesta.tipo, OpcionID: respuesta.opcionID,
-			Confianza: respuesta.confianza, CambioRespuesta: respuesta.cambio,
-		})
+	// Si falló algo, el motor agregó preguntas tipo examen de refuerzo (D-45): también las responde.
+	if siguiente != nil {
+		plan, err := deps.Decisiones.RefuerzoDeSesion(ctx, sesion.ID)
 		if err != nil {
 			return MisionJugada{}, err
 		}
-		j.segundosDeDecision += segundos
-		j.decisionesRespondida++
-		j.totalPorCompetencia[paradaDeMision.CompetenciaNombre]++
-		jugada.Total++
-		if intento.Correccion != nil {
-			switch intento.Correccion.Resultado {
-			case model.ResultadoCorrecta:
-				jugada.Aciertos++
-				j.aciertosPorCompeten[paradaDeMision.CompetenciaNombre]++
-			case model.ResultadoNoSe:
-				jugada.NoSe++
+		for siguiente != nil && *siguiente > len(info.paradas) {
+			orden := *siguiente
+			if orden-len(info.paradas) > len(plan) {
+				return MisionJugada{}, fmt.Errorf("la parada %d no está en el plan de refuerzo", orden)
+			}
+			detalle := plan[orden-len(info.paradas)-1].Detalle
+			preguntaID, _ := detalle["pregunta_id"].(string)
+			competencia, _ := detalle["competencia_codigo"].(string)
+			resuelta, err := deps.Contenido.Resolucion(ctx, preguntaID)
+			if err != nil {
+				return MisionJugada{}, err
+			}
+			refuerzo := model.ParadaDeMision{
+				Orden: orden, Titulo: "Refuerzo", PreguntaID: preguntaID,
+				CompetenciaCodigo: competencia, CompetenciaNombre: j.nombreDeCompetencia[competencia],
+			}
+			if siguiente, err = j.jugarParada(ctx, deps, estudianteID, sesion.ID, refuerzo, resuelta, &jugada, true); err != nil {
+				return MisionJugada{}, err
 			}
 		}
-		// Lee la corrección antes de seguir.
-		deps.Reloj.Avanzar(time.Duration(segundosMinimosDeLectura+j.rng.Intn(segundosMaximosDeLectura-segundosMinimosDeLectura+1)) * time.Second)
 	}
 	jugada.Fin = deps.Reloj.Ahora()
 
@@ -618,6 +653,55 @@ func (j *jugador) jugarMision(ctx context.Context, deps Dependencias, estudiante
 		}
 	}
 	return jugada, nil
+}
+
+// jugarParada muestra una parada, «piensa», responde y lee la corrección.
+//
+// Parámetros: ctx; deps; estudianteID; sesionID; paradaDeMision, su orden y competencia; resuelta, la
+// corrección de la pregunta; jugada, donde se anotan las cuentas; esRefuerzo, si es una pregunta
+// tipo examen del final (se cuenta en las competencias pero no en el «x de y» del caso).
+// Devuelve el orden de la parada siguiente (nil si la misión terminó).
+func (j *jugador) jugarParada(ctx context.Context, deps Dependencias, estudianteID, sesionID string, paradaDeMision model.ParadaDeMision, resuelta model.PreguntaResuelta, jugada *MisionJugada, esRefuerzo bool) (*int, error) {
+	// Mostrar la parada (queda registrada la hora) y «pensar» antes de responder.
+	parada, err := deps.Sesiones.Parada(ctx, estudianteID, sesionID, paradaDeMision.Orden)
+	if err != nil {
+		return nil, err
+	}
+	respuesta := j.responder(parada, paradaDeMision, resuelta)
+	segundos := segundosMinimosPorDecision + j.rng.Intn(segundosMaximosPorDecision-segundosMinimosPorDecision+1)
+	deps.Reloj.Avanzar(time.Duration(segundos) * time.Second)
+
+	intento, err := deps.Sesiones.Responder(ctx, estudianteID, sesionID, dto.EnviarIntento{
+		Orden: paradaDeMision.Orden, TipoRespuesta: respuesta.tipo, OpcionID: respuesta.opcionID,
+		Confianza: respuesta.confianza, CambioRespuesta: respuesta.cambio,
+	})
+	if err != nil {
+		return nil, err
+	}
+	j.segundosDeDecision += segundos
+	j.decisionesRespondida++
+	j.totalPorCompetencia[paradaDeMision.CompetenciaNombre]++
+	if esRefuerzo {
+		jugada.Refuerzo++
+	} else {
+		jugada.Total++
+	}
+	if intento.Correccion != nil {
+		switch intento.Correccion.Resultado {
+		case model.ResultadoCorrecta:
+			if !esRefuerzo {
+				jugada.Aciertos++
+			}
+			j.aciertosPorCompeten[paradaDeMision.CompetenciaNombre]++
+		case model.ResultadoNoSe:
+			if !esRefuerzo {
+				jugada.NoSe++
+			}
+		}
+	}
+	// Lee la corrección antes de seguir.
+	deps.Reloj.Avanzar(time.Duration(segundosMinimosDeLectura+j.rng.Intn(segundosMaximosDeLectura-segundosMinimosDeLectura+1)) * time.Second)
+	return intento.SiguienteOrden, nil
 }
 
 // estrellas devuelve la calificación de 1 a 5 que da Bruno: sube con su desempeño en la misión,

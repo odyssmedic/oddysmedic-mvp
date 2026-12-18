@@ -440,3 +440,68 @@ func TestImportacion_Historial(t *testing.T) {
 		t.Errorf("resumen recuperado incompleto: %+v", historial[0].Resumen)
 	}
 }
+
+// TestImportacion_BancoDeExamen: el banco de examen de ejemplo se carga sobre el banco de casos,
+// queda sin nodo y con su competencia, y volver a cargarlo no duplica nada (D-45).
+func TestImportacion_BancoDeExamen(t *testing.T) {
+	importador, base := nuevoImportador(t)
+	importar(t, importador, pruebas.LeerBanco(t), model.ModoCargar, "demo")
+	preguntasDeCasos := filasEn(t, base, "pregunta")
+
+	primera := importar(t, importador, pruebas.LeerBancoDeExamen(t), model.ModoCargar, "demo")
+	if primera.Estado != model.ImportacionCargada {
+		t.Fatalf("estado = %s; se esperaba Cargada: %+v", primera.Estado, primera.Resumen)
+	}
+	if creadas := conteoDe(t, primera, "pregunta").Creadas; creadas != 8 {
+		t.Errorf("preguntas creadas = %d; se esperaban 8", creadas)
+	}
+	if total := filasEn(t, base, "pregunta"); total != preguntasDeCasos+8 {
+		t.Errorf("preguntas en la base = %d; se esperaban %d", total, preguntasDeCasos+8)
+	}
+
+	var sinNodo, conCompetencia, conCuatroOpciones int
+	base.Valor(t, []any{&sinNodo}, `SELECT count(*) FROM pregunta WHERE formato = 'Examen' AND nodo_id IS NULL`)
+	base.Valor(t, []any{&conCompetencia}, `
+		SELECT count(*) FROM pregunta p
+		  JOIN vinculo_recurso v ON v.pregunta_id = p.id AND v.rol = 'Principal'
+		  JOIN recurso r ON r.id = v.recurso_id AND r.tipo = 'Competencia'
+		 WHERE p.formato = 'Examen'`)
+	base.Valor(t, []any{&conCuatroOpciones}, `
+		SELECT count(*) FROM pregunta p WHERE p.formato = 'Examen'
+		   AND (SELECT count(*) FROM opcion o WHERE o.pregunta_id = p.id) = 4
+		   AND (SELECT count(*) FROM opcion o WHERE o.pregunta_id = p.id AND o.es_correcta) = 1`)
+	if sinNodo != 8 || conCompetencia != 8 || conCuatroOpciones != 8 {
+		t.Errorf("preguntas de examen: %d sin nodo, %d con competencia, %d con 4 opciones y una correcta; se esperaban 8 de cada", sinNodo, conCompetencia, conCuatroOpciones)
+	}
+
+	segunda := importar(t, importador, pruebas.LeerBancoDeExamen(t), model.ModoCargar, "demo")
+	if conteoDe(t, segunda, "pregunta").Creadas != 0 || conteoDe(t, segunda, "pregunta").SinCambios != 8 {
+		t.Errorf("la segunda carga debe dejar las 8 sin cambios: %+v", conteoDe(t, segunda, "pregunta"))
+	}
+}
+
+// TestImportacion_BancoDeExamenCitaAlgoQueNoExiste: una competencia o un error que no están en la
+// base se reportan con su fila y columna, y no se carga nada (en vez de fallar a medias).
+func TestImportacion_BancoDeExamenCitaAlgoQueNoExiste(t *testing.T) {
+	importador, base := nuevoImportador(t)
+	importar(t, importador, pruebas.LeerBanco(t), model.ModoCargar, "demo")
+
+	roto := pruebas.ModificarBanco(t, pruebas.LeerBancoDeExamen(t), func(e *pruebas.Edicion) {
+		e.Poner("PREGUNTAS_EXAMEN", "pregunta_rev", "EXA-0002-v01", "competencia_rev", "COM-0099-v01")
+		e.Poner("PREGUNTAS_EXAMEN", "pregunta_rev", "EXA-0003-v01", "error_b", "ERR-0099-v01")
+	})
+	importacion := importar(t, importador, roto, model.ModoCargar, "demo")
+	if importacion.Estado != model.ImportacionConBloqueos || importacion.Resumen.Bloqueos != 2 {
+		t.Fatalf("estado = %s con %d bloqueos; se esperaba ConBloqueos con 2: %+v", importacion.Estado, importacion.Resumen.Bloqueos, importacion.Resumen.Hallazgos)
+	}
+	for _, hallazgo := range importacion.Resumen.Hallazgos {
+		if hallazgo.Regla != "X06" || (hallazgo.Columna != "competencia_rev" && hallazgo.Columna != "error_b") || hallazgo.Fila == 0 {
+			t.Errorf("hallazgo inesperado: %+v", hallazgo)
+		}
+	}
+	var examen int
+	base.Valor(t, []any{&examen}, `SELECT count(*) FROM pregunta WHERE formato = 'Examen'`)
+	if examen != 0 {
+		t.Errorf("no debe cargarse ninguna pregunta de examen con bloqueos y hay %d", examen)
+	}
+}

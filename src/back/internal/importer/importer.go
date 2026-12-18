@@ -26,6 +26,9 @@ type Resultado struct {
 	Omitidas map[string]int
 
 	libro *Libro
+	// referencias son las claves de competencias y errores que cita un banco de examen y que
+	// deben existir en la base (ver ValidarReferencias).
+	referencias []referenciaExterna
 }
 
 // Bloqueos cuenta los hallazgos que impiden la carga.
@@ -50,6 +53,10 @@ func Analizar(datos []byte, entorno string) (*Resultado, error) {
 	libro, err := LeerLibro(datos)
 	if err != nil {
 		return nil, err
+	}
+	// Un archivo con PREGUNTAS_EXAMEN y sin casos es un banco de examen (D-45): flujo propio.
+	if esBancoDeExamen(libro) {
+		return analizarExamen(libro, entorno), nil
 	}
 	a := nuevoAnalisis(libro)
 	resultado := &Resultado{libro: libro, Leidas: map[string]int{}, Omitidas: map[string]int{}}

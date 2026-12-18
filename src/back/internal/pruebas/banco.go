@@ -8,6 +8,7 @@ package pruebas
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
@@ -135,4 +136,18 @@ func (e *Edicion) columna(hoja, encabezado string) int {
 	}
 	e.t.Fatalf("la hoja %s no tiene la columna %s", hoja, encabezado)
 	return 0
+}
+
+// LeerBancoDeExamen devuelve el contenido de docs/banco_examen_ejemplo.xlsx, el banco de preguntas
+// tipo examen de ejemplo (D-45). Está junto a docs/banco.xlsx.
+//
+// Parámetro: t. Devuelve los bytes del archivo; si no existe, la prueba falla.
+func LeerBancoDeExamen(t *testing.T) []byte {
+	t.Helper()
+	ruta := filepath.Join(filepath.Dir(RutaDelBanco(t)), "banco_examen_ejemplo.xlsx")
+	datos, err := os.ReadFile(ruta)
+	if err != nil {
+		t.Fatalf("leer el banco de examen de ejemplo: %v", err)
+	}
+	return datos
 }

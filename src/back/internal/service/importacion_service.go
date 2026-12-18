@@ -87,7 +87,15 @@ func (s *ImportacionService) Ejecutar(ctx context.Context, solicitud SolicitudDe
 		if err != nil {
 			return model.Importacion{}, err
 		}
-		plan = resultado.ProtegerVersiones(existentes)
+		// Un banco de examen cita competencias y errores que deben estar ya en la base (D-45).
+		recursos := make(map[string]bool, len(existentes[model.TablaRecurso]))
+		for clave := range existentes[model.TablaRecurso] {
+			recursos[clave] = true
+		}
+		resultado.ValidarReferencias(recursos)
+		if resultado.Bloqueos() == 0 {
+			plan = resultado.ProtegerVersiones(existentes)
+		}
 	}
 
 	conteos := conteosIniciales(resultado)

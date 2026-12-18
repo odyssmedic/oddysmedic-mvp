@@ -211,7 +211,8 @@ func LeerLibro(datos []byte) (*Libro, error) {
 	}
 
 	libro := &Libro{hojas: map[string]*Hoja{}}
-	for _, definicion := range hojasDelBanco {
+	// Además de las hojas del banco de casos, se lee PREGUNTAS_EXAMEN si el archivo la trae.
+	for _, definicion := range append(append([]definicionDeHoja{}, hojasDelBanco...), definicionExamen) {
 		if !presentes[definicion.Nombre] {
 			continue // la falta de la hoja la reporta la validación de estructura
 		}

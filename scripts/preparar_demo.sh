@@ -7,7 +7,8 @@
 # Qué hace, en orden:
 #   1. Reinicia el progreso de TODOS los alumnos (con confirmación) y devuelve cada variante a su
 #      dificultad inicial. Ver scripts/reiniciar_progreso.sh.
-#   2. Vuelve a cargar el banco (docs/banco.xlsx) en la base. Es idempotente: no duplica nada.
+#   2. Vuelve a cargar el banco (docs/banco.xlsx) y las preguntas tipo examen de ejemplo
+#      (docs/banco_examen_ejemplo.xlsx) en la base. Es idempotente: no duplica nada.
 #   3. Siembra a Bruno (un alumno con ~14 misiones en las últimas 3 semanas, jugadas con la lógica
 #      REAL del motor y un reloj simulado) y deja el perfil «Alumno nuevo» vacío.
 #
@@ -34,8 +35,10 @@ echo "== 1/3 Reiniciar el progreso =="
 
 cd "$raiz/src/back"
 
-echo "== 2/3 Cargar el banco =="
+echo "== 2/3 Cargar los bancos (casos y preguntas tipo examen de ejemplo) =="
 go run ./cmd/importer -archivo ../../docs/banco.xlsx -modo cargar -entorno demo | head -4
+# Las preguntas tipo examen citan competencias y errores del banco de casos: se cargan después.
+go run ./cmd/importer -archivo ../../docs/banco_examen_ejemplo.xlsx -modo cargar -entorno demo | head -4
 
 echo "== 3/3 Sembrar a Bruno y dejar vacío al alumno nuevo =="
 argumentos=(-semilla "${SEMILLA:-29}")

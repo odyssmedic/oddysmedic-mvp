@@ -511,3 +511,83 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   todas; con 3 respuestas el nivel más alto posible es ~68 %.
 - **Semilla:** 29, elegida entre 80 por dar un perfil coherente (fuerte en Formulación diagnóstica, flojo en Manejo
   terapéutico); queda como valor por defecto del comando y de la prueba.
+
+### D-43 · ⚠ El motor no recomienda una continuación a quien no empezó la historia (T3)
+
+- **Qué:** una misión cuyo tramo **no empieza al inicio de la historia** (una *continuación*) solo se recomienda si
+  el alumno completó antes una misión anterior **del mismo caso**. Vale para todas las recomendaciones (regla 0 de
+  diagnóstico, regla 1 de refuerzo, regla 2 de META) y para la lista «habilitadas».
+- **Cómo se sabe que es una continuación:** con `mision.orden_inicio` y `mision.nivel_progresion`. Una misión **A
+  precede** a otra **M** del mismo caso (mismo código lógico de caso, cualquier revisión) si
+  `A.orden_inicio < M.orden_inicio` **o** (`A.orden_inicio = M.orden_inicio` **y** `A.nivel_progresion <
+  M.nivel_progresion`). M es continuación si existe **alguna** misión visible que la precede. Con el banco actual son
+  MIS-0020 (Óscar, continúa MIS-0010) y MIS-0021 (Valeria, continúa MIS-0015).
+- **Una sola función:** `repository.precedeA` (SQL) arma `continua` y `anterior_completada`;
+  `service.sinContinuacionesPrematuras` es el único filtro del motor (se aplica antes de `sinCompletar`).
+- **En explorar:** siguen visibles y se pueden jugar (no se impide el ingreso). La tarjeta y la ficha muestran
+  «Continúa la historia de <paciente>» y, si no jugó la anterior, «Te recomendamos empezar por «<misión anterior>»»
+  con enlace (`Mision.continuacion`: `anterior_id`, `anterior_titulo`, `anterior_completada`).
+- **Por qué:** al alumno nuevo se le sugería «Vigilar la corrección y preparar el alta», que da por sabido todo lo
+  anterior.
+- **Prueba:** `cmd/api/continuacion_test.go` (control negativo verificado: sin el filtro falla con MIS-0021).
+
+### D-44 · Regla 0 · diagnóstico de inicio (T3)
+
+- **Qué:** mientras el alumno tenga **menos de `DIAGNOSTICO_MISIONES` (5)** misiones completadas, el motor usa la
+  **regla 0** (`MOT-0004`, `regla = "diagnostico"`): entre las misiones visibles y permitidas (D-40 y D-43) elige la
+  que mide **más competencias con n = 0**; empata por la **P más cercana a 0,5**; si siguen empatadas, la primera.
+  `0` desactiva el diagnóstico. Pasadas las N misiones vuelven las reglas 1 y 2.
+- **Registro:** `decision_adaptativa.regla_id` apunta a `MOT-0004` (migración 000008) y el `detalle` guarda
+  `misiones_completadas`, `misiones_diagnostico`, `competencias_nuevas` (cuántas competencias sin evidencia mide)
+  y la distancia a P = 0,5.
+- **Interfaz:** indicador discreto «Conociendo tu nivel · misión 2 de 5» (`diagnostico.{mision_actual,total}` en
+  `siguiente-caso`, ficha de misión y sesión). El texto no dice «examen» ni «evaluación» (probado).
+- **Alternativas:** una prueba de nivel aparte (descartado: el alumno entra jugando casos desde el primer minuto).
+
+### D-45 · ⚠ Refuerzo tipo examen: una parada final que no es de la historia (T3)
+
+- **Qué:** al responder la **última parada de caso**, si el alumno falló ≥ 1 (respuesta «Incorrecta»; «No sé» y
+  omisión no cuentan), el servidor agrega una parada final **«Refuerzo»** con **1–2 preguntas tipo examen** de la
+  competencia que **más falló** (empate: código menor). Número de preguntas = `min(2, fallos de esa competencia)`.
+  Si no hay preguntas de esa competencia en el banco de examen, **se omite**; si acertó todo, no hay refuerzo.
+- **Cómo se modeló (migración 000009):**
+  - `pregunta.formato` admite `Examen`; `pregunta.nodo_id` es opcional con `CHECK ((formato = 'Examen') = (nodo_id IS NULL))`:
+    una pregunta de examen no tiene nodo y cualquier otra lo exige.
+  - `intento.posicion_id` es opcional; `intento.tipo_parada` (`Caso` | `Refuerzo`) y `intento.orden_refuerzo` (1, 2…),
+    con `CHECK intento_parada_coherente` (caso ⇒ posición y sin orden de refuerzo; refuerzo ⇒ sin posición y con
+    orden) e índice único `(sesion_id, orden_refuerzo)`. **El refuerzo es un intento más**: usa la misma
+    transacción, `ACTUALIZAR` (θ, d, n), el mismo feedback inmediato y el mismo historial.
+  - El **plan** de refuerzo se registra en `decision_adaptativa` con `tipo = 'Refuerzo'`, regla `MOT-0005`, la variante
+    elegida y `detalle = {orden, pregunta_id, pregunta_codigo, competencia_codigo, fallos}`; es único por
+    `(sesion_destino_id, orden)`. Así queda trazado por qué se mostró cada pregunta.
+- **Numeración:** las paradas de refuerzo siguen a las de caso (`orden = paradas de caso + n`). `Parada.tipo` y
+  `ParadaDeRuta.tipo`/`ParadaResuelta.tipo` valen `Caso` o `Refuerzo`; una parada de refuerzo no trae paciente ni
+  datos. La sesión **termina** al responder la última de refuerzo (`cerrarSiTermino`).
+- **Resumen:** `resumen` del resultado cuenta solo las paradas del caso; el refuerzo se lista aparte (con su `tipo`).
+- **Banco:** se carga desde un Excel **aparte** con la hoja `PREGUNTAS_EXAMEN` (`docs/DICCIONARIO_PREGUNTAS_EXAMEN.md`):
+  `/admin/carga` y `cmd/importer` lo detectan por tener esa hoja y no tener `CASOS_MAESTROS`. Reglas X01–X08;
+  competencias y errores se citan por su clave y deben existir ya en la base (X06, se comprueba contra la base);
+  «Validado» no se admite porque el archivo no trae hoja `VALIDACION` (misma lógica que K16).
+- **Contenido de ejemplo:** `docs/banco_examen_ejemplo.xlsx` (8 preguntas de Endocrinología reformuladas de
+  preguntas de caso, sin afirmaciones clínicas nuevas; `es_demo = Sí`, Borrador, «ejemplo técnico, pendiente de
+  reemplazo por ENAM»). Lo genera `cmd/generar_banco_examen`.
+- **Alternativas:** guardar el refuerzo en una tabla aparte (descartado: duplicaría el historial y el aprendizaje del
+  motor); crear nodos y posiciones falsos para cada pregunta de examen (descartado: ensucia el banco de casos).
+
+### D-46 · El tutorial es del estudiante, no del navegador (T3)
+
+- **Qué:** `estudiante.tutorial_completado` (migración 000008). El tutorial se muestra **solo en la primera misión**
+  del alumno (`Sesion.tutorial_pendiente`) y mientras no lo haya completado u omitido
+  (`POST /api/tutorial/completar`, 204). «Reiniciar este perfil» lo reactiva. Bruno nace con el tutorial completado.
+- **Por qué no `localStorage`:** al cambiar de navegador o reiniciar el perfil, el estado debe seguir al estudiante.
+
+### D-47 · Perla clínica: al final de la misión y tras un error, nunca antes de responder (T3)
+
+- **Qué:** (1) tarjeta **«Perla clínica»** en el resultado con las perlas de `momento_uso = 'Fin de misión'`
+  ligadas a **cualquier pregunta de la misión**, sin duplicados (sin perlas, no se muestra); (2) perla **«Tras error»**
+  de uso automático (`uso_automatico`) dentro de la corrección cuando el alumno **falla eligiendo** una opción cuyo
+  error probable es el de la perla (`Correccion.perla`).
+- **Contrato de visibilidad:** la API **no** expone perlas antes de responder: el vigilante de
+  `contrato_test.go` rechaza las claves `perla`/`perlas` y el **texto** de cualquier perla en una respuesta previa a la
+  corrección.
+- **Contenido en Borrador:** la perla trae `sin_validar = true` y la interfaz muestra «Contenido sin validación médica».
