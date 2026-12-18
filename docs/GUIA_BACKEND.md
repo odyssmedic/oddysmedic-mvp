@@ -89,7 +89,7 @@ navegador ──POST──▶ router ─▶ middleware ─▶ controller ─▶ 
 
 4. **SesionService.Responder** — `internal/service/sesion_service.go`. Comprueba que la sesión es de este
    alumno, traduce «parada 2» a la posición de la misión y delega en el motor. Después decide si la respuesta
-   lleva la corrección: solo si la misión corrige «Tras confirmar» (contrato de visibilidad, D-24).
+   lleva la corrección: siempre (feedback inmediato en todas las misiones, D-34; la columna `feedback_aprendizaje` del Excel ya no decide).
 
 5. **MotorService.RegistrarRespuesta** — `internal/service/motor_service.go`. Abre UNA transacción
    (`transacciones.EnTransaccion`) y dentro:
@@ -179,16 +179,19 @@ defecto). Variables: `DATABASE_URL`, `PUERTO`, `ENTORNO` (demo | prod), `ORIGENE
 
 ```bash
 cd src/back
-export TEST_DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable"
-go test ./...                       # todo
+go test ./...                       # todo (usa la base oddysmedic_test; no hace falta definir nada)
 go test ./internal/motor            # solo el motor (no necesita base)
 go test -run Contrato ./cmd/api     # solo las pruebas de contrato
 ```
 
-- Sin `TEST_DATABASE_URL`, las pruebas que necesitan base **se saltan** (no fallan); las del motor y el
-  importador siguen corriendo.
-- Cada prueba con base crea su propio esquema de PostgreSQL y lo borra al terminar: no tocan tus datos de
-  desarrollo y pueden correr en paralelo.
+- Las pruebas usan una base **aparte**, `oddysmedic_test`, en el mismo Postgres que la demo. Se crea sola
+  la primera vez. Si defines `TEST_DATABASE_URL`, su base debe llamarse `…_test`: con cualquier otra (por
+  ejemplo `oddysmedic`) las pruebas se detienen con un mensaje, para no tocar nunca la base de la demo.
+- Sin un Postgres al que conectarse, las pruebas que necesitan base **se saltan** (no fallan); las del
+  motor y el importador siguen corriendo.
+- Cada prueba con base crea su propio esquema de PostgreSQL (con las migraciones aplicadas) y lo borra al
+  terminar: pueden correr en paralelo.
+- Para dejar limpia la base de la demo después de probar a mano o con e2e: `./scripts/reiniciar_progreso.sh`.
 - Las pruebas del importador leen `docs/banco.xlsx` (o la ruta de `BANCO_XLSX`).
 
 | Paquete | Qué prueba |

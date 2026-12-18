@@ -283,6 +283,7 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   partes y el diccionario no lo marca como privado. Se trata como dato de presentación público. El
   sufijo «(ficticia)» o «(sintético)» lo quita el front al mostrarlo.
 - **Alternativas:** mostrar siempre edad y sexo (más cómodo, pero se salta la lista blanca).
+- **Actualización T1B (D-35):** edad y sexo ahora se muestran siempre; el motivo y el contexto siguen así.
 
 ### D-21 · Un intento nace «Pendiente» y se completa una sola vez
 
@@ -293,7 +294,10 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   respeta en lo que importa: una respuesta registrada nunca se modifica.
 - **Alternativas:** guardar el momento de mostrado en memoria del servidor (se pierde al reiniciar).
 
-### D-24 · ⚠ La corrección respeta `feedback_aprendizaje` de cada misión
+### D-24 · ⚠ La corrección respeta `feedback_aprendizaje` de cada misión (REEMPLAZADA por D-34)
+
+> **Ya no aplica:** desde la T1B el feedback es inmediato en todas las misiones (ver D-34). Se conserva el
+> texto original como historia.
 
 - **Qué:** en una misión «Tras confirmar», la respuesta de cada intento trae la corrección. En una misión
   «Al finalizar», el intento solo dice «registrado»; la corrección completa llega con el resultado. Mientras
@@ -379,3 +383,72 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   `regla_adaptacion` solo da el `regla_id` que se guarda en cada `decision_adaptativa`; `habilitada` y
   `parametros` no se leen (ver `05_divergencias.md`, fila 6).
 
+
+### D-34 · ⚠ El feedback es siempre inmediato; `feedback_aprendizaje` ya no decide nada (T1B)
+
+- **Qué:** el alumno recibe la corrección al responder CADA parada, en todas las misiones: si acertó, la
+  explicación de la opción que eligió y la de la correcta, la explicación general de la pregunta, el «Para
+  recordar» y el error probable de la opción elegida (cuando la tiene). La política efectiva es la constante
+  `model.PoliticaDeFeedbackEfectiva` (= «Tras confirmar»); `SesionService` la usa en un solo sitio y
+  `Sesion.feedback_aprendizaje` informa esa política, no la del Excel. La pantalla de resultado sigue
+  existiendo como resumen: pedirla con la sesión abierta sigue dando 409.
+- **Por qué:** decisión del equipo. El Excel marcaba «Al finalizar» en 33 de las 34 misiones y el alumno solo
+  veía «Respuesta registrada».
+- **Qué se sigue haciendo con la columna:** se importa, se valida (K: «Tras confirmar» o «Al finalizar») y se
+  guarda en `mision.feedback_aprendizaje`, pero no se lee para decidir nada. Si algún día el equipo quiere
+  volver a respetarla, el cambio es una línea (la constante).
+- **Es seguro:** las variantes de las paradas siguientes se fijan al iniciar la sesión, así que ver la
+  corrección no cambia lo que viene. «Progreso» ya cuenta las respuestas al instante.
+- **Alternativas:** respetar la columna y editar el Excel (no se toca el contenido del Excel).
+
+### D-35 · ⚠ Edad y sexo del paciente siempre visibles en la tarjeta; el retrato sale de ellos (T1B)
+
+- **Qué:** `Mision.paciente` trae SIEMPRE `edad`, `unidad_edad` y `sexo` cuando el caso los tiene definidos
+  (sexo solo si es Femenino, Masculino o Intersexual). `motivo_consulta` y `contexto_asistencial` siguen
+  dependiendo de la lista blanca de la primera parada (D-20). Dentro de una parada (`Parada.paciente`) todo
+  sigue dependiendo de la lista blanca de su variante. `IntentoDeHistorial.perfil_paciente` y
+  `ErrorRepetido.casos` (ahora una lista de pacientes) llevan nombre, edad y sexo para el retrato.
+- **Por qué:** la edad aparecía en solo 10 de 26 casos (únicamente donde la primera parada listaba `edad`) y el
+  sexo en 1 de 26; sin ellos el front no podía escribir «Rafael, 52 años» ni dibujar un retrato coherente
+  (Hugo salía con peinado femenino; Elena, de 68, como un joven). Edad y sexo no revelan el diagnóstico ni
+  son datos privados del contrato (tema, diagnóstico, título interno, objetivo, interpretación, `es_correcta`).
+- **Los 26 casos tienen la edad definida** (`estado_edad = Definido`, unidad «Años»): ninguno queda sin edad.
+- **Retrato:** una función del front (`retratoDePaciente`, `components/portraits.ts`) elige el peinado según
+  sexo y tramo de edad (joven < 40, adulto 40–64, mayor ≥ 65) con un hash del nombre, así el mismo paciente
+  se ve igual en todas las pantallas. Sin sexo definido, un peinado neutro.
+- **Alternativas:** dejar edad y sexo bajo la lista blanca (D-20) y poner un retrato genérico.
+
+### D-36 · Vocabulario: misión vs caso (T1B)
+
+- **Qué:** lo que el alumno juega es una **misión**; el **caso** es la historia del paciente. Los botones,
+  títulos y totales dicen «misión» («Empezar misión», «Tu siguiente misión», «Misiones completadas: 1 de 34»,
+  «Terminaste la misión «…»»); al paciente se le nombra por su nombre («Elena, 68 años»). El valor
+  `DecisionDelSistema.tipo` pasa de «Siguiente caso» a «Siguiente misión». La lista completa de textos
+  cambiados está en `docs/verificacion/REPORTE_T1B.md`.
+- **Los totales** («N de M») cuentan misiones (no casos) y solo las que el alumno ve en la lista de su
+  territorio: M sale de la misma consulta que la lista y N excluye las retiradas. En `ENTORNO=demo` esas
+  34 incluyen las 2 misiones marcadas `es_demo` (MIS-0001 y MIS-0002), porque en demo se cargan y se listan;
+  en `prod` no se cargan.
+- **Se dejó:** los nombres internos del código (`siguienteCaso`, `/api/siguiente-caso`, `CalificacionCaso`)
+  y el eslogan de la portada «Decide como en la consulta, caso a caso» (idiomático, no cuenta ni nombra nada).
+
+### D-37 · Las pruebas usan su propia base (T1B)
+
+- **Qué:** `go test ./...` se conecta a `oddysmedic_test` (la crea sola, en el mismo Postgres de la demo) y se
+  niega a correr si `TEST_DATABASE_URL` apunta a una base cuyo nombre no termine en `_test`. Sin la variable,
+  usa `postgres://oddys:oddys_local@localhost:54330/oddysmedic_test`; sin servidor, las pruebas con base se
+  saltan. Dentro de esa base cada prueba sigue teniendo su propio esquema, migrado y borrado al terminar.
+- **Por qué:** la verificación T1 corrió contra la base de la demo y dejó sesiones de prueba y calibración de
+  variantes movida.
+- **Ojo:** las pruebas e2e de Playwright con proyecto `api` SÍ usan la API y la base de la demo (juegan misiones
+  de verdad). Tras correrlas, `scripts/reiniciar_progreso.sh`.
+
+### D-38 · Reinicio del progreso (T1B)
+
+- **Qué:** `scripts/reiniciar_progreso.sh` (envuelve `src/back/cmd/reiniciar`) muestra cuánto progreso hay,
+  pide escribir REINICIAR y entonces borra estudiantes, sesiones, respuestas, niveles de competencia,
+  decisiones del motor y calificaciones, y devuelve cada variante a su `dificultad_motor` inicial (con
+  `motor.DificultadInicial`, la misma función del importador) con `n_respuestas = 0`. No toca el contenido ni
+  el historial de importaciones. `-si` omite la pregunta.
+- **Por qué:** dejar la demo limpia sin volver a cargar el Excel (volver a cargarlo no sirve: K15 protege las
+  variantes ya usadas y no recalibra).

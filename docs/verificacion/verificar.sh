@@ -8,7 +8,8 @@
 # 2. Typecheck, build y pruebas e2e del front (el stack completo debe estar arriba: docker compose up -d --build).
 set -euo pipefail
 raiz="$(cd "$(dirname "$0")/../.." && pwd)"
-export TEST_DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable"
+# Las pruebas usan la base oddysmedic_test (se crea sola); nunca la de la demo (D-37).
+export TEST_DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic_test?sslmode=disable"
 
 docker compose -f "$raiz/docker-compose.yml" up -d postgres
 echo "== Backend: go vet y go test =="

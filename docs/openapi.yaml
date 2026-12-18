@@ -737,9 +737,10 @@ components:
 
     IntentoDeHistorial:
       type: object
-      required: [sesion_id, mision_titulo, paciente, perfil_paciente, orden, titulo, tipo_respuesta, confianza, tiempo_s, respondido_en]
+      required: [sesion_id, sesion_finalizada, mision_titulo, paciente, perfil_paciente, orden, titulo, tipo_respuesta, confianza, tiempo_s, respondido_en]
       properties:
         sesion_id: { type: string, format: uuid }
+        sesion_finalizada: { type: boolean, description: La sesión de esta respuesta ya terminó (tiene resultado). }
         mision_titulo: { type: string }
         paciente: { type: string }
         perfil_paciente:
@@ -772,7 +773,7 @@ components:
       type: object
       required: [tipo, eleccion, motivo, fecha]
       properties:
-        tipo: { type: string, enum: [Siguiente caso, Variante] }
+        tipo: { type: string, enum: [Siguiente misión, Variante] }
         eleccion: { type: string }
         motivo: { type: string }
         probabilidad: { type: integer }

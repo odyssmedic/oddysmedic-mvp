@@ -1,0 +1,21 @@
+Evidencia T1B punto 6: reinicio de la base de la demo (scripts/reiniciar_progreso.sh).
+
+ANTES (la base de la demo tras la Tarea 1: sesiones de prueba y calibración movida)
+  contenido caso/pregunta/variante/mision/opcion/importacion = 26/98/128/34/392/7
+  progreso  estudiante/sesion/intento/estado_comp/decision/feedback = 35/163/341/115/674/3
+  variantes: 29 de 128 con n_respuestas > 0 y d distinto del inicial (por ejemplo Básica/Guiada con d = 1.257,
+  Avanzada/Estándar con d = 2.43, Intermedia/Estándar con d = 3.18)
+
+DESPUÉS (tras escribir REINICIAR)
+  Listo. Se borraron 35 estudiantes, 163 sesiones, 341 respuestas, 115 niveles, 674 decisiones y 3 calificaciones.
+  128 variantes volvieron a su dificultad inicial con n_respuestas = 0.
+  contenido caso/pregunta/variante/mision/opcion/importacion = 26/98/128/34/392/7      (idéntico)
+  progreso  estudiante/sesion/intento/estado_comp/decision/feedback = 0/0/0/0/0/0
+  Avanzada   Estándar  d=1     variantes=10  sum(n)=0
+  Básica     Estándar  d=-1    variantes=7   sum(n)=0
+  Básica     Guiada    d=-1.5  variantes=23  sum(n)=0
+  Intermedia Estándar  d=0     variantes=81  sum(n)=0
+  Intermedia Guiada    d=-0.5  variantes=7   sum(n)=0
+
+Después de volver a correr go test (TestContrato_ElFeedbackEsInmediato, TestReinicio, TestSimulacion) contra la
+base de pruebas, la base de la demo seguía igual: progreso 0/0/0/0/0/0 y 10 variantes Avanzada/Estándar con d=1.
