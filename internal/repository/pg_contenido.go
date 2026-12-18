@@ -481,7 +481,7 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 		SELECT * FROM (
 		    SELECT s.id::text AS sesion_id, m.id, m.titulo_publico, c.alias_paciente, c.edad, c.unidad_edad,
 		           CASE WHEN c.sexo IN ('Femenino', 'Masculino', 'Intersexual') THEN c.sexo END,
-		           p.id, p.orden, tipo.etiqueta,
+		           s.estado = 'Finalizada', p.id, p.orden, tipo.etiqueta,
 		           competencia.codigo, i.tipo_respuesta, i.resultado, i.opcion_id, o.texto, i.confianza,
 		           GREATEST(0, round(extract(epoch FROM (i.respondido_en - i.mostrado_en))))::int,
 		           v.tiempo_estimado_s, i.respondido_en, i.probabilidad_estimada, i.theta_antes, i.theta_despues,
@@ -519,7 +519,7 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 	for filas.Next() {
 		var h model.IntentoDelHistorial
 		if err := filas.Scan(&h.SesionID, &h.MisionID, &h.MisionTitulo, &h.PacienteAlias, &h.PacienteEdad,
-			&h.PacienteUnidadEdad, &h.PacienteSexo, &h.PosicionID, &h.Orden,
+			&h.PacienteUnidadEdad, &h.PacienteSexo, &h.SesionFinalizada, &h.PosicionID, &h.Orden,
 			&h.Titulo, &h.CompetenciaCodigo, &h.TipoRespuesta, &h.Resultado, &h.OpcionID, &h.RespuestaTexto,
 			&h.Confianza, &h.Segundos, &h.TiempoEstimadoS, &h.RespondidoEn, &h.Probabilidad, &h.ThetaAntes,
 			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion); err != nil {

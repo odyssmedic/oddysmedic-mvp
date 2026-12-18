@@ -336,7 +336,7 @@ func historialDTO(historial []model.IntentoDelHistorial) []dto.IntentoDeHistoria
 	resultado := make([]dto.IntentoDeHistorial, 0, len(historial))
 	for _, intento := range historial {
 		fila := dto.IntentoDeHistorial{
-			SesionID: intento.SesionID, MisionTitulo: intento.MisionTitulo,
+			SesionID: intento.SesionID, SesionFinalizada: intento.SesionFinalizada, MisionTitulo: intento.MisionTitulo,
 			Paciente: textoO(intento.PacienteAlias, "Paciente"), PerfilPaciente: perfilDelHistorial(intento),
 			Orden: intento.Orden, Titulo: intento.Titulo,
 			CompetenciaCodigo: textoO(intento.CompetenciaCodigo, ""), TipoRespuesta: intento.TipoRespuesta,

@@ -182,21 +182,24 @@ type IntentoDelHistorial struct {
 	PacienteEdad       *float64
 	PacienteUnidadEdad *string
 	PacienteSexo       *string
-	PosicionID         string
-	Orden              int
-	Titulo             string // tipo de decisión
-	CompetenciaCodigo  *string
-	TipoRespuesta      string
-	Resultado          *string
-	OpcionID           *string
-	RespuestaTexto     *string // texto de la opción elegida
-	Confianza          string
-	Segundos           int
-	TiempoEstimadoS    *int
-	RespondidoEn       time.Time
-	Probabilidad       *float64
-	ThetaAntes         *float64
-	ThetaDespues       *float64
+	// SesionFinalizada dice si la sesión de este intento ya terminó. «Misiones recientes» solo
+	// muestra las terminadas (un resultado solo existe cuando la sesión cierra).
+	SesionFinalizada  bool
+	PosicionID        string
+	Orden             int
+	Titulo            string // tipo de decisión
+	CompetenciaCodigo *string
+	TipoRespuesta     string
+	Resultado         *string
+	OpcionID          *string
+	RespuestaTexto    *string // texto de la opción elegida
+	Confianza         string
+	Segundos          int
+	TiempoEstimadoS   *int
+	RespondidoEn      time.Time
+	Probabilidad      *float64
+	ThetaAntes        *float64
+	ThetaDespues      *float64
 	// NDespues es cuántas respuestas calificadas llevaba el alumno en esa competencia tras
 	// esta (1 = fue la primera).
 	NDespues    int

@@ -355,9 +355,11 @@ type SiguienteCaso struct {
 
 // IntentoDeHistorial es una respuesta pasada del alumno.
 type IntentoDeHistorial struct {
-	SesionID     string `json:"sesion_id"`
-	MisionTitulo string `json:"mision_titulo"`
-	Paciente     string `json:"paciente"`
+	SesionID string `json:"sesion_id"`
+	// SesionFinalizada es true si la sesión de esta respuesta ya terminó (tiene resultado).
+	SesionFinalizada bool   `json:"sesion_finalizada"`
+	MisionTitulo     string `json:"mision_titulo"`
+	Paciente         string `json:"paciente"`
 	// PerfilPaciente repite el nombre con su edad y sexo (cuando están definidos): lo que
 	// hace falta para escribir «Nombre, 68 años» y para dibujar el retrato del paciente.
 	PerfilPaciente    Paciente  `json:"perfil_paciente"`

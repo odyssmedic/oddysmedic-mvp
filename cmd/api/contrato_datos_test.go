@@ -488,6 +488,9 @@ func TestContrato_ElProgresoTraeElPerfilDelPaciente(t *testing.T) {
 		t.Fatalf("el historial trae %d respuestas y se dio 1", len(historial))
 	}
 	esElena("historial", historial[0].(map[string]any)["perfil_paciente"].(map[string]any))
+	if historial[0].(map[string]any)["sesion_finalizada"] != false {
+		t.Errorf("la sesión sigue abierta y el historial dice sesion_finalizada = %v", historial[0].(map[string]any)["sesion_finalizada"])
+	}
 	errores := progreso["errores"].([]any)
 	if len(errores) != 1 {
 		t.Fatalf("errores repetidos: %d; se esperaba 1", len(errores))
