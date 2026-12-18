@@ -8,10 +8,10 @@ info:
     **Contrato de visibilidad.** Ninguna respuesta al alumno incluye `interpretacion_dato`,
     `rol_problema`, `tema_codigo`, `objetivo`, `titulo_interno` ni notas editoriales. `es_correcta`
     y las explicaciones solo aparecen dentro de `Correccion`, que el servidor envía después de
-    responder y solo cuando la política de la misión lo permite:
-
-    - misión «Tras confirmar»: la corrección llega en la respuesta de cada intento;
-    - misión «Al finalizar»: la corrección llega con el resultado, al cerrar la sesión.
+    responder. La política es la misma en todas las misiones (D-34): la corrección llega en la
+    respuesta de cada intento y al releer una parada ya respondida; el resultado de la sesión
+    (`/resultado`) es el resumen del final. La columna `feedback_aprendizaje` del Excel se importa
+    pero no decide nada: `Sesion.feedback_aprendizaje` informa la política que de verdad se aplica.
 
     **Identidad del alumno.** Todavía no hay autenticación. `POST /api/estudiantes` crea un
     estudiante anónimo y las rutas del alumno exigen su id en la cabecera `X-Estudiante-Id`.
@@ -443,7 +443,10 @@ components:
 
     Paciente:
       type: object
-      description: Datos del paciente que pueden mostrarse. Solo `alias` viene siempre; el resto depende de la lista blanca de la variante.
+      description: >-
+        Datos del paciente que pueden mostrarse. `alias` viene siempre; `edad`, `unidad_edad` y `sexo` vienen cuando
+        el caso los tiene definidos (D-35). `motivo_consulta` y `contexto_asistencial` dependen de la lista blanca
+        de la variante (D-20). En una parada en juego (`Parada.paciente`) todo depende de la lista blanca.
       required: [alias]
       properties:
         alias: { type: string }
@@ -734,11 +737,13 @@ components:
 
     IntentoDeHistorial:
       type: object
-      required: [sesion_id, mision_titulo, paciente, orden, titulo, tipo_respuesta, confianza, tiempo_s, respondido_en]
+      required: [sesion_id, mision_titulo, paciente, perfil_paciente, orden, titulo, tipo_respuesta, confianza, tiempo_s, respondido_en]
       properties:
         sesion_id: { type: string, format: uuid }
         mision_titulo: { type: string }
         paciente: { type: string }
+        perfil_paciente:
+          $ref: "#/components/schemas/Paciente"
         orden: { type: integer }
         titulo: { type: string }
         competencia_codigo: { type: string }
@@ -759,7 +764,8 @@ components:
         veces: { type: integer }
         casos:
           type: array
-          items: { type: string }
+          description: Pacientes en los que apareció, con su edad y sexo para dibujar el retrato.
+          items: { $ref: "#/components/schemas/Paciente" }
         para_recordar: { type: string }
 
     DecisionDelSistema:
