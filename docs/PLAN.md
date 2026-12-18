@@ -13,13 +13,13 @@ MVP/
 ├── docs/                     fuentes de verdad + PLAN, DECISIONES, GUIA_BACKEND, openapi.yaml
 ├── respaldo/                 el zip original del backend (no se versiona)
 └── src/
-    ├── front/                repo git del front (clon de «Build OddysMedic Case Journey»)
-    └── back/                 repo git del backend Go (antes «odyss-back-main», sin git)
+    ├── front/                React + Vite (antes un clon de «Build OddysMedic Case Journey»)
+    └── back/                 backend Go (antes «odyss-back-main»)
 ```
 
-Son **tres repos git**: `src/front`, `src/back` y la raíz (solo `docs/`, el compose y el README). Ver D-01 y
-D-02 en `DECISIONES.md`. En los tres el trabajo va en la rama `feat/integracion-backend`, con un commit
-por etapa y sin `push`.
+> **Actualización (D-39):** durante las etapas del plan fueron **tres repos git** (`src/front`, `src/back` y
+> la raíz). Desde la unificación es **un solo repositorio** (este, rama `main`) y su historial incluye el de
+> los otros dos. El resto de este documento conserva el texto original.
 
 ## 2. Auditoría del backend existente (`src/back`, rama `main`)
 

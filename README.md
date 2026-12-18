@@ -8,9 +8,11 @@ MVP/
 ├── docker-compose.yml   Postgres + API + front
 ├── docs/                fuentes de verdad, plan, decisiones, guía del backend, openapi.yaml
 └── src/
-    ├── front/           React + Vite + TypeScript (repo git propio)
-    └── back/            Go (repo git propio)
+    ├── front/           React + Vite + TypeScript
+    └── back/            Go
 ```
+
+Todo vive en **un solo repositorio git** (este, rama `main`).
 
 ## Levantar todo
 

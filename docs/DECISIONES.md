@@ -20,7 +20,7 @@ visible o tocan algo que el equipo médico todavía no confirmó.
 
 ## Organización
 
-### D-01 · Carpeta `src/` con `front` y `back`
+### D-01 · Carpeta `src/` con `front` y `back` (superada por D-39: ahora es un solo repo)
 
 - **Qué:** `src/front` es un clon local de `Build OddysMedic Case Journey` (conserva historial y el remoto
   `origin` de GitHub). `src/back` es el contenido de `odyss-back-main`. Los documentos pasaron a `docs/`.
@@ -31,7 +31,7 @@ visible o tocan algo que el equipo médico todavía no confirmó.
 - **Ojo:** el front ahora existe en dos sitios. El de trabajo es `MVP/src/front`. Cuando quieras publicar,
   haz `git push origin feat/integracion-backend` desde ahí.
 
-### D-02 · La raíz `MVP/` es un tercer repo git
+### D-02 · La raíz `MVP/` es un tercer repo git (superada por D-39)
 
 - **Qué:** `git init` en la raíz, ignorando `src/front`, `src/back` y `respaldo/`. Versiona `docs/`,
   `docker-compose.yml` y `README.md`.
@@ -452,3 +452,18 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   el historial de importaciones. `-si` omite la pregunta.
 - **Por qué:** dejar la demo limpia sin volver a cargar el Excel (volver a cargarlo no sirve: K15 protege las
   variantes ya usadas y no recalibra).
+
+### D-39 · ⚠ Un solo repositorio: MVP (T1B)
+
+- **Qué:** el repo `MVP` es el central. `src/back` y `src/front` dejaron de ser repos git propios: su contenido y
+  **todo su historial** se fusionaron en `MVP` (rama `main`), y desaparecieron las ramas `feat/integracion-backend`,
+  `t1-verificacion` y `t1-correcciones` (estaban en línea recta y quedaron incluidas en `main`; ningún commit se
+  perdió).
+- **Respaldo:** los `.git` que tenían los repos internos se guardaron sin tocar en
+  `respaldo/git-back-antes-de-unificar` y `respaldo/git-front-antes-de-unificar` (carpeta ignorada por git). El del
+  front conserva su remoto `origin` (`CaVassM/Build-OddysMedic-Case-Journey`) y la rama `ui-ficha-clinica` remota.
+- **Qué implica:** (1) `MVP` no tiene remoto: hay que crear o elegir uno para subirlo. (2) El deploy de la demo en
+  Vercel estaba ligado al repo de GitHub del front (`vercel.json` en `src/front`, se publicaba con cada push a
+  `main`): al subir `MVP` hay que apuntar Vercel a este repo con «Root Directory» = `src/front`. (3) Mientras no se
+  haga eso, el repo de GitHub del front **no recibe** estos cambios.
+- **Alternativas:** dejar tres repos (como estaba); submódulos o `git subtree` (más ceremonia).
