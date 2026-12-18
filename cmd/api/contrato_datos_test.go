@@ -369,3 +369,117 @@ func TestContrato_ElFeedbackEsInmediatoEnTodasLasMisiones(t *testing.T) {
 		})
 	}
 }
+
+// TestContrato_LaTarjetaDelPacienteTraeSiempreEdadYSexo: con el banco real, las 34 misiones
+// listan al paciente con la edad y el sexo que tiene el caso, sin depender de la lista blanca
+// del primer puesto (D-35). Es lo que permite escribir «Rafael, 52 años» en todas las tarjetas y
+// elegir un retrato que coincida con el paciente. Lo que SÍ sigue gobernado por la lista blanca
+// (D-20) es el motivo de consulta: aquí se comprueba que no se coló en las misiones que no lo
+// autorizan.
+func TestContrato_LaTarjetaDelPacienteTraeSiempreEdadYSexo(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+
+	lista := alumno.ok(http.MethodGet, "/api/territorios/TER-ENDO/misiones", nil)
+	misiones := lista["misiones"].([]any)
+	if len(misiones) != 34 {
+		t.Fatalf("el territorio debía listar 34 misiones y lista %d", len(misiones))
+	}
+	sinEdad := 0
+	for _, elemento := range misiones {
+		mision := elemento.(map[string]any)
+		paciente := mision["paciente"].(map[string]any)
+		donde := fmt.Sprintf("%s (%s)", mision["titulo_publico"], paciente["alias"])
+
+		// Lo que dice el caso en la base: la verdad contra la que se compara.
+		var edad *float64
+		var unidad *string
+		var sexo string
+		var motivoAutorizado bool
+		base.Valor(t, []any{&edad, &unidad, &sexo, &motivoAutorizado}, `
+			SELECT c.edad::float8, c.unidad_edad, c.sexo,
+			       EXISTS (SELECT 1 FROM posicion p
+			                 JOIN posicion_variante pv ON pv.posicion_id = p.id AND pv.por_defecto
+			                 JOIN variante_dato vd ON vd.variante_id = pv.variante_id
+			                                      AND vd.tipo_dato = 'Campo caso' AND vd.campo_caso = 'motivo_consulta'
+			                WHERE p.mision_id = m.id
+			                  AND p.orden = (SELECT min(orden) FROM posicion WHERE mision_id = m.id))
+			  FROM mision m JOIN caso c ON c.id = m.caso_id WHERE m.id::text = $1`, mision["id"])
+
+		if edad == nil {
+			sinEdad++
+			if _, hay := paciente["edad"]; hay {
+				t.Errorf("%s: el caso no tiene edad definida y la API envía una", donde)
+			}
+		} else {
+			if paciente["edad"] != *edad || paciente["unidad_edad"] != *unidad {
+				t.Errorf("%s: la API dice %v %v y el caso tiene %v %s", donde, paciente["edad"], paciente["unidad_edad"], *edad, *unidad)
+			}
+		}
+		if sexo == "Femenino" || sexo == "Masculino" || sexo == "Intersexual" {
+			if paciente["sexo"] != sexo {
+				t.Errorf("%s: la API dice sexo %v y el caso tiene %s", donde, paciente["sexo"], sexo)
+			}
+		} else if _, hay := paciente["sexo"]; hay {
+			t.Errorf("%s: el sexo del caso es «%s» (no definido) y la API envía %v", donde, sexo, paciente["sexo"])
+		}
+		if _, hay := paciente["motivo_consulta"]; hay && !motivoAutorizado {
+			t.Errorf("%s: el motivo de consulta salió sin estar en la lista blanca de la primera parada", donde)
+		}
+	}
+	t.Logf("misiones cuyo caso no tiene edad definida: %d de %d", sinEdad, len(misiones))
+}
+
+// TestContrato_ElProgresoTraeElPerfilDelPaciente: el historial y los errores repetidos llevan
+// el nombre del paciente con su edad y sexo (los de Elena en MIS-0001: 68 años, femenino), que es
+// lo que el front necesita para dibujar el mismo retrato en «Casos recientes» y en el progreso.
+func TestContrato_ElProgresoTraeElPerfilDelPaciente(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+
+	var misionID string
+	base.Valor(t, []any{&misionID}, `SELECT id::text FROM mision WHERE clave_excel = 'MIS-0001-v01'`)
+	sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": misionID})
+	sesionID := sesion["id"].(string)
+	// Se falla la primera parada con un distractor que tenga error probable, para que también
+	// aparezca en «errores».
+	var opcionID string
+	base.Valor(t, []any{&opcionID}, `
+		SELECT o.id::text FROM sesion s JOIN posicion p ON p.mision_id = s.mision_id AND p.orden = 1
+		  JOIN opcion o ON o.pregunta_id = p.pregunta_id AND NOT o.es_correcta AND o.error_principal_id IS NOT NULL
+		 WHERE s.id::text = $1 ORDER BY o.orden LIMIT 1`, sesionID)
+	alumno.ok(http.MethodGet, "/api/sesiones/"+sesionID+"/paradas/1", nil)
+	alumno.ok(http.MethodPost, "/api/sesiones/"+sesionID+"/intentos", map[string]any{
+		"orden": 1, "tipo_respuesta": model.RespuestaOpcion, "opcion_id": opcionID,
+	})
+
+	progreso := alumno.ok(http.MethodGet, "/api/progreso", nil)
+	esElena := func(donde string, perfil map[string]any) {
+		t.Helper()
+		if perfil["alias"] != "Elena (ficticia)" || perfil["edad"] != float64(68) ||
+			perfil["unidad_edad"] != "Años" || perfil["sexo"] != "Femenino" {
+			t.Errorf("%s: el perfil del paciente es %v; se esperaba Elena, 68 Años, Femenino", donde, perfil)
+		}
+		for _, privado := range []string{"motivo_consulta", "contexto_asistencial"} {
+			if _, hay := perfil[privado]; hay {
+				t.Errorf("%s: el perfil no debía traer %s", donde, privado)
+			}
+		}
+	}
+	historial := progreso["historial"].([]any)
+	if len(historial) != 1 {
+		t.Fatalf("el historial trae %d respuestas y se dio 1", len(historial))
+	}
+	esElena("historial", historial[0].(map[string]any)["perfil_paciente"].(map[string]any))
+	errores := progreso["errores"].([]any)
+	if len(errores) != 1 {
+		t.Fatalf("errores repetidos: %d; se esperaba 1", len(errores))
+	}
+	casos := errores[0].(map[string]any)["casos"].([]any)
+	if len(casos) != 1 {
+		t.Fatalf("el error trae %d casos; se esperaba 1", len(casos))
+	}
+	esElena("errores.casos", casos[0].(map[string]any))
+}

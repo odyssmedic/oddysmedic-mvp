@@ -37,8 +37,9 @@ type TerritorioVisible struct {
 }
 
 // PacienteVisible son los datos del paciente que se pueden mostrar ANTES de empezar una
-// misión. El alias siempre; los demás solo si están en la lista blanca de la variante por
-// defecto del primer puesto (docs/DECISIONES.md, D-20). Lo que no se puede mostrar llega nil.
+// misión. El alias, la edad y el sexo siempre que estén definidos (D-35); el motivo de consulta
+// y el contexto asistencial solo si están en la lista blanca de la variante por defecto del
+// primer puesto (D-20). Lo que no se puede mostrar llega nil.
 type PacienteVisible struct {
 	Alias               *string
 	Edad                *float64
@@ -172,25 +173,30 @@ type Competencia struct {
 // IntentoDelHistorial es una respuesta calificada del alumno con lo necesario para la
 // pantalla de progreso y para el resultado de una sesión.
 type IntentoDelHistorial struct {
-	SesionID          string
-	MisionID          string
-	MisionTitulo      string
-	PacienteAlias     *string
-	PosicionID        string
-	Orden             int
-	Titulo            string // tipo de decisión
-	CompetenciaCodigo *string
-	TipoRespuesta     string
-	Resultado         *string
-	OpcionID          *string
-	RespuestaTexto    *string // texto de la opción elegida
-	Confianza         string
-	Segundos          int
-	TiempoEstimadoS   *int
-	RespondidoEn      time.Time
-	Probabilidad      *float64
-	ThetaAntes        *float64
-	ThetaDespues      *float64
+	SesionID      string
+	MisionID      string
+	MisionTitulo  string
+	PacienteAlias *string
+	// Edad, unidad y sexo del paciente (nil si no están definidos): sirven para escribir
+	// «Nombre, 68 años» y para elegir su retrato en el progreso y en los casos recientes.
+	PacienteEdad       *float64
+	PacienteUnidadEdad *string
+	PacienteSexo       *string
+	PosicionID         string
+	Orden              int
+	Titulo             string // tipo de decisión
+	CompetenciaCodigo  *string
+	TipoRespuesta      string
+	Resultado          *string
+	OpcionID           *string
+	RespuestaTexto     *string // texto de la opción elegida
+	Confianza          string
+	Segundos           int
+	TiempoEstimadoS    *int
+	RespondidoEn       time.Time
+	Probabilidad       *float64
+	ThetaAntes         *float64
+	ThetaDespues       *float64
 	// NDespues es cuántas respuestas calificadas llevaba el alumno en esa competencia tras
 	// esta (1 = fue la primera).
 	NDespues    int

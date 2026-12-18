@@ -337,7 +337,8 @@ func historialDTO(historial []model.IntentoDelHistorial) []dto.IntentoDeHistoria
 	for _, intento := range historial {
 		fila := dto.IntentoDeHistorial{
 			SesionID: intento.SesionID, MisionTitulo: intento.MisionTitulo,
-			Paciente: textoO(intento.PacienteAlias, "Paciente"), Orden: intento.Orden, Titulo: intento.Titulo,
+			Paciente: textoO(intento.PacienteAlias, "Paciente"), PerfilPaciente: perfilDelHistorial(intento),
+			Orden: intento.Orden, Titulo: intento.Titulo,
 			CompetenciaCodigo: textoO(intento.CompetenciaCodigo, ""), TipoRespuesta: intento.TipoRespuesta,
 			Resultado: textoO(intento.Resultado, ""), Confianza: intento.Confianza, TiempoS: intento.Segundos,
 			RespondidoEn: intento.RespondidoEn,
@@ -419,12 +420,12 @@ func erroresDTO(historial []model.IntentoDelHistorial) []dto.ErrorRepetido {
 		if !yaEsta {
 			posicion = len(errores)
 			indice[*intento.ErrorCodigo] = posicion
-			errores = append(errores, dto.ErrorRepetido{Codigo: *intento.ErrorCodigo, Titulo: textoO(intento.ErrorTitulo, ""), Casos: []string{}})
+			errores = append(errores, dto.ErrorRepetido{Codigo: *intento.ErrorCodigo, Titulo: textoO(intento.ErrorTitulo, ""), Casos: []dto.Paciente{}})
 		}
 		errores[posicion].Veces++
 		errores[posicion].ParaRecordar = textoO(intento.Retroalimentacion, errores[posicion].ParaRecordar)
-		if paciente := textoO(intento.PacienteAlias, "Paciente"); !contieneTexto(errores[posicion].Casos, paciente) {
-			errores[posicion].Casos = append(errores[posicion].Casos, paciente)
+		if perfil := perfilDelHistorial(intento); !incluyeAlPaciente(errores[posicion].Casos, perfil.Alias) {
+			errores[posicion].Casos = append(errores[posicion].Casos, perfil)
 		}
 	}
 	sort.SliceStable(errores, func(i, j int) bool { return errores[i].Veces > errores[j].Veces })
@@ -444,12 +445,29 @@ func decisionDTO(decision model.DecisionVisible) dto.DecisionDelSistema {
 	return resultado
 }
 
-// contieneTexto dice si un texto ya está en una lista.
-func contieneTexto(lista []string, buscado string) bool {
-	for _, elemento := range lista {
-		if elemento == buscado {
+// incluyeAlPaciente dice si un paciente (por su alias) ya está en una lista de pacientes.
+func incluyeAlPaciente(lista []dto.Paciente, alias string) bool {
+	for _, paciente := range lista {
+		if paciente.Alias == alias {
 			return true
 		}
 	}
 	return false
+}
+
+// perfilDelHistorial arma el perfil del paciente de un intento: su nombre con la edad y el sexo
+// que tenga definidos.
+//
+// Parámetro: intento, una fila del historial.
+// Devuelve un dto.Paciente solo con alias, edad, unidad de edad y sexo (nada del motivo ni del
+// contexto: eso depende de la lista blanca de cada variante).
+// Existe para que el front dibuje el retrato y escriba «Nombre, 68 años» igual que en las
+// tarjetas de misión.
+func perfilDelHistorial(intento model.IntentoDelHistorial) dto.Paciente {
+	return dto.Paciente{
+		Alias:      textoO(intento.PacienteAlias, "Paciente"),
+		Edad:       intento.PacienteEdad,
+		UnidadEdad: intento.PacienteUnidadEdad,
+		Sexo:       intento.PacienteSexo,
+	}
 }

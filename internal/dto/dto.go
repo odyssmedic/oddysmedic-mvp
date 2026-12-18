@@ -78,7 +78,8 @@ type Territorios struct {
 }
 
 // Paciente son los datos del paciente que se pueden mostrar antes de empezar la misión.
-// Solo `alias` viene siempre; el resto depende de la lista blanca.
+// `alias` viene siempre; `edad`, `unidad_edad` y `sexo` vienen cuando el caso los tiene
+// definidos (D-35). `motivo_consulta` y `contexto_asistencial` dependen de la lista blanca.
 type Paciente struct {
 	Alias               string   `json:"alias"`
 	Edad                *float64 `json:"edad,omitempty"`
@@ -354,9 +355,12 @@ type SiguienteCaso struct {
 
 // IntentoDeHistorial es una respuesta pasada del alumno.
 type IntentoDeHistorial struct {
-	SesionID          string    `json:"sesion_id"`
-	MisionTitulo      string    `json:"mision_titulo"`
-	Paciente          string    `json:"paciente"`
+	SesionID     string `json:"sesion_id"`
+	MisionTitulo string `json:"mision_titulo"`
+	Paciente     string `json:"paciente"`
+	// PerfilPaciente repite el nombre con su edad y sexo (cuando están definidos): lo que
+	// hace falta para escribir «Nombre, 68 años» y para dibujar el retrato del paciente.
+	PerfilPaciente    Paciente  `json:"perfil_paciente"`
 	Orden             int       `json:"orden"`
 	Titulo            string    `json:"titulo"`
 	CompetenciaCodigo string    `json:"competencia_codigo,omitempty"`
@@ -372,10 +376,11 @@ type IntentoDeHistorial struct {
 
 // ErrorRepetido agrupa las veces que el alumno eligió un mismo error probable.
 type ErrorRepetido struct {
-	Codigo string   `json:"codigo"`
-	Titulo string   `json:"titulo"`
-	Veces  int      `json:"veces"`
-	Casos  []string `json:"casos"` // pacientes en los que apareció
+	Codigo string `json:"codigo"`
+	Titulo string `json:"titulo"`
+	Veces  int    `json:"veces"`
+	// Casos son los pacientes en los que apareció, con su edad y sexo para dibujar el retrato.
+	Casos []Paciente `json:"casos"`
 	// ParaRecordar es el mensaje educativo de la última pregunta donde ocurrió.
 	ParaRecordar string `json:"para_recordar,omitempty"`
 }

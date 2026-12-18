@@ -136,8 +136,13 @@ func (r *ContenidoPG) Territorios(ctx context.Context, mundoCodigo string) ([]mo
 //
 // Partes que merecen explicación:
 //
+//   - La edad y el sexo del paciente se devuelven SIEMPRE (D-35): son su identidad en las
+//     tarjetas («Rafael, 52 años») y de ellos depende el retrato. El sexo solo si está
+//     definido (Femenino, Masculino o Intersexual); «No definido», «Pendiente» y «No aplica»
+//     llegan NULL.
 //   - «visibles» reúne los campos del caso que autoriza la variante POR DEFECTO del PRIMER
-//     puesto. Solo esos campos del paciente se devuelven; el resto llega NULL (D-20).
+//     puesto. El motivo de consulta y el contexto asistencial SOLO se devuelven si están ahí;
+//     si no, llegan NULL (D-20, que D-35 deja vigente para estos dos campos).
 //     LATERAL permite que la subconsulta use columnas de la fila de fuera (m.id).
 //   - «ultima» es la última sesión terminada del alumno para esa misión (por código lógico).
 //   - El tiempo estimado se calcula: lectura + transiciones + la variante por defecto de cada
@@ -153,9 +158,9 @@ const consultaDeMisiones = `
 	             JOIN variante v ON v.id = pv.variante_id
 	            WHERE p.mision_id = m.id), 0),
 	       c.alias_paciente,
-	       CASE WHEN 'edad' = ANY (visibles.campos) THEN c.edad END,
-	       CASE WHEN 'edad' = ANY (visibles.campos) THEN c.unidad_edad END,
-	       CASE WHEN 'sexo' = ANY (visibles.campos) THEN c.sexo END,
+	       c.edad,
+	       c.unidad_edad,
+	       CASE WHEN c.sexo IN ('Femenino', 'Masculino', 'Intersexual') THEN c.sexo END,
 	       CASE WHEN 'motivo_consulta' = ANY (visibles.campos) THEN c.motivo_consulta END,
 	       CASE WHEN 'contexto_asistencial' = ANY (visibles.campos) THEN c.contexto_asistencial END,
 	       ultima.id,
@@ -474,7 +479,9 @@ func (r *ContenidoPG) Competencias(ctx context.Context) ([]model.Competencia, er
 func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID string) ([]model.IntentoDelHistorial, error) {
 	const sql = `
 		SELECT * FROM (
-		    SELECT s.id::text AS sesion_id, m.id, m.titulo_publico, c.alias_paciente, p.id, p.orden, tipo.etiqueta,
+		    SELECT s.id::text AS sesion_id, m.id, m.titulo_publico, c.alias_paciente, c.edad, c.unidad_edad,
+		           CASE WHEN c.sexo IN ('Femenino', 'Masculino', 'Intersexual') THEN c.sexo END,
+		           p.id, p.orden, tipo.etiqueta,
 		           competencia.codigo, i.tipo_respuesta, i.resultado, i.opcion_id, o.texto, i.confianza,
 		           GREATEST(0, round(extract(epoch FROM (i.respondido_en - i.mostrado_en))))::int,
 		           v.tiempo_estimado_s, i.respondido_en, i.probabilidad_estimada, i.theta_antes, i.theta_despues,
@@ -511,7 +518,8 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 	var historial []model.IntentoDelHistorial
 	for filas.Next() {
 		var h model.IntentoDelHistorial
-		if err := filas.Scan(&h.SesionID, &h.MisionID, &h.MisionTitulo, &h.PacienteAlias, &h.PosicionID, &h.Orden,
+		if err := filas.Scan(&h.SesionID, &h.MisionID, &h.MisionTitulo, &h.PacienteAlias, &h.PacienteEdad,
+			&h.PacienteUnidadEdad, &h.PacienteSexo, &h.PosicionID, &h.Orden,
 			&h.Titulo, &h.CompetenciaCodigo, &h.TipoRespuesta, &h.Resultado, &h.OpcionID, &h.RespuestaTexto,
 			&h.Confianza, &h.Segundos, &h.TiempoEstimadoS, &h.RespondidoEn, &h.Probabilidad, &h.ThetaAntes,
 			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion); err != nil {
