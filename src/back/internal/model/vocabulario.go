@@ -55,6 +55,7 @@ const (
 const (
 	DecisionMision   = "Misión"   // una recomendación de RECOMENDAR-MISIÓN
 	DecisionVariante = "Variante" // una variante fijada por ELEGIR-VARIANTE
+	DecisionRefuerzo = "Refuerzo" // una pregunta tipo examen elegida como refuerzo (D-45)
 )
 
 // Códigos de las reglas del motor, sembradas por la migración 000005.
@@ -67,6 +68,16 @@ const (
 	// ReglaRefuerzoExamen es la que agrega preguntas tipo examen al final de una misión (D-45).
 	ReglaRefuerzoExamen = "MOT-0005"
 )
+
+// Tipos de parada de un intento (intento.tipo_parada, D-45): las de caso pertenecen a una posición
+// de la misión; las de refuerzo son preguntas tipo examen que se agregan al final.
+const (
+	ParadaCaso     = "Caso"
+	ParadaRefuerzo = "Refuerzo"
+)
+
+// FormatoExamen es el formato (pregunta.formato) de las preguntas tipo examen: no tienen caso ni nodo.
+const FormatoExamen = "Examen"
 
 // Momento del feedback de una misión (mision.feedback_aprendizaje).
 //

@@ -588,7 +588,9 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 		SELECT * FROM (
 		    SELECT s.id::text AS sesion_id, m.id, m.titulo_publico, c.alias_paciente, c.edad, c.unidad_edad,
 		           CASE WHEN c.sexo IN ('Femenino', 'Masculino', 'Intersexual') THEN c.sexo END,
-		           s.estado = 'Finalizada', p.id, p.orden, tipo.etiqueta,
+		           s.estado = 'Finalizada', COALESCE(p.id::text, ''),
+		           COALESCE(p.orden, (SELECT count(*) FROM posicion todas WHERE todas.mision_id = m.id)::int + i.orden_refuerzo),
+		           COALESCE(tipo.etiqueta, 'Refuerzo'),
 		           competencia.codigo, i.tipo_respuesta, i.resultado, i.opcion_id, o.texto, i.confianza,
 		           GREATEST(0, round(extract(epoch FROM (i.respondido_en - i.mostrado_en))))::int,
 		           v.tiempo_estimado_s, i.respondido_en, i.probabilidad_estimada, i.theta_antes, i.theta_despues,
@@ -597,22 +599,23 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 		                         PARTITION BY competencia.codigo, (i.theta_despues IS NOT NULL)
 		                         ORDER BY i.respondido_en, i.id)
 		           END::int,
-		           error.codigo, error.titulo, pr.retroalimentacion
+		           error.codigo, error.titulo, pr.retroalimentacion,
+		           i.pregunta_id::text, i.variante_id::text, i.tipo_parada, competencia.titulo
 		      FROM intento i
 		      JOIN sesion s ON s.id = i.sesion_id
 		      JOIN mision m ON m.id = s.mision_id
 		      JOIN caso c ON c.id = m.caso_id
-		      JOIN posicion p ON p.id = i.posicion_id
+		      LEFT JOIN posicion p ON p.id = i.posicion_id
 		      JOIN pregunta pr ON pr.id = i.pregunta_id
-		      JOIN nodo n ON n.id = pr.nodo_id
-		      JOIN catalogo tipo ON tipo.codigo = n.tipo_decision
+		      LEFT JOIN nodo n ON n.id = pr.nodo_id
+		      LEFT JOIN catalogo tipo ON tipo.codigo = n.tipo_decision
 		      JOIN variante v ON v.id = i.variante_id
 		      LEFT JOIN vinculo_recurso vinculo ON vinculo.pregunta_id = i.pregunta_id AND vinculo.rol = 'Principal'
 		      LEFT JOIN recurso competencia ON competencia.id = vinculo.recurso_id AND competencia.tipo = 'Competencia'
 		      LEFT JOIN opcion o ON o.id = i.opcion_id
 		      LEFT JOIN recurso error ON error.id = o.error_principal_id
 		     WHERE s.estudiante_id::text = $1 AND i.tipo_respuesta <> 'Pendiente'
-		     ORDER BY i.respondido_en, p.orden
+		     ORDER BY i.respondido_en, p.orden NULLS LAST, i.orden_refuerzo
 		) historial
 		WHERE $2 = '' OR historial.sesion_id = $2`
 
@@ -629,7 +632,8 @@ func (r *ContenidoPG) Historial(ctx context.Context, estudianteID, sesionID stri
 			&h.PacienteUnidadEdad, &h.PacienteSexo, &h.SesionFinalizada, &h.PosicionID, &h.Orden,
 			&h.Titulo, &h.CompetenciaCodigo, &h.TipoRespuesta, &h.Resultado, &h.OpcionID, &h.RespuestaTexto,
 			&h.Confianza, &h.Segundos, &h.TiempoEstimadoS, &h.RespondidoEn, &h.Probabilidad, &h.ThetaAntes,
-			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion); err != nil {
+			&h.ThetaDespues, &h.NDespues, &h.ErrorCodigo, &h.ErrorTitulo, &h.Retroalimentacion,
+			&h.PreguntaID, &h.VarianteID, &h.TipoParada, &h.CompetenciaNombre); err != nil {
 			return nil, fmt.Errorf("leer intento del historial: %w", err)
 		}
 		historial = append(historial, h)

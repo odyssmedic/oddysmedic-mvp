@@ -99,8 +99,9 @@ func TestEsquema_ReglasDelMotorSembradas(t *testing.T) {
 	var reglas int
 	base.Valor(t, []any{&reglas},
 		`SELECT count(*) FROM regla_adaptacion WHERE codigo LIKE 'MOT-%' AND habilitada`)
-	if reglas != 3 {
-		t.Fatalf("deberían existir 3 reglas del motor habilitadas y hay %d", reglas)
+	// MOT-0001 a MOT-0003 (migración 5), MOT-0004 diagnóstico y MOT-0005 refuerzo de examen (migración 8).
+	if reglas != 5 {
+		t.Fatalf("deberían existir 5 reglas del motor habilitadas y hay %d", reglas)
 	}
 }
 
@@ -135,6 +136,30 @@ func TestEsquema_RestriccionesRechazanDatosInvalidos(t *testing.T) {
 			nombre:      "K03: edad definida sin unidad",
 			sql:         casoBase + `('CAS-Z', 1, 'CAS-Z-v01', 'Borrador', true, 'h', 't', 30, 'Definido', NULL, 'Femenino', 'm', 'h', 'a', 'a', 'c', 'g', 'es', 'TEM-X')`,
 			restriccion: "caso_edad_coherente",
+		},
+		{
+			nombre: "pregunta de examen con nodo (Examen ⇒ sin nodo)",
+			sql: `INSERT INTO pregunta (codigo, version, clave_excel, estado_editorial, es_demo, huella, nodo_id, enunciado, formato, explicacion, modo_datos)
+			      VALUES ('PEX-Z', 1, 'PEX-Z-v01', 'Borrador', true, 'h', '` + pruebas.IDNodoA1 + `', '¿?', 'Examen', 'e', 'Manual cerrada')`,
+			restriccion: "pregunta_examen_sin_nodo",
+		},
+		{
+			nombre: "pregunta de caso (SBA) sin nodo (cualquier otro formato ⇒ nodo obligatorio)",
+			sql: `INSERT INTO pregunta (codigo, version, clave_excel, estado_editorial, es_demo, huella, nodo_id, enunciado, formato, explicacion, modo_datos)
+			      VALUES ('PRE-Z', 1, 'PRE-Z-v01', 'Borrador', true, 'h', NULL, '¿?', 'SBA', 'e', 'Manual cerrada')`,
+			restriccion: "pregunta_examen_sin_nodo",
+		},
+		{
+			nombre: "formato de pregunta desconocido (CHECK)",
+			sql: `INSERT INTO pregunta (codigo, version, clave_excel, estado_editorial, es_demo, huella, nodo_id, enunciado, formato, explicacion, modo_datos)
+			      VALUES ('PRE-Z', 1, 'PRE-Z-v01', 'Borrador', true, 'h', '` + pruebas.IDNodoA1 + `', '¿?', 'Otro', 'e', 'Manual cerrada')`,
+			restriccion: "pregunta_formato_check",
+		},
+		{
+			nombre: "intento de refuerzo con posición (Refuerzo ⇒ sin posición)",
+			sql: `INSERT INTO intento (sesion_id, posicion_id, variante_id, pregunta_id, tipo_parada, orden_refuerzo)
+			      VALUES ('00000000-0000-0000-0000-00000000aaaa', '` + pruebas.IDPosicion1A + `', '` + pruebas.IDVarianteA1Estandar + `', '` + pruebas.IDPreguntaA1 + `', 'Refuerzo', 1)`,
+			restriccion: "intento_parada_coherente",
 		},
 		{
 			nombre:      "tema que no existe en el catálogo (FK)",

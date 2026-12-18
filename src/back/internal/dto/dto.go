@@ -168,7 +168,10 @@ type Misiones struct {
 // ParadaDeRuta es un paso de la misión en la ruta que se dibuja en pantalla.
 type ParadaDeRuta struct {
 	Orden  int    `json:"orden"`
-	Titulo string `json:"titulo"` // Diagnóstico, Tratamiento, Seguimiento...
+	Titulo string `json:"titulo"` // Diagnóstico, Tratamiento, Seguimiento... o «Refuerzo»
+	// Tipo: «Caso» (una parada de la historia del paciente) o «Refuerzo» (una pregunta tipo
+	// examen que se agrega al final de la misión cuando se falló alguna, D-45).
+	Tipo string `json:"tipo"`
 	// Estado: respondida, actual o pendiente.
 	Estado string `json:"estado"`
 	// Resultado de la parada. Solo viene cuando la corrección ya puede mostrarse.
@@ -291,9 +294,13 @@ type Eleccion struct {
 
 // Parada es la respuesta de GET /api/sesiones/{id}/paradas/{orden}.
 type Parada struct {
-	SesionID  string   `json:"sesion_id"`
-	Orden     int      `json:"orden"`
-	Total     int      `json:"total"`
+	SesionID string `json:"sesion_id"`
+	Orden    int    `json:"orden"`
+	// Total cuenta las paradas de caso y las de refuerzo que ya estén planificadas.
+	Total int `json:"total"`
+	// Tipo: «Caso» o «Refuerzo». En una parada de refuerzo (pregunta tipo examen) no hay paciente
+	// ni datos: `paciente.alias` va vacío y `datos` es una lista vacía.
+	Tipo      string   `json:"tipo"`
 	Titulo    string   `json:"titulo"`
 	Enunciado string   `json:"enunciado"`
 	Paciente  Paciente `json:"paciente"`
@@ -379,7 +386,9 @@ type Intento struct {
 
 // ParadaResuelta es una parada dentro del resultado de la sesión.
 type ParadaResuelta struct {
-	Orden           int        `json:"orden"`
+	Orden int `json:"orden"`
+	// Tipo: «Caso» o «Refuerzo».
+	Tipo            string     `json:"tipo"`
 	Titulo          string     `json:"titulo"`
 	Enunciado       string     `json:"enunciado"`
 	RespuestaTexto  string     `json:"respuesta_texto"`

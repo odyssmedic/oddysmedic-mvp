@@ -392,3 +392,46 @@ func (r *MotorPG) MisionesCompletadas(ctx context.Context, estudianteID string) 
 	}
 	return completadas, nil
 }
+
+// PreguntasDeExamen devuelve preguntas tipo examen de una competencia, para el refuerzo.
+//
+// Parámetros: ctx; competenciaCodigo (COM-0009); estudianteID; limite.
+// Devuelve hasta `limite` preguntas vigentes (última versión, no retiradas) cuya competencia
+// Principal tiene ese código, ordenadas por cuántas veces las vio el alumno (las nuevas primero)
+// y luego por código, para que el orden sea estable.
+// Errores: fallo de la base.
+// Existe para el refuerzo tipo examen (D-45): si no hay preguntas de la competencia, devuelve una
+// lista vacía y el refuerzo se omite.
+func (r *MotorPG) PreguntasDeExamen(ctx context.Context, competenciaCodigo, estudianteID string, limite int) ([]model.PreguntaDeExamen, error) {
+	const sql = `
+		SELECT p.id::text, v.id::text, p.codigo
+		  FROM pregunta p
+		  JOIN vinculo_recurso vinculo ON vinculo.pregunta_id = p.id AND vinculo.rol = 'Principal'
+		  JOIN recurso competencia ON competencia.id = vinculo.recurso_id AND competencia.tipo = 'Competencia'
+		                          AND competencia.codigo = $1
+		  JOIN variante v ON v.pregunta_id = p.id AND v.estado_editorial <> 'Retirado'
+		 WHERE p.formato = 'Examen' AND p.estado_editorial <> 'Retirado'
+		   AND p.version = (SELECT max(otra.version) FROM pregunta otra WHERE otra.codigo = p.codigo)
+		 ORDER BY (SELECT count(*) FROM intento i
+		             JOIN sesion s ON s.id = i.sesion_id
+		             JOIN pregunta vista ON vista.id = i.pregunta_id
+		            WHERE s.estudiante_id::text = $2 AND vista.codigo = p.codigo),
+		          p.codigo, v.version DESC
+		 LIMIT $3`
+
+	filas, err := r.bd.consultor(ctx).Query(ctx, sql, competenciaCodigo, estudianteID, limite)
+	if err != nil {
+		return nil, fmt.Errorf("listar preguntas de examen de %s: %w", competenciaCodigo, err)
+	}
+	defer filas.Close()
+
+	var preguntas []model.PreguntaDeExamen
+	for filas.Next() {
+		var pregunta model.PreguntaDeExamen
+		if err := filas.Scan(&pregunta.PreguntaID, &pregunta.VarianteID, &pregunta.Codigo); err != nil {
+			return nil, fmt.Errorf("leer pregunta de examen: %w", err)
+		}
+		preguntas = append(preguntas, pregunta)
+	}
+	return preguntas, filas.Err()
+}

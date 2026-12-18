@@ -91,6 +91,16 @@ type RespuestaDelAlumno struct {
 	Confianza       string  // Poco, Algo, Mucho; vacía = no se recogió
 	CambioRespuesta bool
 	TiempoInactivoS *int
+	// OrdenRefuerzo es mayor que cero si la respuesta es a una parada de REFUERZO (1, 2…); entonces
+	// PosicionID va vacío.
+	OrdenRefuerzo int
+}
+
+// PreguntaDeExamen es una pregunta tipo examen disponible como refuerzo, con su única variante.
+type PreguntaDeExamen struct {
+	PreguntaID string
+	VarianteID string
+	Codigo     string // PEX-0001
 }
 
 // CambioDeNivel es el antes y el después de una competencia tras una respuesta.

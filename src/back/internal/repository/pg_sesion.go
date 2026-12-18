@@ -31,8 +31,8 @@ const columnasDeSesion = `
 	id, estudiante_id, mision_id, inicio, fin, estado, modo, proposito_exposicion, no_se_habilitado, es_demo`
 
 const columnasDeIntento = `
-	i.id, i.sesion_id, i.posicion_id, i.variante_id, i.pregunta_id, i.opcion_id, i.tipo_respuesta,
-	i.resultado, i.mostrado_en, i.respondido_en, i.tiempo_inactivo_s, i.confianza, i.cambio_respuesta,
+	i.id, i.sesion_id, COALESCE(i.posicion_id::text, ''), i.variante_id, i.pregunta_id, i.opcion_id, i.tipo_respuesta,
+	i.tipo_parada, COALESCE(i.orden_refuerzo, 0), i.resultado, i.mostrado_en, i.respondido_en, i.tiempo_inactivo_s, i.confianza, i.cambio_respuesta,
 	i.ayuda_recibida, i.n_intento, i.probabilidad_estimada, i.theta_antes, i.theta_despues`
 
 // leerSesion copia una fila de sesion en la estructura del dominio.
@@ -51,7 +51,8 @@ func leerSesion(f fila) (model.Sesion, error) {
 func leerIntento(f fila) (model.Intento, error) {
 	var intento model.Intento
 	err := f.Scan(&intento.ID, &intento.SesionID, &intento.PosicionID, &intento.VarianteID,
-		&intento.PreguntaID, &intento.OpcionID, &intento.TipoRespuesta, &intento.Resultado,
+		&intento.PreguntaID, &intento.OpcionID, &intento.TipoRespuesta, &intento.TipoParada, &intento.OrdenRefuerzo,
+		&intento.Resultado,
 		&intento.MostradoEn, &intento.RespondidoEn, &intento.TiempoInactivoS, &intento.Confianza,
 		&intento.CambioRespuesta, &intento.AyudaRecibida, &intento.NIntento,
 		&intento.ProbabilidadEstimada, &intento.ThetaAntes, &intento.ThetaDespues)
@@ -165,6 +166,9 @@ func (r *SesionPG) SesionesPreviasDelCaso(ctx context.Context, estudianteID, cas
 // Existe porque es la primera mitad de MOSTRAR-Y-ESPERAR: deja constancia de CUÁNDO se
 // mostró. Es idempotente: recargar la página no crea un segundo intento ni mueve la hora.
 func (r *SesionPG) MostrarIntento(ctx context.Context, intento model.Intento) (model.Intento, error) {
+	if intento.TipoParada == model.ParadaRefuerzo {
+		return r.mostrarRefuerzo(ctx, intento)
+	}
 	// ON CONFLICT DO NOTHING: si ya hay un intento para (sesión, posición), no se inserta nada.
 	const insertar = `
 		INSERT INTO intento (sesion_id, posicion_id, variante_id, pregunta_id, n_intento, mostrado_en)
@@ -241,9 +245,9 @@ func (r *SesionPG) IntentosDeSesion(ctx context.Context, sesionID string) ([]mod
 	sql := `
 		SELECT ` + columnasDeIntento + `
 		  FROM intento i
-		  JOIN posicion p ON p.id = i.posicion_id
+		  LEFT JOIN posicion p ON p.id = i.posicion_id
 		 WHERE i.sesion_id::text = $1
-		 ORDER BY p.orden`
+		 ORDER BY (i.tipo_parada = 'Refuerzo'), p.orden, i.orden_refuerzo`
 
 	filas, err := r.bd.consultor(ctx).Query(ctx, sql, sesionID)
 	if err != nil {
@@ -360,4 +364,42 @@ func (r *SesionPG) EsLaPrimeraSesion(ctx context.Context, estudianteID, sesionID
 		return false, fmt.Errorf("comprobar si es la primera sesión: %w", err)
 	}
 	return primera, nil
+}
+
+// mostrarRefuerzo registra que una parada de REFUERZO se le mostró al alumno (D-45).
+//
+// Parámetros: ctx; intento, con sesión, orden de refuerzo, variante, pregunta y número de intento.
+// Devuelve el intento de esa parada: el recién creado, o el que ya existía.
+// Es la versión de MostrarIntento para preguntas tipo examen: no hay posición, la parada se
+// identifica por (sesión, orden de refuerzo). También es idempotente: recargar no mueve la hora.
+func (r *SesionPG) mostrarRefuerzo(ctx context.Context, intento model.Intento) (model.Intento, error) {
+	const insertar = `
+		INSERT INTO intento (sesion_id, tipo_parada, orden_refuerzo, variante_id, pregunta_id, n_intento, mostrado_en)
+		VALUES ($1, 'Refuerzo', $2, $3, $4, $5, $6)
+		ON CONFLICT (sesion_id, orden_refuerzo) WHERE tipo_parada = 'Refuerzo' DO NOTHING`
+
+	if _, err := r.bd.consultor(ctx).Exec(ctx, insertar,
+		intento.SesionID, intento.OrdenRefuerzo, intento.VarianteID, intento.PreguntaID, intento.NIntento,
+		intento.MostradoEn); err != nil {
+		return model.Intento{}, fmt.Errorf("registrar parada de refuerzo mostrada: %w", err)
+	}
+	return r.IntentoDeRefuerzo(ctx, intento.SesionID, intento.OrdenRefuerzo, false)
+}
+
+// IntentoDeRefuerzo devuelve el intento de una parada de refuerzo de una sesión.
+//
+// Parámetros: ctx; sesionID; orden (1, 2…); bloquear, que reserva la fila.
+// Errores: model.ErrNoEncontrado si esa parada aún no se mostró; fallo de la base.
+func (r *SesionPG) IntentoDeRefuerzo(ctx context.Context, sesionID string, orden int, bloquear bool) (model.Intento, error) {
+	sql := `SELECT ` + columnasDeIntento + ` FROM intento i
+		 WHERE i.sesion_id::text = $1 AND i.tipo_parada = 'Refuerzo' AND i.orden_refuerzo = $2`
+	if bloquear {
+		sql += ` FOR UPDATE`
+	}
+
+	intento, err := leerIntento(r.bd.consultor(ctx).QueryRow(ctx, sql, sesionID, orden))
+	if err != nil {
+		return model.Intento{}, fmt.Errorf("leer intento de refuerzo: %w", traducirSinFilas(err))
+	}
+	return intento, nil
 }

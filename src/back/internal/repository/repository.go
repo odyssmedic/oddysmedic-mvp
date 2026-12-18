@@ -74,6 +74,9 @@ type MotorRepository interface {
 	// Variante devuelve d, n, k y las opciones de respuesta de una variante. Con
 	// bloquear = true reserva la fila hasta el final de la transacción.
 	Variante(ctx context.Context, varianteID string, bloquear bool) (model.VarianteDelMotor, error)
+	// PreguntasDeExamen devuelve hasta `limite` preguntas tipo examen cuya competencia Principal es
+	// la dada, primero las que el alumno menos ha visto.
+	PreguntasDeExamen(ctx context.Context, competenciaCodigo, estudianteID string, limite int) ([]model.PreguntaDeExamen, error)
 	// MisionesCompletadas cuenta las misiones distintas (por código) que el alumno ya terminó.
 	MisionesCompletadas(ctx context.Context, estudianteID string) (int, error)
 	// GuardarCalibracion escribe los nuevos d y n de una variante.
@@ -111,6 +114,9 @@ type DecisionRepository interface {
 	Registrar(ctx context.Context, decision model.DecisionAdaptativa) (model.DecisionAdaptativa, error)
 	// PlanDeSesion devuelve las decisiones de variante de una sesión, una por posición.
 	PlanDeSesion(ctx context.Context, sesionID string) ([]model.DecisionAdaptativa, error)
+	// RefuerzoDeSesion devuelve el plan de refuerzo de una sesión (las preguntas tipo examen que el
+	// motor eligió al terminar la misión), en orden. Vacío si no hubo refuerzo.
+	RefuerzoDeSesion(ctx context.Context, sesionID string) ([]model.DecisionAdaptativa, error)
 	// RecomendacionVigente devuelve la última recomendación de misión que el alumno aún no
 	// ha usado, o nil si no hay ninguna.
 	RecomendacionVigente(ctx context.Context, estudianteID string) (*model.DecisionAdaptativa, error)
@@ -138,6 +144,9 @@ type SesionRepository interface {
 	// MostrarIntento registra que una posición se mostró: crea el intento «Pendiente» si no
 	// existía y, en cualquier caso, devuelve el intento de esa posición.
 	MostrarIntento(ctx context.Context, intento model.Intento) (model.Intento, error)
+	// IntentoDeRefuerzo devuelve el intento de una parada de refuerzo (preguntas tipo examen,
+	// D-45), identificada por su orden (1, 2…).
+	IntentoDeRefuerzo(ctx context.Context, sesionID string, orden int, bloquear bool) (model.Intento, error)
 	// IntentoDePosicion devuelve el intento de una posición de la sesión. Con bloquear = true
 	// reserva la fila hasta el final de la transacción.
 	IntentoDePosicion(ctx context.Context, sesionID, posicionID string, bloquear bool) (model.Intento, error)

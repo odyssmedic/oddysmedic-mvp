@@ -110,9 +110,9 @@ func TestImportacion_CargarEsIdempotente(t *testing.T) {
 			t.Errorf("%s: hay %d filas en la base; se esperaban %d", tabla, enLaBase, filas)
 		}
 	}
-	// regla_adaptacion: las 2 del banco más las 3 del motor que sembró la migración.
-	if filasEn(t, base, "regla_adaptacion") != 5 {
-		t.Errorf("regla_adaptacion: %d filas; se esperaban 5", filasEn(t, base, "regla_adaptacion"))
+	// regla_adaptacion: las 2 del banco más las 5 del motor que sembraron las migraciones (MOT-0001..0005).
+	if filasEn(t, base, "regla_adaptacion") != 7 {
+		t.Errorf("regla_adaptacion: %d filas; se esperaban 7", filasEn(t, base, "regla_adaptacion"))
 	}
 
 	segunda := importar(t, importador, banco, model.ModoCargar, "demo")

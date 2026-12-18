@@ -38,7 +38,9 @@ const (
 	// no debe sentir que lo están calificando (D-44).
 	motivoDeDiagnostico      = "esta misión practica competencias en las que todavía no tenemos datos tuyos"
 	motivoDeDiagnosticoCerca = "esta misión nos ayuda a conocer mejor tu nivel"
-	porcentaje               = 100
+	// motivoDeRefuerzoExamen es el porqué de las preguntas tipo examen del final de una misión.
+	motivoDeRefuerzoExamen = "fallaste preguntas de esta competencia en la misión y conviene repasarla"
+	porcentaje             = 100
 )
 
 // MotorService es el tutor adaptativo con memoria.
@@ -240,6 +242,27 @@ func (s *MotorService) MostrarPosicion(ctx context.Context, sesion model.Sesion,
 	})
 }
 
+// MostrarRefuerzo es MostrarPosicion para una parada de REFUERZO (pregunta tipo examen, D-45).
+//
+// Parámetros: ctx; sesion; orden (1, 2…) dentro del refuerzo; preguntaID y varianteID, tomados del
+// plan de refuerzo.
+// Devuelve el intento de esa parada: «Pendiente» si es la primera vez, o el que ya existía.
+func (s *MotorService) MostrarRefuerzo(ctx context.Context, sesion model.Sesion, orden int, preguntaID, varianteID string) (model.Intento, error) {
+	previas, err := s.sesiones.ExposicionesPrevias(ctx, sesion.EstudianteID, preguntaID)
+	if err != nil {
+		return model.Intento{}, err
+	}
+	return s.sesiones.MostrarIntento(ctx, model.Intento{
+		SesionID:      sesion.ID,
+		TipoParada:    model.ParadaRefuerzo,
+		OrdenRefuerzo: orden,
+		PreguntaID:    preguntaID,
+		VarianteID:    varianteID,
+		NIntento:      previas + 1,
+		MostradoEn:    s.reloj(),
+	})
+}
+
 // RegistrarRespuesta implementa el cuerpo del segundo bucle de JUGAR-MISIÓN(s, m):
 //
 //	GUARDAR-INTENTO(s, pos, v, respuesta)                «INTENTO: solo se agrega»
@@ -267,7 +290,13 @@ func (s *MotorService) RegistrarRespuesta(ctx context.Context, estudianteID stri
 			return model.Conflicto("esta sesión ya terminó")
 		}
 
-		intento, err := s.sesiones.IntentoDePosicion(ctx, sesion.ID, respuesta.PosicionID, true)
+		// Una parada de refuerzo (pregunta tipo examen) se busca por su orden; una de caso, por su posición.
+		var intento model.Intento
+		if respuesta.OrdenRefuerzo > 0 {
+			intento, err = s.sesiones.IntentoDeRefuerzo(ctx, sesion.ID, respuesta.OrdenRefuerzo, true)
+		} else {
+			intento, err = s.sesiones.IntentoDePosicion(ctx, sesion.ID, respuesta.PosicionID, true)
+		}
 		if errors.Is(err, model.ErrNoEncontrado) {
 			return model.Conflicto("esta parada todavía no se ha mostrado")
 		}
@@ -429,14 +458,21 @@ func (s *MotorService) actualizar(ctx context.Context, estudianteID string, vari
 	return &model.CambioDeNivel{Antes: antes, Despues: despues, Probabilidad: actualizacion.Probabilidad}, nil
 }
 
-// cerrarSiTermino implementa CERRAR-SESIÓN(s, m): cierra la sesión cuando todas sus
-// posiciones tienen respuesta.
+// cerrarSiTermino implementa CERRAR-SESIÓN(s, m): cierra la sesión cuando todas sus paradas
+// tienen respuesta, y decide si antes hay que agregar un REFUERZO tipo examen (D-45).
+//
+//  1. Mientras queden posiciones de caso sin responder, la sesión sigue.
+//  2. Al responder la última posición de caso, si el alumno falló alguna pregunta, se planifica el
+//     refuerzo (planificarRefuerzo): 1 o 2 preguntas tipo examen de la competencia que más falló. Si
+//     se planificó, la sesión sigue; si no (acertó todo, o no hay preguntas de esa competencia),
+//     se cierra.
+//  3. Con un refuerzo planificado, la sesión se cierra al responder la última pregunta del refuerzo.
 //
 // Parámetros: ctx; sesion; ahora, la hora de cierre.
 // Devuelve true si la sesión quedó finalizada.
 // Errores: fallo de la base.
 // Existe porque la regla K26 pide que «Finalizada» signifique que todos los puestos se
-// presentaron y se resolvieron u omitieron.
+// presentaron y se resolvieron u omitieron; el refuerzo es un agregado al final.
 func (s *MotorService) cerrarSiTermino(ctx context.Context, sesion model.Sesion, ahora time.Time) (bool, error) {
 	posiciones, err := s.contenido.PosicionesDeMision(ctx, sesion.MisionID)
 	if err != nil {
@@ -446,19 +482,112 @@ func (s *MotorService) cerrarSiTermino(ctx context.Context, sesion model.Sesion,
 	if err != nil {
 		return false, err
 	}
-	respondidos := 0
+	casosRespondidos, refuerzoRespondidos := 0, 0
 	for _, intento := range intentos {
-		if intento.EstaRespondido() {
-			respondidos++
+		if !intento.EstaRespondido() {
+			continue
+		}
+		if intento.TipoParada == model.ParadaRefuerzo {
+			refuerzoRespondidos++
+		} else {
+			casosRespondidos++
 		}
 	}
-	if respondidos < len(posiciones) {
+	if casosRespondidos < len(posiciones) {
 		return false, nil
+	}
+
+	plan, err := s.decisiones.RefuerzoDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return false, err
+	}
+	if len(plan) == 0 {
+		// Acaba de responderse la última parada de caso: ¿hace falta un refuerzo?
+		if plan, err = s.planificarRefuerzo(ctx, sesion, intentos); err != nil {
+			return false, err
+		}
+	}
+	if len(plan) > 0 && refuerzoRespondidos < len(plan) {
+		return false, nil // el refuerzo está planificado y aún no se responde entero
 	}
 	if err := s.sesiones.Finalizar(ctx, sesion.ID, ahora); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// maximoDePreguntasDeRefuerzo es cuántas preguntas tipo examen se agregan como máximo.
+const maximoDePreguntasDeRefuerzo = 2
+
+// planificarRefuerzo decide si la misión que acaba de terminar necesita un refuerzo tipo examen y,
+// si sí, deja registradas las preguntas elegidas (D-45).
+//
+//	si el alumno acertó todo           → no hay refuerzo
+//	c ← la competencia en la que MÁS falló en esta misión       (desempate: código menor)
+//	n ← min(2, cuántas veces falló en c)
+//	preguntas ← hasta n preguntas tipo examen de la competencia c (primero las que menos vio)
+//	si no hay ninguna                  → se omite el refuerzo
+//
+// Parámetros: ctx; sesion (con todas las paradas de caso ya respondidas); intentos de la sesión.
+// Devuelve el plan (una decisión de tipo «Refuerzo» por pregunta) o una lista vacía si no hay refuerzo.
+// Errores: fallo de la base.
+// Falla = resultado «Incorrecta». Un «No sé» o una omisión no cuentan como fallo. Cada elección
+// queda en decision_adaptativa con la regla MOT-0005, el orden y la competencia, para poder
+// explicarle al alumno por qué vio esa pregunta.
+func (s *MotorService) planificarRefuerzo(ctx context.Context, sesion model.Sesion, intentos []model.Intento) ([]model.DecisionAdaptativa, error) {
+	fallos := map[string]int{}
+	for _, intento := range intentos {
+		if intento.TipoParada == model.ParadaRefuerzo || intento.Resultado == nil || *intento.Resultado != model.ResultadoIncorrecta {
+			continue
+		}
+		competencia, err := s.contenido.CompetenciaPrincipal(ctx, intento.PreguntaID)
+		if err != nil {
+			return nil, err
+		}
+		if competencia != "" {
+			fallos[competencia]++
+		}
+	}
+	competencia, veces := "", 0
+	for codigo, cuenta := range fallos {
+		if cuenta > veces || (cuenta == veces && codigo < competencia) {
+			competencia, veces = codigo, cuenta
+		}
+	}
+	if competencia == "" {
+		return nil, nil // acertó todo (o sus fallos no tienen competencia): sin refuerzo
+	}
+
+	preguntas, err := s.contenido.PreguntasDeExamen(ctx, competencia, sesion.EstudianteID, min(maximoDePreguntasDeRefuerzo, veces))
+	if err != nil {
+		return nil, err
+	}
+	plan := make([]model.DecisionAdaptativa, 0, len(preguntas))
+	for i, pregunta := range preguntas {
+		decision, err := s.decisiones.Registrar(ctx, model.DecisionAdaptativa{
+			Fecha:             s.reloj(),
+			EstudianteID:      sesion.EstudianteID,
+			ReglaCodigo:       model.ReglaRefuerzoExamen,
+			MisionElegidaID:   sesion.MisionID,
+			SesionDestinoID:   &sesion.ID,
+			Motivo:            motivoDeRefuerzoExamen,
+			EsDemo:            sesion.EsDemo,
+			Tipo:              model.DecisionRefuerzo,
+			VarianteElegidaID: puntero(pregunta.VarianteID),
+			Detalle: map[string]any{
+				"orden":              i + 1,
+				"pregunta_id":        pregunta.PreguntaID,
+				"pregunta_codigo":    pregunta.Codigo,
+				"competencia_codigo": competencia,
+				"fallos":             veces,
+			},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("registrar el refuerzo tipo examen: %w", err)
+		}
+		plan = append(plan, decision)
+	}
+	return plan, nil
 }
 
 // RecomendarMision implementa RECOMENDAR-MISIÓN(s) con su REGISTRAR-DECISIÓN.

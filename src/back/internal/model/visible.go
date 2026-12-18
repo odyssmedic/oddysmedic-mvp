@@ -231,6 +231,13 @@ type IntentoDelHistorial struct {
 	ErrorTitulo *string
 	// Retroalimentacion es el mensaje educativo general de la pregunta.
 	Retroalimentacion *string
+	// PreguntaID y VarianteID dicen qué pregunta y qué variante vio el alumno; TipoParada, si fue una
+	// parada de caso o de refuerzo (preguntas tipo examen, D-45); CompetenciaNombre, el título de la
+	// competencia Principal de la pregunta.
+	PreguntaID        string
+	VarianteID        string
+	TipoParada        string
+	CompetenciaNombre *string
 }
 
 // DecisionVisible es una decisión del motor contada para el alumno.

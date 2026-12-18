@@ -22,6 +22,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -151,6 +152,12 @@ func (v *vigilante) revisar(donde string, r respuesta, permiteCorreccion bool) {
 		}
 	}
 	for _, privado := range v.valoresPrivados {
+		// El título de una perla del banco coincide con el objetivo de su nodo (misma redacción en el
+		// Excel). Tras responder la perla puede mostrarse, y con ella ese texto; antes, nunca (arriba
+		// se vigila el texto de cada perla).
+		if permiteCorreccion && v.textosDeCorreccion != nil && slices.Contains(v.textosDeCorreccion, privado) {
+			continue
+		}
 		if strings.Contains(r.cuerpo, privado) {
 			v.t.Errorf("%s: la respuesta contiene un dato privado: %q", donde, privado)
 		}

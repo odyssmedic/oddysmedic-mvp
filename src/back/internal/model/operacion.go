@@ -48,7 +48,9 @@ type Sesion struct {
 type Intento struct {
 	ID              string
 	SesionID        string
-	PosicionID      string     // en qué paso de la misión estaba
+	PosicionID      string     // en qué paso de la misión estaba; vacío en una parada de refuerzo
+	TipoParada      string     // ParadaCaso o ParadaRefuerzo (D-45)
+	OrdenRefuerzo   int        // 1, 2… en una parada de refuerzo; 0 en una de caso
 	VarianteID      string     // qué versión de la pregunta vio
 	PreguntaID      string     // la pregunta de esa variante
 	OpcionID        *string    // qué eligió; vacío si «No sé», omisión o pendiente

@@ -105,6 +105,22 @@ func (r *DecisionPG) PlanDeSesion(ctx context.Context, sesionID string) ([]model
 	return r.listar(ctx, "leer el plan de la sesión", sql, sesionID)
 }
 
+// RefuerzoDeSesion devuelve el plan de refuerzo de una sesión.
+//
+// Parámetros: ctx; sesionID. Devuelve una decisión de tipo «Refuerzo» por pregunta, en orden.
+// Errores: fallo de la base.
+// Existe porque las preguntas tipo examen del final de la misión se eligen UNA vez, al terminar la
+// última parada de caso, y deben poder recuperarse en cada petición (y tras recargar la página).
+func (r *DecisionPG) RefuerzoDeSesion(ctx context.Context, sesionID string) ([]model.DecisionAdaptativa, error) {
+	sql := `
+		SELECT ` + columnasDeDecision + `
+		  FROM decision_adaptativa d
+		  JOIN regla_adaptacion regla ON regla.id = d.regla_id
+		 WHERE d.sesion_destino_id::text = $1 AND d.tipo = 'Refuerzo'
+		 ORDER BY (d.detalle ->> 'orden')::int`
+	return r.listar(ctx, "leer el plan de refuerzo de la sesión", sql, sesionID)
+}
+
 // RecomendacionVigente devuelve la última recomendación de misión aún sin usar.
 //
 // Parámetros: ctx; estudianteID. Devuelve la decisión, o nil si no hay ninguna pendiente.

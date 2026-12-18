@@ -100,7 +100,11 @@ func (s *SesionService) vista(ctx context.Context, sesion model.Sesion) (dto.Ses
 		return dto.Sesion{}, err
 	}
 
-	ruta, actual := rutaDeLaSesion(paradas, intentos)
+	refuerzo, err := s.decisiones.RefuerzoDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Sesion{}, err
+	}
+	ruta, actual := rutaDeLaSesion(paradas, intentos, refuerzo)
 	vista := dto.Sesion{
 		ID:     sesion.ID,
 		Estado: sesion.Estado,
@@ -155,8 +159,12 @@ func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID strin
 	if err != nil {
 		return dto.Parada{}, err
 	}
+	refuerzo, err := s.decisiones.RefuerzoDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
 	parada, existe := paradaDeOrden(paradas, orden)
-	if !existe {
+	if !existe && !esParadaDeRefuerzo(len(paradas), refuerzo, orden) {
 		return dto.Parada{}, fmt.Errorf("la misión no tiene una parada %d: %w", orden, model.ErrNoEncontrado)
 	}
 	intentos, err := s.sesiones.IntentosDeSesion(ctx, sesion.ID)
@@ -167,6 +175,9 @@ func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID strin
 	// anterior («Confirmado el diagnóstico, ¿qué tratamiento…?»).
 	if orden > respondidasSeguidas(paradas, intentos)+1 {
 		return dto.Parada{}, model.Conflicto("responde primero la parada anterior")
+	}
+	if !existe {
+		return s.paradaDeRefuerzo(ctx, sesion, orden, paradas, refuerzo, intentos)
 	}
 
 	decision, err := s.decisionDeLaParada(ctx, sesion.ID, parada.PosicionID)
@@ -207,7 +218,8 @@ func (s *SesionService) Parada(ctx context.Context, estudianteID, sesionID strin
 	respuesta := dto.Parada{
 		SesionID:  sesion.ID,
 		Orden:     parada.Orden,
-		Total:     len(paradas),
+		Total:     len(paradas) + len(refuerzo),
+		Tipo:      model.ParadaCaso,
 		Titulo:    parada.Titulo,
 		Enunciado: pregunta.Enunciado,
 		Paciente:  pacienteDeLaParada(autorizados, caso),
@@ -251,14 +263,26 @@ func (s *SesionService) Responder(ctx context.Context, estudianteID, sesionID st
 	if err != nil {
 		return dto.Intento{}, err
 	}
+	refuerzoAntes, err := s.decisiones.RefuerzoDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Intento{}, err
+	}
 	parada, existe := paradaDeOrden(paradas, entrada.Orden)
-	if !existe {
+	ordenDeRefuerzo := 0
+	switch {
+	case existe:
+	case esParadaDeRefuerzo(len(paradas), refuerzoAntes, entrada.Orden):
+		// Una parada de refuerzo (pregunta tipo examen) no tiene posición: se identifica por su orden.
+		ordenDeRefuerzo = entrada.Orden - len(paradas)
+		parada = model.ParadaDeMision{Orden: entrada.Orden, Titulo: tituloDelRefuerzo}
+	default:
 		return dto.Intento{}, model.NuevoErrorDeValidacion("orden", fmt.Sprintf("la misión no tiene una parada %d", entrada.Orden))
 	}
 
 	resultado, err := s.motor.RegistrarRespuesta(ctx, estudianteID, model.RespuestaDelAlumno{
 		SesionID:        sesion.ID,
 		PosicionID:      parada.PosicionID,
+		OrdenRefuerzo:   ordenDeRefuerzo,
 		TipoRespuesta:   entrada.TipoRespuesta,
 		OpcionID:        entrada.OpcionID,
 		Confianza:       entrada.Confianza,
@@ -269,9 +293,14 @@ func (s *SesionService) Responder(ctx context.Context, estudianteID, sesionID st
 		return dto.Intento{}, err
 	}
 
+	// Al responder la última parada de caso puede haberse planificado un refuerzo: se vuelve a leer el plan.
+	refuerzo, err := s.decisiones.RefuerzoDeSesion(ctx, sesion.ID)
+	if err != nil {
+		return dto.Intento{}, err
+	}
 	respuesta := dto.Intento{Orden: parada.Orden, SesionFinalizada: resultado.SesionFinalizada}
-	if _, haySiguiente := paradaDeOrden(paradas, parada.Orden+1); haySiguiente && !resultado.SesionFinalizada {
-		respuesta.SiguienteOrden = puntero(parada.Orden + 1)
+	if siguiente := parada.Orden + 1; siguiente <= len(paradas)+len(refuerzo) && !resultado.SesionFinalizada {
+		respuesta.SiguienteOrden = puntero(siguiente)
 	}
 
 	// La corrección llega con la respuesta, en todas las misiones. Es seguro: la respuesta ya
@@ -320,7 +349,12 @@ func (s *SesionService) Resultado(ctx context.Context, estudianteID, sesionID st
 	resultado := dto.Resultado{SesionID: sesion.ID, Mision: misionDTO(mision, nil)}
 	for _, intento := range historial {
 		parada, _ := paradaDeOrden(paradas, intento.Orden)
-		pregunta, err := s.contenido.Pregunta(ctx, varianteDelPlan(plan, intento.PosicionID))
+		parada = paradaDelIntento(parada, intento)
+		varianteID := varianteDelPlan(plan, intento.PosicionID)
+		if intento.TipoParada == model.ParadaRefuerzo {
+			varianteID = intento.VarianteID
+		}
+		pregunta, err := s.contenido.Pregunta(ctx, varianteID)
 		if err != nil {
 			return dto.Resultado{}, err
 		}
@@ -333,12 +367,15 @@ func (s *SesionService) Resultado(ctx context.Context, estudianteID, sesionID st
 			estimado = *intento.TiempoEstimadoS
 		}
 		resultado.Paradas = append(resultado.Paradas, dto.ParadaResuelta{
-			Orden: intento.Orden, Titulo: intento.Titulo, Enunciado: pregunta.Enunciado,
+			Orden: intento.Orden, Tipo: textoO(&intento.TipoParada, model.ParadaCaso), Titulo: intento.Titulo, Enunciado: pregunta.Enunciado,
 			RespuestaTexto:  textoO(intento.RespuestaTexto, intento.TipoRespuesta),
 			TiempoEstimadoS: estimado,
 			Correccion:      correccionDTO(intento, resuelta, parada),
 		})
-		sumarAlResumen(&resultado.Resumen, intento, estimado)
+		// Las cuentas del resumen son las del caso: el refuerzo se lista aparte, con su propio tipo.
+		if intento.TipoParada != model.ParadaRefuerzo {
+			sumarAlResumen(&resultado.Resumen, intento, estimado)
+		}
 	}
 	resultado.Competencias = cambiosPorCompetencia(historial, paradas)
 
@@ -411,14 +448,17 @@ func (s *SesionService) correccion(ctx context.Context, sesion model.Sesion, par
 	if err != nil {
 		return dto.Correccion{}, err
 	}
-	resuelta, err := s.contenido.Resolucion(ctx, parada.PreguntaID)
-	if err != nil {
-		return dto.Correccion{}, err
-	}
 	for _, intento := range historial {
-		if intento.PosicionID == parada.PosicionID {
-			return correccionDTO(intento, resuelta, parada), nil
+		if intento.Orden != parada.Orden {
+			continue
 		}
+		// En una parada de refuerzo la pregunta sale del propio intento, no de una posición.
+		parada = paradaDelIntento(parada, intento)
+		resuelta, err := s.contenido.Resolucion(ctx, parada.PreguntaID)
+		if err != nil {
+			return dto.Correccion{}, err
+		}
+		return correccionDTO(intento, resuelta, parada), nil
 	}
 	return dto.Correccion{}, fmt.Errorf("la parada %d no tiene respuesta: %w", parada.Orden, model.ErrNoEncontrado)
 }
@@ -444,14 +484,15 @@ func (s *SesionService) decisionDeLaParada(ctx context.Context, sesionID, posici
 
 // rutaDeLaSesion arma la lista de paradas con su estado y dice cuál es la actual.
 //
-// Parámetros: paradas de la misión; intentos de la sesión.
-// Devuelve la ruta (cada parada respondida con su resultado) y el orden de la parada actual
-// (0 si no queda ninguna).
-func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento) ([]dto.ParadaDeRuta, int) {
-	ruta := make([]dto.ParadaDeRuta, 0, len(paradas))
+// Parámetros: paradas de la misión; intentos de la sesión; refuerzo, el plan de preguntas tipo
+// examen (vacío si no hubo).
+// Devuelve la ruta (cada parada respondida con su resultado; después, las de refuerzo si las hay) y
+// el orden de la parada actual (0 si no queda ninguna).
+func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento, refuerzo []model.DecisionAdaptativa) ([]dto.ParadaDeRuta, int) {
+	ruta := make([]dto.ParadaDeRuta, 0, len(paradas)+len(refuerzo))
 	actual := 0
 	for _, parada := range paradas {
-		paso := dto.ParadaDeRuta{Orden: parada.Orden, Titulo: parada.Titulo, Estado: paradaPendiente}
+		paso := dto.ParadaDeRuta{Orden: parada.Orden, Titulo: parada.Titulo, Tipo: model.ParadaCaso, Estado: paradaPendiente}
 		intento, mostrado := intentoDePosicion(intentos, parada.PosicionID)
 		switch {
 		case mostrado && intento.EstaRespondido():
@@ -464,21 +505,72 @@ func rutaDeLaSesion(paradas []model.ParadaDeMision, intentos []model.Intento) ([
 		}
 		ruta = append(ruta, paso)
 	}
+	for i := range refuerzo {
+		orden := len(paradas) + i + 1
+		paso := dto.ParadaDeRuta{Orden: orden, Titulo: tituloDelRefuerzo, Tipo: model.ParadaRefuerzo, Estado: paradaPendiente}
+		intento, mostrado := intentoDeRefuerzo(intentos, i+1)
+		switch {
+		case mostrado && intento.EstaRespondido():
+			paso.Estado = paradaRespondida
+			paso.Resultado = puntero(textoO(intento.Resultado, intento.TipoRespuesta))
+		case actual == 0:
+			paso.Estado = paradaActual
+			actual = orden
+		}
+		ruta = append(ruta, paso)
+	}
 	return ruta, actual
 }
 
-// respondidasSeguidas cuenta cuántas paradas, desde la primera y sin saltos, ya tienen
-// respuesta.
+// tituloDelRefuerzo es el título de las paradas de refuerzo en la ruta.
+const tituloDelRefuerzo = "Refuerzo"
+
+// esParadaDeRefuerzo dice si un número de parada corresponde a una pregunta del plan de refuerzo:
+// las de refuerzo siguen a las de caso (la primera es la número len(paradas)+1).
+func esParadaDeRefuerzo(totalDeCaso int, refuerzo []model.DecisionAdaptativa, orden int) bool {
+	return orden > totalDeCaso && orden <= totalDeCaso+len(refuerzo)
+}
+
+// intentoDeRefuerzo busca el intento de una parada de refuerzo por su orden (1, 2…).
+func intentoDeRefuerzo(intentos []model.Intento, ordenDeRefuerzo int) (model.Intento, bool) {
+	for _, intento := range intentos {
+		if intento.TipoParada == model.ParadaRefuerzo && intento.OrdenRefuerzo == ordenDeRefuerzo {
+			return intento, true
+		}
+	}
+	return model.Intento{}, false
+}
+
+// paradaDelIntento completa una parada con los datos de su intento. En una parada de refuerzo no
+// hay posición de la misión: la pregunta y la competencia salen del propio intento (D-45).
+func paradaDelIntento(parada model.ParadaDeMision, intento model.IntentoDelHistorial) model.ParadaDeMision {
+	if intento.TipoParada != model.ParadaRefuerzo {
+		return parada
+	}
+	return model.ParadaDeMision{
+		Orden: intento.Orden, Titulo: tituloDelRefuerzo, PreguntaID: intento.PreguntaID,
+		CompetenciaCodigo: textoO(intento.CompetenciaCodigo, ""), CompetenciaNombre: textoO(intento.CompetenciaNombre, ""),
+	}
+}
+
+// respondidasSeguidas cuenta cuántas paradas, desde la primera y sin saltos, ya tienen respuesta.
+// Las de refuerzo siguen a las de caso: solo se cuentan si todas las de caso se respondieron.
 func respondidasSeguidas(paradas []model.ParadaDeMision, intentos []model.Intento) int {
 	seguidas := 0
 	for _, parada := range paradas {
 		intento, mostrado := intentoDePosicion(intentos, parada.PosicionID)
 		if !mostrado || !intento.EstaRespondido() {
-			break
+			return seguidas
 		}
 		seguidas++
 	}
-	return seguidas
+	for orden := 1; ; orden++ {
+		intento, mostrado := intentoDeRefuerzo(intentos, orden)
+		if !mostrado || !intento.EstaRespondido() {
+			return seguidas
+		}
+		seguidas++
+	}
 }
 
 // paradaDeOrden busca una parada por su número.
@@ -563,6 +655,7 @@ func cambiosPorCompetencia(historial []model.IntentoDelHistorial, paradas []mode
 	cambios := []dto.CambioDeCompetencia{}
 	for _, intento := range historial {
 		parada, _ := paradaDeOrden(paradas, intento.Orden)
+		parada = paradaDelIntento(parada, intento)
 		cambio := cambioDTO(intento, parada)
 		if cambio == nil {
 			continue
@@ -575,4 +668,62 @@ func cambiosPorCompetencia(historial []model.IntentoDelHistorial, paradas []mode
 		cambios = append(cambios, *cambio)
 	}
 	return cambios
+}
+
+// paradaDeRefuerzo arma una parada de refuerzo: una pregunta tipo examen, sin paciente ni datos (D-45).
+//
+// Parámetros: ctx; sesion; orden, el número de parada (mayor que las de caso); paradas de caso;
+// refuerzo, el plan; intentos de la sesión.
+// Devuelve la parada, con su corrección si ya se respondió.
+// Errores: model.ErrNoEncontrado si no llegó a mostrarse en una sesión terminada.
+func (s *SesionService) paradaDeRefuerzo(ctx context.Context, sesion model.Sesion, orden int, paradas []model.ParadaDeMision, refuerzo []model.DecisionAdaptativa, intentos []model.Intento) (dto.Parada, error) {
+	ordenDeRefuerzo := orden - len(paradas)
+	planificada := refuerzo[ordenDeRefuerzo-1]
+	preguntaID, _ := planificada.Detalle["pregunta_id"].(string)
+	varianteID := *planificada.VarianteElegidaID
+
+	intento, mostrado := intentoDeRefuerzo(intentos, ordenDeRefuerzo)
+	if sesion.Estado == model.SesionEnCurso {
+		var err error
+		if intento, err = s.motor.MostrarRefuerzo(ctx, sesion, ordenDeRefuerzo, preguntaID, varianteID); err != nil {
+			return dto.Parada{}, err
+		}
+	} else if !mostrado {
+		return dto.Parada{}, fmt.Errorf("esta parada no llegó a mostrarse: %w", model.ErrNoEncontrado)
+	}
+
+	pregunta, err := s.contenido.Pregunta(ctx, varianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	opciones, err := s.contenido.Opciones(ctx, pregunta.PreguntaID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	respuesta := dto.Parada{
+		SesionID:  sesion.ID,
+		Orden:     orden,
+		Total:     len(paradas) + len(refuerzo),
+		Tipo:      model.ParadaRefuerzo,
+		Titulo:    tituloDelRefuerzo,
+		Enunciado: pregunta.Enunciado,
+		Paciente:  dto.Paciente{},
+		Opciones:  opcionesDTO(opciones),
+		Datos:     []dto.Dato{},
+		Variante: dto.Variante{
+			Nombre: pregunta.VarianteNombre, PideConfianza: pregunta.PideConfianza,
+			PermiteNoSe: pregunta.PermiteNoSe && sesion.NoSeHabilitado, TiempoEstimadoS: pregunta.TiempoEstimadoS,
+		},
+		Eleccion:   dto.Eleccion{Motivo: planificada.Motivo},
+		MostradaEn: intento.MostradoEn,
+		Respondida: intento.EstaRespondido(),
+	}
+	if intento.EstaRespondido() {
+		correccion, err := s.correccion(ctx, sesion, model.ParadaDeMision{Orden: orden, Titulo: tituloDelRefuerzo})
+		if err != nil {
+			return dto.Parada{}, err
+		}
+		respuesta.Correccion = &correccion
+	}
+	return respuesta, nil
 }

@@ -608,9 +608,10 @@ components:
 
     ParadaDeRuta:
       type: object
-      required: [orden, titulo, estado]
+      required: [orden, tipo, titulo, estado]
       properties:
         orden: { type: integer }
+        tipo: { type: string, enum: [Caso, Refuerzo], description: "Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45)." }
         titulo: { type: string, description: "Tipo de decisión: Diagnóstico, Tratamiento…" }
         estado: { type: string, enum: [respondida, actual, pendiente] }
         resultado: { $ref: "#/components/schemas/Marca" }
@@ -728,11 +729,12 @@ components:
 
     Parada:
       type: object
-      required: [sesion_id, orden, total, titulo, enunciado, paciente, opciones, datos, variante, eleccion, mostrada_en, respondida]
+      required: [sesion_id, orden, total, tipo, titulo, enunciado, paciente, opciones, datos, variante, eleccion, mostrada_en, respondida]
       properties:
         sesion_id: { type: string, format: uuid }
         orden: { type: integer }
-        total: { type: integer }
+        total: { type: integer, description: "Paradas de caso más las de refuerzo ya planificadas." }
+        tipo: { type: string, enum: [Caso, Refuerzo], description: "Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45)." }
         titulo: { type: string }
         enunciado: { type: string }
         paciente: { $ref: "#/components/schemas/Paciente" }
@@ -820,9 +822,10 @@ components:
 
     ParadaResuelta:
       type: object
-      required: [orden, titulo, enunciado, respuesta_texto, tiempo_estimado_s, correccion]
+      required: [orden, tipo, titulo, enunciado, respuesta_texto, tiempo_estimado_s, correccion]
       properties:
         orden: { type: integer }
+        tipo: { type: string, enum: [Caso, Refuerzo], description: "Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45)." }
         titulo: { type: string }
         enunciado: { type: string }
         respuesta_texto: { type: string }
