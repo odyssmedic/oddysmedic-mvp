@@ -5,12 +5,19 @@
 import type { ReactNode } from "react";
 import type { EstadoDeConsulta } from "../hooks/useConsulta";
 
-/** Mientras llegan los datos. `role="status"` lo anuncia a los lectores de pantalla. */
+/**
+ * Mientras llegan los datos: siluetas grises quietas (un título y unos bloques) en lugar de una
+ * pantalla en blanco o un modal. `role="status"` anuncia el texto a los lectores de pantalla, que no
+ * ven las siluetas; el texto queda en el DOM pero fuera de la vista.
+ */
 export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
   return (
-    <div className="estado-carga" role="status">
-      <span aria-hidden="true" className="estado-carga-pulso" />
-      <span>{texto}</span>
+    <div className="siluetas-pantalla" role="status">
+      <span aria-hidden="true" className="silueta titulo" />
+      <span aria-hidden="true" className="silueta" />
+      <span aria-hidden="true" className="silueta" style={{ width: "80%" }} />
+      <span aria-hidden="true" className="silueta bloque" />
+      <span className="sr-only">{texto}</span>
     </div>
   );
 }

@@ -17,6 +17,9 @@ import { useFuente } from "./datos/contexto";
 import { EVENTO_IDENTIDAD_PERDIDA } from "./datos/identidad";
 import { RUTA_MUNDOS } from "./datos/islas";
 import { CargaPage } from "./pages/admin/CargaPage";
+import { Cargando } from "./components/EstadoDeCarga";
+import { useConsulta } from "./hooks/useConsulta";
+import { BienvenidaPage } from "./pages/BienvenidaPage";
 import { EntradaPage } from "./pages/EntradaPage";
 import { MissionsPage, TerritoriesPage, WorldsPage } from "./pages/ExplorarPages";
 import { StudentHome } from "./pages/InicioPage";
@@ -30,6 +33,7 @@ import { ResultadoPage } from "./pages/ResultadoPage";
 function tituloDe(ruta: string) {
   if (ruta === "/entrar") return "Entrar";
   if (ruta === "/inicio") return "Inicio";
+  if (ruta === "/bienvenida") return "Bienvenida";
   if (ruta === "/progreso") return "Tu progreso";
   if (ruta.startsWith("/admin")) return "Carga del banco";
   if (ruta.startsWith(RUTA_MUNDOS)) return "Explorar";
@@ -67,8 +71,22 @@ function RequiereAlumno() {
   return <Outlet />;
 }
 
+/**
+ * El inicio del alumno. Un alumno nuevo pasa antes por la bienvenida (D-48): el servidor dice si está
+ * pendiente, y solo entonces se desvía; si ya la vio (o la omitió) entra directo.
+ */
+function InicioConBienvenida() {
+  const fuente = useFuente();
+  const estado = useConsulta(() => fuente.estadoDelAlumno(), [fuente]);
+  if (estado.estado === "cargando") return <Cargando />;
+  if (estado.estado === "listo" && estado.datos.bienvenida_pendiente)
+    return <Navigate replace to="/bienvenida" />;
+  return <StudentHome />;
+}
+
 export default function App() {
   const fuente = useFuente();
+  const ubicacion = useLocation();
   // Cambiar esta clave vuelve a montar todas las pantallas: así «Reiniciar demo» no recarga.
   const [vuelta, setVuelta] = useState(0);
   // Con la demo sin backend, «Reiniciar demo» borra lo jugado en el navegador. Con backend,
@@ -89,29 +107,34 @@ export default function App() {
   return (
     <ContextoDeReinicio.Provider value={reiniciar}>
       <RouteEffects />
-      <Routes key={vuelta}>
-        <Route element={<LandingPage />} path="/" />
-        <Route element={<EntradaPage />} path="/entrar" />
-        {/* Las pantallas del alumno exigen haber elegido un perfil (ver RequiereAlumno). */}
-        <Route element={<RequiereAlumno />}>
-          <Route element={<StudentHome />} path="/inicio" />
-          <Route element={<WorldsPage />} path={RUTA_MUNDOS} />
-          <Route element={<TerritoriesPage />} path={`${RUTA_MUNDOS}/:mundo`} />
-          <Route element={<MissionsPage />} path={`${RUTA_MUNDOS}/:mundo/:territorio`} />
-          <Route element={<MisionPage />} path="/mision/:id" />
-          <Route element={<JugarPage />} path="/sesion/:id" />
-          <Route element={<ResultadoPage />} path="/sesion/:id/resultado" />
-          <Route element={<ProgressPage />} path="/progreso" />
-        </Route>
-        {/*
+      {/* Un fundido corto al cambiar de pantalla (la clave es la ruta: dentro de /sesion/:id, pasar de
+          parada no vuelve a animar). */}
+      <div className="transicion-de-pantalla" key={`${vuelta}:${ubicacion.pathname}`}>
+        <Routes key={vuelta}>
+          <Route element={<LandingPage />} path="/" />
+          <Route element={<EntradaPage />} path="/entrar" />
+          {/* Las pantallas del alumno exigen haber elegido un perfil (ver RequiereAlumno). */}
+          <Route element={<RequiereAlumno />}>
+            <Route element={<InicioConBienvenida />} path="/inicio" />
+            <Route element={<BienvenidaPage />} path="/bienvenida" />
+            <Route element={<WorldsPage />} path={RUTA_MUNDOS} />
+            <Route element={<TerritoriesPage />} path={`${RUTA_MUNDOS}/:mundo`} />
+            <Route element={<MissionsPage />} path={`${RUTA_MUNDOS}/:mundo/:territorio`} />
+            <Route element={<MisionPage />} path="/mision/:id" />
+            <Route element={<JugarPage />} path="/sesion/:id" />
+            <Route element={<ResultadoPage />} path="/sesion/:id/resultado" />
+            <Route element={<ProgressPage />} path="/progreso" />
+          </Route>
+          {/*
           Pantalla de administración. No aparece en ninguna navegación: solo se entra escribiendo
           la ruta. TODO(auth): proteger esta ruta cuando exista el rol de administrador (ver
           pages/admin/CargaPage.tsx).
         */}
-        <Route element={<CargaPage />} path="/admin/carga" />
-        {/* Una ruta desconocida vuelve a la portada. */}
-        <Route element={<Navigate replace to="/" />} path="*" />
-      </Routes>
+          <Route element={<CargaPage />} path="/admin/carga" />
+          {/* Una ruta desconocida vuelve a la portada. */}
+          <Route element={<Navigate replace to="/" />} path="*" />
+        </Routes>
+      </div>
     </ContextoDeReinicio.Provider>
   );
 }

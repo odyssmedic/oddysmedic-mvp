@@ -146,6 +146,22 @@ export class ApiDataSource implements FuenteDeDatos {
     });
   }
 
+  estadoDelAlumno() {
+    return this.comoAlumno(() => desenvolver(this.cliente.GET("/api/estado-del-alumno")));
+  }
+
+  completarBienvenida() {
+    return this.comoAlumno(async () => {
+      await desenvolver(this.cliente.POST("/api/bienvenida/completar"));
+    });
+  }
+
+  refuerzoExplicado() {
+    return this.comoAlumno(async () => {
+      await desenvolver(this.cliente.POST("/api/refuerzo/explicado"));
+    });
+  }
+
   siguienteCaso() {
     return this.comoAlumno(() => desenvolver(this.cliente.GET("/api/siguiente-caso")));
   }

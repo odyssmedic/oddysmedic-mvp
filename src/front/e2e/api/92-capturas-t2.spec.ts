@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { abrirSesion, misionDelPaciente, nuevoAlumno, URL_API } from "./apoyo";
+import { abrirSesion, misionDelPaciente, nuevoAlumno, saltarBienvenida, URL_API } from "./apoyo";
 
 const CARPETA = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -70,12 +70,14 @@ test("capturas T2: entrada, Bruno y alumno nuevo", async ({ page, request }) => 
     // Alumno nuevo: su inicio, con el perfil recién reiniciado.
     await abrirEntrada(page);
     await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
+    await saltarBienvenida(page);
     await expect(page.getByRole("heading", { name: "Hola, Alumno nuevo" })).toBeVisible();
     const id = await page.evaluate(() => localStorage.getItem("oddys-estudiante-id"));
     await request.post(`${URL_API}/api/demo/reiniciar`, {
       headers: { "X-Estudiante-Id": id ?? "" },
     });
     await page.goto("/inicio");
+    await saltarBienvenida(page); // el reinicio reactivó la bienvenida (D-48)
     await expect(page.getByRole("button", { name: "Reiniciar este perfil" })).toBeVisible();
     await captura("nuevo-inicio", ancho);
   }

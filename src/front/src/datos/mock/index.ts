@@ -438,6 +438,19 @@ export class MockDataSource implements FuenteDeDatos {
     });
   }
 
+  /** La demo sin servidor no tiene bienvenida: entra directo al inicio. */
+  estadoDelAlumno() {
+    return enUnMomento(() => ({ bienvenida_pendiente: false }));
+  }
+
+  completarBienvenida() {
+    return enUnMomento(() => undefined);
+  }
+
+  refuerzoExplicado() {
+    return enUnMomento(() => undefined);
+  }
+
   /** La demo sin servidor no tiene tutorial: no hay nada que apagar. */
   completarTutorial() {
     return enUnMomento(() => undefined);

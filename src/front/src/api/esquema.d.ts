@@ -289,6 +289,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/estado-del-alumno": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Qué hay que mostrarle al alumno antes del inicio
+     * @description Hoy dice si la bienvenida está pendiente (D-48): las pantallas cortas del alumno nuevo, que se muestran una sola vez.
+     */
+    get: operations["estadoDelAlumno"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/bienvenida/completar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Marca como vista (u omitida) la bienvenida
+     * @description Se guarda en el estudiante (no en el navegador). «Reiniciar este perfil» la vuelve a activar.
+     */
+    post: operations["completarBienvenida"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/refuerzo/explicado": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Marca que ya se le explicó qué es una parada de refuerzo
+     * @description La primera parada de refuerzo que ve el alumno trae `explicar_refuerzo = true`; después de explicarla, la interfaz llama aquí y no vuelve a salir (D-50).
+     */
+    post: operations["refuerzoExplicado"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/tutorial/completar": {
     parameters: {
       query?: never;
@@ -615,6 +675,10 @@ export interface components {
       orden: number;
       /** @description Paradas de caso más las de refuerzo ya planificadas. */
       total: number;
+      /** @description Solo en una parada de refuerzo: de dónde sale la pregunta («ENAM 2023» o «Práctica basada en el caso de Hugo»). Ausente si no hay dato (D-49). */
+      origen?: string;
+      /** @description Solo en una parada de refuerzo: true si es la primera que ve el alumno y hay que explicarle qué es (D-50). */
+      explicar_refuerzo?: boolean;
       /**
        * @description Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45).
        * @enum {string}
@@ -631,6 +695,9 @@ export interface components {
       mostrada_en: string;
       respondida: boolean;
       correccion?: components["schemas"]["Correccion"];
+    };
+    EstadoDelAlumno: {
+      bienvenida_pendiente: boolean;
     };
     /** @enum {string} */
     TipoDeRespuesta: "Opción" | "No sé" | "Omisión";
@@ -1257,6 +1324,65 @@ export interface operations {
       401: components["responses"]["SinEstudiante"];
       404: components["responses"]["NoEncontrado"];
       409: components["responses"]["Conflicto"];
+    };
+  };
+  estadoDelAlumno: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Estado del alumno */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EstadoDelAlumno"];
+        };
+      };
+      401: components["responses"]["SinEstudiante"];
+    };
+  };
+  completarBienvenida: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bienvenida marcada como vista */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["SinEstudiante"];
+    };
+  };
+  refuerzoExplicado: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Explicación marcada como vista */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["SinEstudiante"];
     };
   };
   completarTutorial: {

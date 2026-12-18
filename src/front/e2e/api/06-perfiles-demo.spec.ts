@@ -3,7 +3,7 @@
 // Requisito: la demo debe estar preparada (`scripts/preparar_demo.sh`): Bruno tiene que existir.
 // Estas pruebas NO reinician a Bruno; la de reiniciar usa el perfil «nuevo».
 import { expect, test } from "@playwright/test";
-import { URL_API } from "./apoyo";
+import { saltarBienvenida, URL_API } from "./apoyo";
 
 /** Los códigos de las misiones que no tienen ninguna casilla con 2+ variantes (no se ofrecen). */
 const MISIONES_OCULTAS = [
@@ -52,7 +52,7 @@ test("entrar como nuevo y reiniciar este perfil deja el progreso en cero", async
 }) => {
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
-  await expect(page).toHaveURL("/inicio");
+  await saltarBienvenida(page);
   await expect(page.getByRole("heading", { name: "Hola, Alumno nuevo" })).toBeVisible();
 
   // Se juega una parada por la API con el mismo estudiante para dejar progreso.
@@ -85,6 +85,9 @@ test("entrar como nuevo y reiniciar este perfil deja el progreso en cero", async
   // Reiniciar este perfil, sin recargar la página.
   await page.reload();
   await page.getByRole("button", { name: "Reiniciar este perfil" }).click();
+  // Reiniciar el perfil también reactiva la bienvenida (D-48).
+  await expect(page).toHaveURL("/bienvenida");
+  await saltarBienvenida(page);
   await expect(page.getByText("Aquí verás las misiones que vayas terminando.")).toBeVisible();
   const despues = await (
     await request.get(`${URL_API}/api/progreso`, { headers: cabecera })
@@ -97,7 +100,7 @@ test("ninguna misión oculta aparece ni se recomienda", async ({ page, request }
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
   // Se espera a haber entrado: solo entonces el id del estudiante ya está guardado.
-  await expect(page).toHaveURL("/inicio");
+  await saltarBienvenida(page);
   const id = await page.evaluate(() => localStorage.getItem("oddys-estudiante-id"));
   const cabecera = { "X-Estudiante-Id": id ?? "" };
 

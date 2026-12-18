@@ -54,6 +54,8 @@ export async function api<T>(
  */
 export async function prepararAlumno(page: Page, request: APIRequestContext): Promise<AlumnoListo> {
   const { id: estudiante } = await api<{ id: string }>(request, "POST", "/api/estudiantes");
+  await api(request, "POST", "/api/bienvenida/completar", estudiante);
+  await api(request, "POST", "/api/tutorial/completar", estudiante);
   const lista = await api<{ misiones: Array<{ id: string; titulo_publico: string }> }>(
     request,
     "GET",
@@ -156,9 +158,20 @@ export type MisionDeLista = {
   continuacion?: { anterior_id?: string; anterior_titulo?: string; anterior_completada: boolean };
 };
 
-/** Crea un alumno nuevo y se lo entrega al navegador (llamar ANTES del primer `page.goto`). */
-export async function nuevoAlumno(page: Page, request: APIRequestContext): Promise<string> {
+/**
+ * Crea un alumno nuevo y se lo entrega al navegador (llamar ANTES del primer `page.goto`).
+ * Por defecto ya pasó por la bienvenida (si no, `/inicio` lo desviaría a `/bienvenida`, D-48) y por el
+ * tutorial (si no, bloquearía la primera misión, D-51); con `{ bienvenida: true }` o `{ tutorial: true }`
+ * los deja pendientes, para probarlos.
+ */
+export async function nuevoAlumno(
+  page: Page,
+  request: APIRequestContext,
+  opciones: { bienvenida?: boolean; tutorial?: boolean } = {},
+): Promise<string> {
   const { id: estudiante } = await api<{ id: string }>(request, "POST", "/api/estudiantes");
+  if (!opciones.bienvenida) await api(request, "POST", "/api/bienvenida/completar", estudiante);
+  if (!opciones.tutorial) await api(request, "POST", "/api/tutorial/completar", estudiante);
   await page.addInitScript(
     ([clave, id]) => window.localStorage.setItem(clave, id),
     [CLAVE_ESTUDIANTE, estudiante],
@@ -312,4 +325,16 @@ export async function misionConRefuerzo(request: APIRequestContext): Promise<Mis
     if (abrioRefuerzo) return mision;
   }
   throw new Error("Ninguna misión candidata abre un refuerzo: ¿está cargado el banco de examen?");
+}
+
+/**
+ * Tras entrar como el perfil «nuevo», la aplicación lleva a la bienvenida: la salta. Si el alumno ya
+ * la había visto, no hace nada.
+ */
+export async function saltarBienvenida(page: Page): Promise<void> {
+  await page.waitForURL(/\/(inicio|bienvenida)$/);
+  if (page.url().endsWith("/bienvenida")) {
+    await page.getByRole("button", { name: "Saltar" }).click();
+    await page.waitForURL(/\/inicio$/);
+  }
 }

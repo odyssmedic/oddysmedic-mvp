@@ -3,7 +3,8 @@
 //
 // Responsabilidad: presentación. Ninguna decide nada: el servidor dice cuándo hay diagnóstico,
 // continuación, perla o tutorial; aquí solo se muestran.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { CompassIcon, InfoIcon } from "./icons";
 import type { EtapaDeDiagnostico, Mision, Perla } from "../datos/fuente";
@@ -82,12 +83,18 @@ export function PerlaClinica({
   );
 }
 
-/** Un paso del tutorial: a qué parte de la pantalla real señala y qué dice. */
-type PasoDeTutorial = { selector: string; titulo: string; texto: string };
+/** Un paso del tutorial: a qué parte de la pantalla real señala (si señala alguna) y qué dice. */
+type PasoDeTutorial = {
+  selector?: string;
+  titulo: string;
+  texto: string;
+  /** Texto del botón principal; por defecto «Siguiente». El último paso dice «Empezar». */
+  boton?: string;
+};
 
 const PASOS: PasoDeTutorial[] = [
   {
-    selector: ".knowledge-panel",
+    selector: ".knowledge-tabs",
     titulo: "La historia del paciente",
     texto:
       "Aquí está lo que sabes de la persona. Las pestañas separan la historia, la exploración y los estudios.",
@@ -113,54 +120,96 @@ const PASOS: PasoDeTutorial[] = [
     texto:
       "Al responder verás al instante si acertaste y por qué. Lo importante es entender el razonamiento.",
   },
+  {
+    titulo: "Un refuerzo al final",
+    texto:
+      "Si te equivocas, al final puede aparecer una pregunta tipo examen. Te diremos de dónde viene.",
+  },
+  {
+    titulo: "¡Ahora te toca a ti!",
+    texto: "Prueba completando este caso.",
+    boton: "Empezar",
+  },
 ];
 
+/** Hasta 520 px de ancho la tarjeta del tutorial va como hoja inferior. */
+const ANCHO_DE_HOJA = 520;
+const MARGEN = 16;
+const SEPARACION = 14;
+const RELLENO_DEL_HALO = 6;
+
+type Caja = { top: number; left: number; width: number; height: number };
+type Colocacion = { halo: Caja | null; tarjeta: { top: number; left: number } | null };
+
 /**
- * Tutorial de la primera misión: indicaciones cortas sobre la pantalla real, una por vez. Se puede
- * saltar en cualquier momento. No bloquea la pantalla: señala un elemento y el alumno puede seguir.
+ * Decide dónde va la tarjeta para no tapar el elemento señalado: debajo, arriba, a la derecha o a la
+ * izquierda, la primera que quepa en la ventana. Si ninguna cabe, abajo (queda parcialmente fuera
+ * y el alumno puede hacer scroll).
+ */
+function colocarTarjeta(objetivo: Caja, ancho: number, alto: number) {
+  const ventana = { ancho: window.innerWidth, alto: window.innerHeight };
+  const limitar = (valor: number, minimo: number, maximo: number) =>
+    Math.min(Math.max(valor, minimo), Math.max(minimo, maximo));
+  const centrado = limitar(
+    objetivo.left + objetivo.width / 2 - ancho / 2,
+    MARGEN,
+    ventana.ancho - ancho - MARGEN,
+  );
+  const candidatas = [
+    { top: objetivo.top + objetivo.height + SEPARACION, left: centrado },
+    { top: objetivo.top - SEPARACION - alto, left: centrado },
+    {
+      top: limitar(objetivo.top, MARGEN, ventana.alto - alto - MARGEN),
+      left: objetivo.left + objetivo.width + SEPARACION,
+    },
+    {
+      top: limitar(objetivo.top, MARGEN, ventana.alto - alto - MARGEN),
+      left: objetivo.left - SEPARACION - ancho,
+    },
+  ];
+  const cabe = (c: { top: number; left: number }) =>
+    c.top >= MARGEN &&
+    c.left >= MARGEN &&
+    c.top + alto <= ventana.alto - MARGEN &&
+    c.left + ancho <= ventana.ancho - MARGEN;
+  return candidatas.find(cabe) ?? candidatas[0];
+}
+
+/**
+ * Tutorial de la primera misión: indicaciones cortas sobre la pantalla real, una por vez.
  *
- * Se salta (o se termina) con `alTerminar`, que avisa al servidor para que no vuelva a salir.
+ *  - Mientras está activo, NADA fuera del paso responde a clics ni a teclado: la aplicación entera
+ *    queda `inert` y el tutorial vive en un portal fuera de ella.
+ *  - El resto de la pantalla se oscurece y el elemento señalado queda rodeado por un halo que pulsa
+ *    3 veces y luego queda fijo (con `prefers-reduced-motion`, fijo sin pulso).
+ *  - La tarjeta se ancla al elemento: se coloca donde no lo tape y se reacomoda al cambiar de paso, de
+ *    scroll o de tamaño de ventana. Hasta 520 px de ancho va como hoja inferior.
+ *
+ * `alTerminar` se llama al saltarlo (Esc o «Saltar tutorial») y al pulsar «Empezar» en el último paso.
  */
 export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
   // Solo se muestran los pasos cuyo elemento existe en esta parada (la variante decide si hay
   // «seguridad» o «No sé»).
   const [pasos, setPasos] = useState<PasoDeTutorial[] | null>(null);
   const [indice, setIndice] = useState(0);
-  // La tarjeta se aparta del elemento señalado: si este queda a la derecha, ella va a la izquierda.
-  const [aLaIzquierda, setALaIzquierda] = useState(false);
-  const siguienteRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setPasos(PASOS.filter((paso) => document.querySelector(paso.selector)));
-  }, []);
-
+  const [colocacion, setColocacion] = useState<Colocacion>({ halo: null, tarjeta: null });
+  const tarjetaRef = useRef<HTMLElement>(null);
+  const botonRef = useRef<HTMLButtonElement>(null);
   const paso = pasos?.[indice];
 
-  // El elemento señalado se resalta y se acerca a la vista.
   useEffect(() => {
-    if (!paso) return;
-    const elemento = document.querySelector<HTMLElement>(paso.selector);
-    elemento?.classList.add("tutorial-focus");
-    // El elemento queda en la parte alta de la pantalla: la tarjeta ocupa la baja y no lo tapa.
-    if (elemento) elemento.style.scrollMarginTop = "110px";
-    elemento?.scrollIntoView({
-      block: "start",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-    const caja = elemento?.getBoundingClientRect();
-    setALaIzquierda(Boolean(caja && caja.left + caja.width / 2 > window.innerWidth / 2));
-    siguienteRef.current?.focus({ preventScroll: true });
-    return () => {
-      elemento?.classList.remove("tutorial-focus");
-      if (elemento) elemento.style.scrollMarginTop = "";
-    };
-  }, [paso]);
+    setPasos(PASOS.filter((p) => !p.selector || document.querySelector(p.selector)));
+  }, []);
 
-  // Mientras dura el tutorial la pantalla gana espacio abajo: así cualquier elemento se puede subir
-  // a la parte alta sin que la tarjeta lo tape.
+  // Toda la aplicación queda inerte: ni clics ni teclado ni lectores de pantalla llegan a ella.
   useEffect(() => {
+    const raiz = document.getElementById("root");
+    raiz?.setAttribute("inert", "");
     document.body.classList.add("tutorial-activo");
-    return () => document.body.classList.remove("tutorial-activo");
+    return () => {
+      raiz?.removeAttribute("inert");
+      document.body.classList.remove("tutorial-activo");
+    };
   }, []);
 
   // Esc salta el tutorial.
@@ -172,32 +221,100 @@ export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
     return () => document.removeEventListener("keydown", alTeclear);
   }, [alTerminar]);
 
+  // Calcula (y recalcula al cambiar de scroll o de tamaño) dónde van el halo y la tarjeta.
+  useLayoutEffect(() => {
+    if (!paso) return;
+    const objetivo = paso.selector ? document.querySelector<HTMLElement>(paso.selector) : null;
+    const hoja = window.innerWidth <= ANCHO_DE_HOJA;
+
+    // El elemento señalado se acerca a la vista: en el centro si hay tarjeta lateral o encima/debajo;
+    // en la parte alta si la tarjeta es una hoja inferior.
+    if (objetivo) {
+      objetivo.style.scrollMarginTop = hoja ? "80px" : "";
+      objetivo.scrollIntoView({ block: hoja ? "start" : "center" });
+    }
+
+    const recolocar = () => {
+      const tarjeta = tarjetaRef.current;
+      if (!objetivo || !tarjeta) {
+        setColocacion({ halo: null, tarjeta: null });
+        return;
+      }
+      const r = objetivo.getBoundingClientRect();
+      const halo = {
+        top: r.top - RELLENO_DEL_HALO,
+        left: r.left - RELLENO_DEL_HALO,
+        width: r.width + 2 * RELLENO_DEL_HALO,
+        height: r.height + 2 * RELLENO_DEL_HALO,
+      };
+      setColocacion({
+        halo,
+        tarjeta: hoja ? null : colocarTarjeta(halo, tarjeta.offsetWidth, tarjeta.offsetHeight),
+      });
+    };
+    recolocar();
+    window.addEventListener("resize", recolocar);
+    window.addEventListener("scroll", recolocar, { passive: true });
+    const observador = new ResizeObserver(recolocar);
+    if (objetivo) observador.observe(objetivo);
+    if (tarjetaRef.current) observador.observe(tarjetaRef.current);
+    botonRef.current?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("resize", recolocar);
+      window.removeEventListener("scroll", recolocar);
+      observador.disconnect();
+      if (objetivo) objetivo.style.scrollMarginTop = "";
+    };
+  }, [paso]);
+
   if (!pasos || !paso) return null;
   const ultimo = indice === pasos.length - 1;
-  return (
-    <section
-      aria-label="Tutorial de la primera misión"
-      className={`tutorial-card ${aLaIzquierda ? "izquierda" : ""}`}
-      role="dialog"
-    >
-      <p className="tutorial-count">
-        Paso {indice + 1} de {pasos.length}
-      </p>
-      <h2>{paso.titulo}</h2>
-      <p>{paso.texto}</p>
-      <div className="tutorial-actions">
-        <button className="tutorial-skip" onClick={alTerminar} type="button">
-          Saltar tutorial
-        </button>
-        <button
-          className="tutorial-next"
-          onClick={() => (ultimo ? alTerminar() : setIndice(indice + 1))}
-          ref={siguienteRef}
-          type="button"
-        >
-          {ultimo ? "Entendido" : "Siguiente"}
-        </button>
-      </div>
-    </section>
+  const { halo, tarjeta } = colocacion;
+  const estiloDeTarjeta = tarjeta ? { top: tarjeta.top, left: tarjeta.left } : undefined;
+
+  return createPortal(
+    <div className="tutorial-capa">
+      {halo ? (
+        // La clave reinicia el pulso al cambiar de paso.
+        <div
+          aria-hidden="true"
+          className="tutorial-halo"
+          key={indice}
+          style={{ top: halo.top, left: halo.left, width: halo.width, height: halo.height }}
+        />
+      ) : (
+        <div aria-hidden="true" className="tutorial-velo" />
+      )}
+      <section
+        aria-labelledby="tutorial-titulo"
+        aria-modal="true"
+        className={`tutorial-card ${tarjeta ? "anclada" : ""}`}
+        ref={tarjetaRef}
+        role="dialog"
+        style={estiloDeTarjeta}
+      >
+        <p className="tutorial-count">
+          Paso {indice + 1} de {pasos.length}
+        </p>
+        <h2 id="tutorial-titulo">{paso.titulo}</h2>
+        <p>{paso.texto}</p>
+        <div className="tutorial-actions">
+          {!ultimo && (
+            <button className="tutorial-skip" onClick={alTerminar} type="button">
+              Saltar tutorial
+            </button>
+          )}
+          <button
+            className="tutorial-next"
+            onClick={() => (ultimo ? alTerminar() : setIndice(indice + 1))}
+            ref={botonRef}
+            type="button"
+          >
+            {paso.boton ?? (ultimo ? "Empezar" : "Siguiente")}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
   );
 }

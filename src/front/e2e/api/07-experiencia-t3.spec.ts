@@ -91,7 +91,7 @@ test("el tutorial sale en la primera misión, se puede saltar y no vuelve", asyn
   page,
   request,
 }) => {
-  const estudiante = await nuevoAlumno(page, request);
+  const estudiante = await nuevoAlumno(page, request, { tutorial: true });
   const primera = await api<SiguienteCaso>(request, "GET", "/api/siguiente-caso", estudiante);
 
   await page.goto(`/mision/${primera.mision.id}`);

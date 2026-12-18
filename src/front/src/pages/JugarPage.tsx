@@ -403,6 +403,13 @@ function ParadaEnJuego({
   const esRefuerzo = parada.tipo === "Refuerzo";
   const paradasDeCaso = sesion.paradas.filter(({ tipo }) => tipo === "Caso").length;
   const siguiente = enviado?.siguiente_orden ?? parada.orden + 1;
+  // La primera vez que se ve un refuerzo se explica qué es; «Entendido» (o responder) lo marca (D-50).
+  const [explicado, setExplicado] = useState(false);
+  const explicar = esRefuerzo && Boolean(parada.explicar_refuerzo) && !explicado;
+  function marcarExplicado() {
+    setExplicado(true);
+    void fuente.refuerzoExplicado().catch(() => undefined);
+  }
   const correccion: Correccion | undefined = enviado?.correccion ?? parada.correccion;
   const finalizada = enviado ? enviado.sesion_finalizada : parada.orden === parada.total;
   const elegida = correccion?.opciones.find(({ elegida: e }) => e)?.id ?? selected;
@@ -438,13 +445,16 @@ function ParadaEnJuego({
       tiempo_inactivo_s: segundosOculta(),
     });
     if (resultado) {
+      if (explicar) marcarExplicado();
       setEnviado(resultado);
       alResponder(parada.orden, resultado);
     }
   }
 
   function handleShortcuts(event: KeyboardEvent<HTMLElement>) {
-    if (answered || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+    // Con el tutorial abierto los atajos no actúan (los eventos del portal también suben por aquí).
+    if (tutorial || answered || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
+      return;
     const target = event.target as HTMLElement;
     const optionIndex = Number(event.key) - 1;
     const option = parada.opciones[optionIndex];
@@ -496,6 +506,22 @@ function ParadaEnJuego({
           <p className="refuerzo-tag">
             Refuerzo · una pregunta tipo examen para practicar lo que más te costó
           </p>
+        )}
+        {esRefuerzo && parada.origen && (
+          <p className="refuerzo-origen">
+            <span>Origen</span> {parada.origen}
+          </p>
+        )}
+        {explicar && (
+          <div className="refuerzo-explica" role="note">
+            <p>
+              Esta es una pregunta de refuerzo: no forma parte del caso. Practicas con una pregunta
+              tipo examen sobre la competencia que más te costó en esta misión.
+            </p>
+            <button onClick={marcarExplicado} type="button">
+              Entendido
+            </button>
+          </div>
         )}
         <h1 id="question-title" ref={headingRef} tabIndex={-1}>
           {parada.enunciado}

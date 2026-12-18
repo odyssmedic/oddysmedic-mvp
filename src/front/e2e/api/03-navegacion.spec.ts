@@ -1,6 +1,7 @@
 // Navegación sin recargas con el backend real.
 import { expect, test } from "@playwright/test";
 import { vigilarRecargas } from "../sinRecarga";
+import { saltarBienvenida } from "./apoyo";
 
 const PESTANAS: Array<[string, string]> = [
   ["Explorar", "/explorar"],
@@ -16,7 +17,8 @@ test("con backend, navegar por todas las secciones no recarga la página", async
   await page.getByRole("link", { name: "Empezar mi primera misión" }).click();
   await expect(page).toHaveURL("/entrar");
   await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
-  await expect(page).toHaveURL("/inicio");
+  // El alumno nuevo pasa antes por la bienvenida (D-48): se salta.
+  await saltarBienvenida(page);
   await expect(page.getByText("Tu siguiente misión")).toBeVisible();
   const pestanas = page.getByRole("navigation", { name: "Navegación principal" });
 

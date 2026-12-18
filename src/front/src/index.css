@@ -5714,25 +5714,75 @@ button.button-link:disabled {
   line-height: 1.3;
 }
 
-.tutorial-focus {
-  position: relative;
-  z-index: 5;
-  border-radius: 12px;
-  box-shadow:
-    0 0 0 3px #faf8f5,
-    0 0 0 6px #2e2a78;
+/* Tutorial de la primera misión (components/experiencia.tsx): capa a pantalla completa, halo y tarjeta. */
+.tutorial-capa {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+}
+/* Sin elemento señalado (pasos de texto): toda la pantalla se oscurece. */
+.tutorial-velo {
+  position: absolute;
+  inset: 0;
+  background: rgba(26, 24, 64, 0.72);
+}
+/* El halo se oscurece alrededor con una sombra enorme; su borde blanco queda fijo y un segundo anillo
+   aguamarina pulsa 3 veces al llegar al paso y desaparece. */
+.tutorial-halo {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(26, 24, 64, 0.72);
+  outline: 3px solid white;
+}
+.tutorial-halo::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 3px solid #43d6be;
+  border-radius: 16px;
+  opacity: 0;
+  animation: halo-pulso 900ms var(--ease-out) 3;
+}
+@keyframes halo-pulso {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-halo::after {
+    animation: none;
+  }
 }
 .tutorial-card {
   position: fixed;
-  z-index: 30;
-  right: 24px;
-  bottom: 24px;
-  width: min(380px, calc(100vw - 32px));
-  padding: 18px 20px 16px;
-  border: 1px solid #2e2a78;
-  border-radius: 16px;
+  z-index: 61;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
   background: white;
-  box-shadow: 0 18px 44px rgba(26, 24, 64, 0.22);
+  box-shadow: 0 -12px 40px rgba(26, 24, 64, 0.28);
+}
+/* Más de 520 px: tarjeta flotante anclada junto al elemento (la posición la calcula el componente). */
+@media (min-width: 521px) {
+  .tutorial-card {
+    right: auto;
+    bottom: auto;
+    left: auto;
+    top: 50%;
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    padding: 18px 20px 16px;
+    border: 1px solid #2e2a78;
+    border-radius: 16px;
+    box-shadow: 0 18px 44px rgba(26, 24, 64, 0.32);
+  }
 }
 .tutorial-card h2 {
   margin: 0 0 6px;
@@ -5761,6 +5811,9 @@ button.button-link:disabled {
   gap: 12px;
   margin-top: 14px;
 }
+.tutorial-actions:has(.tutorial-next:only-child) {
+  justify-content: flex-end;
+}
 .tutorial-skip {
   min-height: 44px;
   padding: 0 4px;
@@ -5784,30 +5837,225 @@ button.button-link:disabled {
   font-weight: 700;
   cursor: pointer;
 }
+/* Mientras dura el tutorial la pantalla gana espacio abajo: así cualquier elemento se puede subir a la
+   parte alta sin que la hoja inferior lo tape. */
 body.tutorial-activo .play-main {
   padding-bottom: 280px;
 }
-.tutorial-card.izquierda {
-  right: auto;
-  left: 24px;
+
+/* ---- Tarea 3C: bienvenida (pages/BienvenidaPage.tsx) ---- */
+.bienvenida {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 24px max(24px, calc((100% - 720px) / 2));
+  background: #2e2a78;
+  color: white;
 }
-@media (max-width: 620px) {
-  .tutorial-card,
-  .tutorial-card.izquierda {
-    right: 16px;
-    left: 16px;
-    bottom: 16px;
-    width: auto;
-  }
+.bienvenida-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .tutorial-card {
-    animation: tutorial-in 220ms var(--ease-out) both;
-  }
+.bienvenida-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
-@keyframes tutorial-in {
+.bienvenida-marca .brand-mark {
+  width: 30px;
+  height: 30px;
+}
+.bienvenida-saltar {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #d5d4e4;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 17px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bienvenida-pantalla {
+  align-self: center;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding: 24px 0;
+  animation: pantalla-entra 200ms var(--ease-out) both;
+}
+.bienvenida-pantalla h1 {
+  margin: 0;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: clamp(36px, 7vw, 56px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+.bienvenida-pantalla p {
+  max-width: 560px;
+  margin: 0;
+  color: #e6e5f2;
+  font-size: clamp(19px, 3.2vw, 23px);
+  line-height: 1.45;
+}
+.bienvenida-dibujo {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.bienvenida-latido {
+  width: 160px;
+  fill: none;
+  stroke: #43d6be;
+  stroke-width: 2.2;
+}
+.bienvenida-decisiones {
+  width: 150px;
+  fill: none;
+  stroke: #43d6be;
+  stroke-width: 2.2;
+}
+.bienvenida-decisiones circle {
+  fill: #2e2a78;
+  stroke: white;
+  stroke-width: 2.4;
+}
+.bienvenida-brujula {
+  width: 64px;
+  height: 64px;
+  color: white;
+}
+.bienvenida-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 8px;
+}
+.bienvenida-puntos {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bienvenida-puntos li {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6a66b5;
+}
+.bienvenida-puntos li.activo {
+  background: #43d6be;
+}
+.bienvenida-boton {
+  min-height: 52px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 12px;
+  background: #43d6be;
+  color: #1a1840;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bienvenida-boton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.bienvenida :focus-visible {
+  outline-color: white;
+}
+
+/* ---- Tarea 3C: transiciones y siluetas de carga ---- */
+/* Entrada de una pantalla: un fundido corto con un desliz de 6 px. Se reproduce una vez. */
+@keyframes pantalla-entra {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
+}
+.transicion-de-pantalla {
+  animation: pantalla-entra 180ms var(--ease-out) both;
+}
+.silueta {
+  display: block;
+  border-radius: 10px;
+  /* Siluetas quietas: sin brillo en bucle, para no distraer ni cansar con el uso repetido. */
+  background: #ebe9f4;
+}
+.siluetas-pantalla {
+  display: grid;
+  gap: 16px;
+  margin: 32px 0;
+}
+.siluetas-pantalla .silueta {
+  height: 22px;
+}
+.siluetas-pantalla .silueta.titulo {
+  width: min(320px, 70%);
+  height: 38px;
+}
+.siluetas-pantalla .silueta.bloque {
+  width: 100%;
+  height: 160px;
+  border-radius: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .transicion-de-pantalla,
+  .bienvenida-pantalla {
+    animation: opacity-reveal 150ms ease both;
+  }
+}
+
+/* ---- Tarea 3C: origen y explicación del refuerzo ---- */
+.refuerzo-origen {
+  margin: -6px 0 14px;
+  color: #5d5b7a;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.refuerzo-origen span {
+  margin-right: 4px;
+  color: #1a1840;
+  font-weight: 700;
+}
+.refuerzo-explica {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #e3e1f0;
+  border-radius: 12px;
+  background: #f1f0fa;
+}
+.refuerzo-explica p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: #1a1840;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.refuerzo-explica button {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid #2e2a78;
+  border-radius: 10px;
+  background: white;
+  color: #2e2a78;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
 }

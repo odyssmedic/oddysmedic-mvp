@@ -31,6 +31,7 @@ export type Correccion = Esquemas["Correccion"];
 export type Resultado = Esquemas["Resultado"];
 export type FeedbackDeSesion = Esquemas["FeedbackDeSesion"];
 export type SiguienteCaso = Esquemas["SiguienteCaso"];
+export type EstadoDelAlumno = Esquemas["EstadoDelAlumno"];
 export type EtapaDeDiagnostico = Esquemas["EtapaDeDiagnostico"];
 export type Perla = Esquemas["Perla"];
 export type ParadaDeRuta = Esquemas["ParadaDeRuta"];
@@ -101,6 +102,12 @@ export interface FuenteDeDatos {
   calificar(sesionId: string, feedback: FeedbackDeSesion): Promise<FeedbackDeSesion>;
   /** Marca como visto (o saltado) el tutorial de la primera misión; no vuelve a salir (D-46). */
   completarTutorial(): Promise<void>;
+  /** Qué hay que mostrarle al alumno antes del inicio (hoy: si la bienvenida está pendiente). */
+  estadoDelAlumno(): Promise<EstadoDelAlumno>;
+  /** Marca como vista (u omitida) la bienvenida del alumno nuevo (D-48). */
+  completarBienvenida(): Promise<void>;
+  /** Marca que ya se le explicó qué es una parada de refuerzo (D-50). */
+  refuerzoExplicado(): Promise<void>;
 
   // Progreso
   siguienteCaso(): Promise<SiguienteCaso>;

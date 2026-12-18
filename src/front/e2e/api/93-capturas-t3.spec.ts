@@ -10,7 +10,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { api, jugarMision, misionConRefuerzo, misiones, nuevoAlumno, URL_API } from "./apoyo";
+import {
+  api,
+  jugarMision,
+  misionConRefuerzo,
+  misiones,
+  nuevoAlumno,
+  saltarBienvenida,
+  URL_API,
+} from "./apoyo";
 
 const CARPETA = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -60,12 +68,14 @@ test("capturas T3", async ({ page, request }) => {
     await page.evaluate(() => localStorage.clear());
     await page.goto("/entrar");
     await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
+    await saltarBienvenida(page);
     await expect(page.getByRole("heading", { name: "Hola, Alumno nuevo" })).toBeVisible();
     const id = await page.evaluate(() => localStorage.getItem("oddys-estudiante-id"));
     await request.post(`${URL_API}/api/demo/reiniciar`, {
       headers: { "X-Estudiante-Id": id ?? "" },
     });
     await page.goto("/inicio");
+    await saltarBienvenida(page); // el reinicio reactivó la bienvenida (D-48)
     await expect(page.getByText(/Conociendo tu nivel · misión 1 de 5/)).toBeVisible();
     await captura("nuevo-inicio", ancho);
 
@@ -73,7 +83,7 @@ test("capturas T3", async ({ page, request }) => {
     await page.goto("/inicio");
     await page.getByRole("link", { name: "Empezar misión" }).click();
     await page.getByRole("button", { name: "Empezar misión" }).click();
-    const tutorial = page.getByRole("dialog", { name: "Tutorial de la primera misión" });
+    const tutorial = page.getByRole("dialog");
     await expect(tutorial).toBeVisible();
     await captura("tutorial-paso1", ancho, false);
     await tutorial.getByRole("button", { name: "Siguiente" }).click();
@@ -86,11 +96,9 @@ test("capturas T3", async ({ page, request }) => {
     await page.goto("/explorar/MUN-MI/TER-ENDO");
     const lista = await misiones(request, alumno);
     const continuacion = lista.find(({ continuacion: c }) => c && !c.anterior_completada)!;
-    const tarjeta = page
-      .getByRole("article")
-      .filter({
-        has: page.getByRole("heading", { name: continuacion.titulo_publico, exact: true }),
-      });
+    const tarjeta = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: continuacion.titulo_publico, exact: true }),
+    });
     await expect(tarjeta.getByText(/Te recomendamos empezar por/)).toBeVisible();
     await tarjeta.scrollIntoViewIfNeeded();
     await esperarPantalla(page);
