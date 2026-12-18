@@ -700,16 +700,26 @@ func (s *SesionService) paradaDeRefuerzo(ctx context.Context, sesion model.Sesio
 	if err != nil {
 		return dto.Parada{}, err
 	}
+	origen, err := s.contenido.OrigenDePregunta(ctx, preguntaID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
+	estudiante, err := s.estudiantes.Obtener(ctx, sesion.EstudianteID)
+	if err != nil {
+		return dto.Parada{}, err
+	}
 	respuesta := dto.Parada{
-		SesionID:  sesion.ID,
-		Orden:     orden,
-		Total:     len(paradas) + len(refuerzo),
-		Tipo:      model.ParadaRefuerzo,
-		Titulo:    tituloDelRefuerzo,
-		Enunciado: pregunta.Enunciado,
-		Paciente:  dto.Paciente{},
-		Opciones:  opcionesDTO(opciones),
-		Datos:     []dto.Dato{},
+		SesionID:         sesion.ID,
+		Orden:            orden,
+		Total:            len(paradas) + len(refuerzo),
+		Tipo:             model.ParadaRefuerzo,
+		Origen:           textoDeOrigen(origen),
+		ExplicarRefuerzo: !estudiante.RefuerzoExplicado,
+		Titulo:           tituloDelRefuerzo,
+		Enunciado:        pregunta.Enunciado,
+		Paciente:         dto.Paciente{},
+		Opciones:         opcionesDTO(opciones),
+		Datos:            []dto.Dato{},
 		Variante: dto.Variante{
 			Nombre: pregunta.VarianteNombre, PideConfianza: pregunta.PideConfianza,
 			PermiteNoSe: pregunta.PermiteNoSe && sesion.NoSeHabilitado, TiempoEstimadoS: pregunta.TiempoEstimadoS,

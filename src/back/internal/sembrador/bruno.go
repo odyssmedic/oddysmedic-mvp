@@ -252,6 +252,13 @@ func SembrarBruno(ctx context.Context, deps Dependencias, opciones Opciones) (Re
 	if err := deps.Catalogo.CompletarTutorial(ctx, bruno.ID); err != nil {
 		return Resumen{}, err
 	}
+	// Tampoco ve la bienvenida ni la explicación del refuerzo: ya conoce la plataforma.
+	if err := deps.Catalogo.CompletarBienvenida(ctx, bruno.ID); err != nil {
+		return Resumen{}, err
+	}
+	if err := deps.Catalogo.MarcarRefuerzoExplicado(ctx, bruno.ID); err != nil {
+		return Resumen{}, err
+	}
 	nuevo, err := deps.Demo.AsegurarPerfil(ctx, service.PerfilNuevo, time.Time{})
 	if err != nil {
 		return Resumen{}, err

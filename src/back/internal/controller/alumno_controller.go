@@ -54,6 +54,39 @@ func (c *AlumnoController) CompletarTutorial(respuesta http.ResponseWriter, peti
 	respuesta.WriteHeader(http.StatusNoContent)
 }
 
+// EstadoDelAlumno atiende GET /api/estado-del-alumno: si hay que mostrar la bienvenida.
+func (c *AlumnoController) EstadoDelAlumno(respuesta http.ResponseWriter, peticion *http.Request) {
+	ctx := peticion.Context()
+	estado, err := c.catalogo.EstadoDelAlumno(ctx, middleware.EstudianteDe(ctx))
+	if err != nil {
+		responderError(respuesta, peticion, err)
+		return
+	}
+	responderJSON(respuesta, http.StatusOK, estado)
+}
+
+// CompletarBienvenida atiende POST /api/bienvenida/completar: la bienvenida ya se vio (o se omitió).
+// Responde 204.
+func (c *AlumnoController) CompletarBienvenida(respuesta http.ResponseWriter, peticion *http.Request) {
+	ctx := peticion.Context()
+	if err := c.catalogo.CompletarBienvenida(ctx, middleware.EstudianteDe(ctx)); err != nil {
+		responderError(respuesta, peticion, err)
+		return
+	}
+	respuesta.WriteHeader(http.StatusNoContent)
+}
+
+// RefuerzoExplicado atiende POST /api/refuerzo/explicado: ya se le explicó al alumno qué es una parada
+// de refuerzo. Responde 204.
+func (c *AlumnoController) RefuerzoExplicado(respuesta http.ResponseWriter, peticion *http.Request) {
+	ctx := peticion.Context()
+	if err := c.catalogo.MarcarRefuerzoExplicado(ctx, middleware.EstudianteDe(ctx)); err != nil {
+		responderError(respuesta, peticion, err)
+		return
+	}
+	respuesta.WriteHeader(http.StatusNoContent)
+}
+
 // Mundos atiende GET /api/mundos: el mapa de mundos.
 func (c *AlumnoController) Mundos(respuesta http.ResponseWriter, peticion *http.Request) {
 	mundos, err := c.catalogo.Mundos(peticion.Context())

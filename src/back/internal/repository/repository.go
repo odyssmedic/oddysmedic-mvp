@@ -34,6 +34,10 @@ type EstudianteRepository interface {
 	Crear(ctx context.Context) (model.Estudiante, error)
 	// MarcarTutorial guarda si el alumno ya vio u omitió el tutorial de la primera misión.
 	MarcarTutorial(ctx context.Context, id string, completado bool) error
+	// MarcarBienvenida guarda si el alumno ya vio u omitió las pantallas de bienvenida.
+	MarcarBienvenida(ctx context.Context, id string, vista bool) error
+	// MarcarRefuerzoExplicado guarda si ya se le explicó qué es una parada de refuerzo.
+	MarcarRefuerzoExplicado(ctx context.Context, id string, explicado bool) error
 	// Existe dice si hay un estudiante con ese id.
 	Existe(ctx context.Context, id string) (bool, error)
 	// CrearConPerfil inserta un estudiante con nombre y correo. Con creadoEn vacío, la base pone

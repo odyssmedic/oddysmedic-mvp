@@ -12,6 +12,7 @@ package service
 import (
 	"context"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -335,6 +336,26 @@ func etapaDeDiagnostico(ctx context.Context, motor *MotorService, estudianteID s
 		return nil, err
 	}
 	return &dto.EtapaDeDiagnostico{MisionActual: actual, Total: total}, nil
+}
+
+// sufijoDeAlias quita del alias de un paciente la marca «(sintético)» o «(ficticia)».
+var sufijoDeAlias = regexp.MustCompile(`(?i)\s*\((ficticia|ficticio|sintética|sintético)\)\s*$`)
+
+// textoDeOrigen arma la línea «de dónde viene esta pregunta» de una parada de refuerzo (D-49).
+//
+// Parámetro: origen, lo que se sabe de la pregunta.
+// Devuelve la fuente real si la trae («ENAM 2023»); si no, «Práctica basada en el caso de <paciente>»
+// cuando se conoce el caso de origen; si no hay ninguno de los dos, el texto vacío (no se muestra nada).
+func textoDeOrigen(origen model.OrigenDePregunta) string {
+	if origen.Fuente != nil && *origen.Fuente != "" {
+		return *origen.Fuente
+	}
+	if origen.PacienteAlias != nil {
+		if nombre := strings.TrimSpace(sufijoDeAlias.ReplaceAllString(*origen.PacienteAlias, "")); nombre != "" {
+			return "Práctica basada en el caso de " + nombre
+		}
+	}
+	return ""
 }
 
 // perlaDTO convierte una perla para el alumno.

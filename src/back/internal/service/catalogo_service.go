@@ -70,6 +70,33 @@ func (s *CatalogoService) CompletarTutorial(ctx context.Context, estudianteID st
 	return s.estudiantes.MarcarTutorial(ctx, estudianteID, true)
 }
 
+// EstadoDelAlumno dice si hay algo que mostrarle al alumno antes del inicio.
+//
+// Parámetros: ctx; estudianteID. Devuelve si la bienvenida está pendiente.
+// Errores: model.ErrNoEncontrado si el estudiante no existe.
+func (s *CatalogoService) EstadoDelAlumno(ctx context.Context, estudianteID string) (dto.EstadoDelAlumno, error) {
+	estudiante, err := s.estudiantes.Obtener(ctx, estudianteID)
+	if err != nil {
+		return dto.EstadoDelAlumno{}, err
+	}
+	return dto.EstadoDelAlumno{BienvenidaPendiente: !estudiante.BienvenidaVista}, nil
+}
+
+// CompletarBienvenida marca como vistas (u omitidas) las pantallas de bienvenida.
+//
+// Parámetros: ctx; estudianteID. Errores: model.ErrNoEncontrado si el estudiante no existe.
+// Existe para que se muestren una sola vez por alumno (D-48); «Reiniciar este perfil» las reactiva.
+func (s *CatalogoService) CompletarBienvenida(ctx context.Context, estudianteID string) error {
+	return s.estudiantes.MarcarBienvenida(ctx, estudianteID, true)
+}
+
+// MarcarRefuerzoExplicado marca que ya se le explicó al alumno qué es una parada de refuerzo.
+//
+// Parámetros: ctx; estudianteID. Errores: model.ErrNoEncontrado si el estudiante no existe.
+func (s *CatalogoService) MarcarRefuerzoExplicado(ctx context.Context, estudianteID string) error {
+	return s.estudiantes.MarcarRefuerzoExplicado(ctx, estudianteID, true)
+}
+
 // etapaDeDiagnostico arma el indicador «misión 2 de 5», o nil si el alumno ya salió del diagnóstico.
 func (s *CatalogoService) etapaDeDiagnostico(ctx context.Context, estudianteID string) (*dto.EtapaDeDiagnostico, error) {
 	return etapaDeDiagnostico(ctx, s.motor, estudianteID)

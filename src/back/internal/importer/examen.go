@@ -39,6 +39,7 @@ const (
 	reglaExamenReferencia  = "X06"
 	reglaExamenValidado    = "X07"
 	reglaExamenDificultad  = "X08"
+	reglaExamenOrigen      = "X09"
 )
 
 // Valores fijos de una pregunta de examen.
@@ -57,6 +58,9 @@ var letrasDeOpcion = []string{"a", "b", "c", "d"}
 // patronDeIdExamen es la forma del id lógico de una pregunta de examen. Su prefijo propio evita
 // chocar con las preguntas de los casos (PRE-0001).
 var patronDeIdExamen = regexp.MustCompile(`^EXA-\d{4}$`)
+
+// patronDeOrigen es la forma del código de la pregunta de caso de origen.
+var patronDeOrigen = regexp.MustCompile(`^PRE-\d{4}$`)
 
 // definicionExamen describe la hoja PREGUNTAS_EXAMEN: la clave y las columnas obligatorias.
 // Las demás (error_a…, nota, tiempo_estimado_s…) son opcionales y se leen si están.
@@ -205,6 +209,12 @@ func validarFilaDeExamen(a *analisis, fila Fila, vistas map[string]bool, referen
 		}
 	}
 
+	// X09: pregunta_origen, opcional, con la forma de un código de pregunta de caso (PRE-0034).
+	if origen := fila.Texto("pregunta_origen"); origen != "" && !patronDeOrigen.MatchString(origen) {
+		a.bloquea(fila, "pregunta_origen", reglaExamenOrigen,
+			"El origen «%s» no tiene la forma PRE-0034 (el código de la pregunta de caso de la que se reformuló).", origen)
+	}
+
 	// X06: las referencias a competencia y a errores se comprueban contra la base más tarde.
 	if !fila.Vacia("competencia_rev") {
 		*referencias = append(*referencias, referenciaExterna{
@@ -249,6 +259,7 @@ func mapearExamen(libro *Libro) model.Banco {
 			Retroalimentacion: fila.Opcional("retroalimentacion"),
 			ModoDatos:         modoDatosExamen,
 			Fuente:            fila.Opcional("fuente_opcional"),
+			OrigenCodigo:      fila.Opcional("pregunta_origen"),
 		})
 
 		correcta := fila.Texto("correcta")

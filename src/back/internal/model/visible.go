@@ -157,6 +157,13 @@ type DatoAutorizado struct {
 }
 
 // OpcionResuelta es una alternativa DESPUÉS de responder: ya dice si es correcta y por qué.
+// OrigenDePregunta dice de dónde viene una pregunta tipo examen (D-49): su fuente real si la trae
+// (por ejemplo «ENAM 2023») o, si es de ejemplo, el paciente del caso del que se reformuló.
+type OrigenDePregunta struct {
+	Fuente        *string // fuente_opcional del Excel; nil si está vacía
+	PacienteAlias *string // paciente del caso de la pregunta de origen; nil si no hay origen conocido
+}
+
 // PerlaClinica es un mensaje breve y memorable de un recurso tipo «Perla». Solo sale tras responder
 // (dentro de la corrección) o en el resultado de la misión: nunca antes.
 type PerlaClinica struct {

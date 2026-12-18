@@ -232,20 +232,20 @@ func (r *CargaPG) GuardarPregunta(ctx context.Context, p model.Pregunta) (model.
 	const sql = `
 		INSERT INTO pregunta (codigo, version, clave_excel, estado_editorial, es_demo, creado_en, modificado_en,
 		                      huella, nodo_id, enunciado, formato, explicacion, retroalimentacion, modo_datos,
-		                      responsable, fuente)
+		                      responsable, fuente, origen_codigo)
 		VALUES ($1, $2, $3, $4, $5, COALESCE($6, CURRENT_DATE), COALESCE($7, CURRENT_DATE), $8,
-		        (SELECT id FROM nodo WHERE clave_excel = $9), $10, $11, $12, $13, $14, $15, $16)
+		        (SELECT id FROM nodo WHERE clave_excel = $9), $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (clave_excel) DO UPDATE
 		   SET codigo = EXCLUDED.codigo, version = EXCLUDED.version, estado_editorial = EXCLUDED.estado_editorial,
 		       es_demo = EXCLUDED.es_demo, creado_en = EXCLUDED.creado_en, modificado_en = EXCLUDED.modificado_en,
 		       huella = EXCLUDED.huella, nodo_id = EXCLUDED.nodo_id, enunciado = EXCLUDED.enunciado,
 		       formato = EXCLUDED.formato, explicacion = EXCLUDED.explicacion,
 		       retroalimentacion = EXCLUDED.retroalimentacion, modo_datos = EXCLUDED.modo_datos,
-		       responsable = EXCLUDED.responsable, fuente = EXCLUDED.fuente
+		       responsable = EXCLUDED.responsable, fuente = EXCLUDED.fuente, origen_codigo = EXCLUDED.origen_codigo
 		RETURNING (xmax = 0)`
 	return r.guardar(ctx, sql, p.Codigo, p.Version.Version, p.ClaveExcel, p.EstadoEditorial, p.EsDemo, p.CreadoEn,
 		p.ModificadoEn, p.Huella, p.NodoClave, p.Enunciado, p.Formato, p.Explicacion, p.Retroalimentacion,
-		p.ModoDatos, p.Responsable, p.Fuente)
+		p.ModoDatos, p.Responsable, p.Fuente, p.OrigenCodigo)
 }
 
 // GuardarOpcion guarda una opción. Los errores probables se resuelven por la clave del recurso.

@@ -146,6 +146,9 @@ type Pregunta struct {
 	ModoDatos         string
 	Responsable       *string
 	Fuente            *string
+	// OrigenCodigo es el código lógico (PRE-0034) de la pregunta de caso de la que se reformuló una
+	// pregunta de examen de ejemplo; nil en las demás (D-49).
+	OrigenCodigo *string
 }
 
 // Opcion es una alternativa de una pregunta.

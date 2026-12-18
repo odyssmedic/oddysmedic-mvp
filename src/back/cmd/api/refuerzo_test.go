@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"oddysmedic/internal/config"
@@ -193,5 +194,80 @@ func TestRefuerzo_SinPreguntasDeLaCompetenciaSeOmite(t *testing.T) {
 	ultima := responderCasos(t, base, alumno, sesion, false)
 	if ultima["sesion_finalizada"] != true {
 		t.Errorf("sin preguntas de examen la misión debía terminar al responder el caso: %v", ultima)
+	}
+}
+
+// TestBienvenida_UnaSolaVezYSeReactivaAlReiniciar: la bienvenida está pendiente para un alumno nuevo,
+// «completar» la apaga (se guarda en el estudiante) y «Reiniciar este perfil» la vuelve a activar (D-48).
+func TestBienvenida_UnaSolaVezYSeReactivaAlReiniciar(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	app := nuevaAplicacion(t, base)
+	entrada := app.ok(http.MethodPost, "/api/demo/entrar", map[string]any{"perfil": "nuevo"})
+	alumno := &cliente{t: t, aplicacion: app.aplicacion, estudiante: entrada["estudiante_id"].(string)}
+
+	if estado := alumno.ok(http.MethodGet, "/api/estado-del-alumno", nil); estado["bienvenida_pendiente"] != true {
+		t.Fatal("un alumno nuevo debía tener la bienvenida pendiente")
+	}
+	if r := alumno.pedir(http.MethodPost, "/api/bienvenida/completar", nil); r.estado != http.StatusNoContent {
+		t.Fatalf("completar la bienvenida dio %d", r.estado)
+	}
+	if estado := alumno.ok(http.MethodGet, "/api/estado-del-alumno", nil); estado["bienvenida_pendiente"] != false {
+		t.Error("tras completarla, la bienvenida no debía volver a salir")
+	}
+	if r := alumno.pedir(http.MethodPost, "/api/demo/reiniciar", nil); r.estado != http.StatusNoContent {
+		t.Fatalf("reiniciar el perfil dio %d", r.estado)
+	}
+	if estado := alumno.ok(http.MethodGet, "/api/estado-del-alumno", nil); estado["bienvenida_pendiente"] != true {
+		t.Error("«Reiniciar este perfil» debía reactivar la bienvenida")
+	}
+	// Sin estudiante identificado, la ruta pide identificarse.
+	if r := app.pedir(http.MethodGet, "/api/estado-del-alumno", nil); r.estado != http.StatusUnauthorized {
+		t.Errorf("sin estudiante la ruta dio %d; se esperaba 401", r.estado)
+	}
+}
+
+// TestRefuerzo_MuestraSuOrigenYSeExplicaUnaSolaVez: la parada de refuerzo dice de dónde viene la pregunta
+// («Práctica basada en el caso de <paciente>» en el ejemplo; la fuente real si la trae) y la primera vez
+// pide explicar qué es; tras «explicado» no vuelve a pedirlo (D-49, D-50).
+func TestRefuerzo_MuestraSuOrigenYSeExplicaUnaSolaVez(t *testing.T) {
+	base := pruebas.NuevaBase(t)
+	cargarBancoReal(t, base)
+	cargarBancoDeExamen(t, base)
+	alumno := nuevaAplicacion(t, base).conEstudiante()
+
+	mision := primeraMision(t, alumno)
+	abrirRefuerzo := func() map[string]any {
+		sesion := alumno.ok(http.MethodPost, "/api/sesiones", map[string]any{"mision_id": mision})
+		ultima := responderCasos(t, base, alumno, sesion, false)
+		orden := int(ultima["siguiente_orden"].(float64))
+		return alumno.ok(http.MethodGet, fmt.Sprintf("/api/sesiones/%s/paradas/%d", sesion["id"], orden), nil)
+	}
+
+	parada := abrirRefuerzo()
+	origen, _ := parada["origen"].(string)
+	if !strings.HasPrefix(origen, "Práctica basada en el caso de ") || strings.Contains(origen, "(") {
+		t.Errorf("el origen es %q; se esperaba «Práctica basada en el caso de <paciente>» sin la marca «(sintético)»", origen)
+	}
+	if parada["explicar_refuerzo"] != true {
+		t.Error("la primera parada de refuerzo debía pedir la explicación")
+	}
+	if r := alumno.pedir(http.MethodPost, "/api/refuerzo/explicado", nil); r.estado != http.StatusNoContent {
+		t.Fatalf("marcar el refuerzo como explicado dio %d", r.estado)
+	}
+
+	// En otra sesión del mismo alumno ya no se explica, pero el origen sigue.
+	otra := abrirRefuerzo()
+	if otra["explicar_refuerzo"] == true {
+		t.Error("tras explicarlo no debía volver a pedirlo")
+	}
+	if otra["origen"] == "" || otra["origen"] == nil {
+		t.Error("el origen debía seguir apareciendo")
+	}
+
+	// Con una fuente real, se muestra tal cual.
+	base.Ejecutar(t, `UPDATE pregunta SET fuente = 'ENAM 2023' WHERE formato = 'Examen'`)
+	if conFuente := abrirRefuerzo(); conFuente["origen"] != "ENAM 2023" {
+		t.Errorf("con fuente_opcional el origen es %v; se esperaba «ENAM 2023»", conFuente["origen"])
 	}
 }

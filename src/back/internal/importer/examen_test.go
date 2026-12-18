@@ -52,6 +52,9 @@ func TestExamen_EjemploSeConvierteEnEntidades(t *testing.T) {
 		if correctas[pregunta.ClaveExcel] != 1 {
 			t.Errorf("%s: %d opciones correctas; debe haber exactamente una", pregunta.ClaveExcel, correctas[pregunta.ClaveExcel])
 		}
+		if pregunta.OrigenCodigo == nil || pregunta.Fuente != nil {
+			t.Errorf("%s: el ejemplo trae pregunta_origen y no trae fuente real (origen %v, fuente %v)", pregunta.ClaveExcel, pregunta.OrigenCodigo, pregunta.Fuente)
+		}
 		if pregunta.Huella == "" {
 			t.Errorf("%s: sin huella", pregunta.ClaveExcel)
 		}
@@ -99,6 +102,9 @@ func TestExamen_ReglasBloquean(t *testing.T) {
 		}},
 		{"Validado sin revisión", "X07", "estado_editorial", func(e *pruebas.Edicion) {
 			e.Poner(hojaDeExamen, "pregunta_rev", "EXA-0001-v01", "estado_editorial", "Validado")
+		}},
+		{"origen con mala forma", "X09", "pregunta_origen", func(e *pruebas.Edicion) {
+			e.Poner(hojaDeExamen, "pregunta_rev", "EXA-0001-v01", "pregunta_origen", "pregunta 34")
 		}},
 		{"dificultad inexistente", "X08", "dificultad_estimada", func(e *pruebas.Edicion) {
 			e.Poner(hojaDeExamen, "pregunta_rev", "EXA-0001-v01", "dificultad_estimada", "Imposible")

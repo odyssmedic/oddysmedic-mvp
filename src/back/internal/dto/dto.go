@@ -40,6 +40,13 @@ type Estudiante struct {
 	ID string `json:"id"`
 }
 
+// EstadoDelAlumno es la respuesta de GET /api/estado-del-alumno: lo que la interfaz necesita saber
+// antes de mostrar el inicio.
+type EstadoDelAlumno struct {
+	// BienvenidaPendiente es true si el alumno aún no vio ni omitió las pantallas de bienvenida (D-48).
+	BienvenidaPendiente bool `json:"bienvenida_pendiente"`
+}
+
 // --- Perfiles de la demo (TEMPORAL hasta la Tarea 4, el inicio de sesión real) ---
 
 // PerfilDemo es una de las opciones de la pantalla de entrada: «Entrar como Bruno» o
@@ -300,14 +307,20 @@ type Parada struct {
 	Total int `json:"total"`
 	// Tipo: «Caso» o «Refuerzo». En una parada de refuerzo (pregunta tipo examen) no hay paciente
 	// ni datos: `paciente.alias` va vacío y `datos` es una lista vacía.
-	Tipo      string   `json:"tipo"`
-	Titulo    string   `json:"titulo"`
-	Enunciado string   `json:"enunciado"`
-	Paciente  Paciente `json:"paciente"`
-	Opciones  []Opcion `json:"opciones"`
-	Datos     []Dato   `json:"datos"`
-	Variante  Variante `json:"variante"`
-	Eleccion  Eleccion `json:"eleccion"`
+	Tipo string `json:"tipo"`
+	// Origen solo viene en una parada de refuerzo: de dónde sale la pregunta («ENAM 2023» o «Práctica
+	// basada en el caso de Hugo»). Va vacío si no hay dato (D-49).
+	Origen string `json:"origen,omitempty"`
+	// ExplicarRefuerzo es true en una parada de refuerzo si es la primera vez que el alumno ve una:
+	// la interfaz explica qué es (D-50).
+	ExplicarRefuerzo bool     `json:"explicar_refuerzo,omitempty"`
+	Titulo           string   `json:"titulo"`
+	Enunciado        string   `json:"enunciado"`
+	Paciente         Paciente `json:"paciente"`
+	Opciones         []Opcion `json:"opciones"`
+	Datos            []Dato   `json:"datos"`
+	Variante         Variante `json:"variante"`
+	Eleccion         Eleccion `json:"eleccion"`
 	// MostradaEn es cuándo el servidor mostró esta parada por primera vez.
 	MostradaEn time.Time `json:"mostrada_en"`
 	// Respondida es true si esta parada ya tiene una respuesta registrada.

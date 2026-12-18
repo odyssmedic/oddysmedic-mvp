@@ -150,7 +150,7 @@ var encabezados = []string{
 	"opcion_a", "opcion_b", "opcion_c", "opcion_d", "correcta",
 	"explicacion_a", "explicacion_b", "explicacion_c", "explicacion_d",
 	"error_a", "error_b", "error_c", "error_d",
-	"explicacion", "retroalimentacion", "fuente_opcional", "estado_editorial", "es_demo", "nota",
+	"explicacion", "retroalimentacion", "fuente_opcional", "pregunta_origen", "estado_editorial", "es_demo", "nota",
 	"dificultad_estimada", "tiempo_estimado_s",
 }
 
@@ -201,7 +201,9 @@ func escribir(ruta string) error {
 		valores := map[string]any{
 			"pregunta_rev": p.id + "-v01", "id_pregunta": p.id, "version": 1, "competencia_rev": p.competencia,
 			"enunciado": p.enunciado, "correcta": p.correcta, "explicacion": p.explicacion, "retroalimentacion": p.retro,
-			"fuente_opcional":  "Reformulada de " + p.origen + " del banco de casos. Ejemplo técnico, pendiente de reemplazo por ENAM.",
+			// Sin fuente real (ENAM, etc.): la interfaz dirá «Práctica basada en el caso de <paciente>»
+			// a partir de pregunta_origen (D-49).
+			"fuente_opcional": "", "pregunta_origen": p.origen,
 			"estado_editorial": "Borrador", "es_demo": "Sí",
 			"nota":                "Ejemplo técnico, pendiente de reemplazo por ENAM. Origen: " + p.origen + ".",
 			"dificultad_estimada": p.dificultad, "tiempo_estimado_s": p.tiempo,

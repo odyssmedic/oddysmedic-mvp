@@ -41,6 +41,8 @@ type ContenidoRepository interface {
 	DatosAutorizados(ctx context.Context, varianteID string) ([]model.DatoAutorizado, error)
 	// CasoDeVariante devuelve los campos estables del caso de una variante.
 	CasoDeVariante(ctx context.Context, varianteID string) (model.CasoVisible, error)
+	// OrigenDePregunta devuelve la fuente y el caso de origen de una pregunta tipo examen.
+	OrigenDePregunta(ctx context.Context, preguntaID string) (model.OrigenDePregunta, error)
 	// PerlasDeFinDeMision devuelve las perlas «Fin de misión» ligadas a las preguntas de la misión.
 	PerlasDeFinDeMision(ctx context.Context, misionID string) ([]model.PerlaClinica, error)
 	// Resolucion devuelve la corrección de una pregunta. Solo se llama tras responder.
@@ -506,6 +508,32 @@ func (r *ContenidoPG) Resolucion(ctx context.Context, preguntaID string) (model.
 		}
 	}
 	return resuelta, filasPerlas.Err()
+}
+
+// OrigenDePregunta devuelve de dónde viene una pregunta tipo examen.
+//
+// Parámetros: ctx; preguntaID.
+// Devuelve la fuente (pregunta.fuente) y el alias del paciente del caso de la pregunta de origen
+// (pregunta.origen_codigo, en su última versión). Cualquiera de los dos puede venir vacío.
+// Errores: model.ErrNoEncontrado si la pregunta no existe; fallo de la base.
+// Existe para decirle al alumno, en la parada de refuerzo, de dónde sale la pregunta (D-49).
+func (r *ContenidoPG) OrigenDePregunta(ctx context.Context, preguntaID string) (model.OrigenDePregunta, error) {
+	const sql = `
+		SELECT NULLIF(btrim(p.fuente), ''),
+		       (SELECT c.alias_paciente
+		          FROM pregunta origen
+		          JOIN nodo n ON n.id = origen.nodo_id
+		          JOIN caso c ON c.id = n.caso_id
+		         WHERE origen.codigo = p.origen_codigo
+		         ORDER BY origen.version DESC LIMIT 1)
+		  FROM pregunta p
+		 WHERE p.id::text = $1`
+
+	var origen model.OrigenDePregunta
+	if err := r.bd.consultor(ctx).QueryRow(ctx, sql, preguntaID).Scan(&origen.Fuente, &origen.PacienteAlias); err != nil {
+		return model.OrigenDePregunta{}, fmt.Errorf("leer el origen de la pregunta %s: %w", preguntaID, traducirSinFilas(err))
+	}
+	return origen, nil
 }
 
 // PerlasDeFinDeMision devuelve las perlas que se muestran al terminar una misión.

@@ -310,6 +310,48 @@ paths:
         "404": { $ref: "#/components/responses/NoEncontrado" }
         "409": { $ref: "#/components/responses/Conflicto" }
 
+  /api/estado-del-alumno:
+    get:
+      tags: [sesion]
+      operationId: estadoDelAlumno
+      summary: Qué hay que mostrarle al alumno antes del inicio
+      description: >-
+        Hoy dice si la bienvenida está pendiente (D-48): las pantallas cortas del alumno nuevo, que se
+        muestran una sola vez.
+      security: [{ estudiante: [] }]
+      responses:
+        "200":
+          description: Estado del alumno
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EstadoDelAlumno" }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+
+  /api/bienvenida/completar:
+    post:
+      tags: [sesion]
+      operationId: completarBienvenida
+      summary: Marca como vista (u omitida) la bienvenida
+      description: >-
+        Se guarda en el estudiante (no en el navegador). «Reiniciar este perfil» la vuelve a activar.
+      security: [{ estudiante: [] }]
+      responses:
+        "204": { description: Bienvenida marcada como vista }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+
+  /api/refuerzo/explicado:
+    post:
+      tags: [sesion]
+      operationId: refuerzoExplicado
+      summary: Marca que ya se le explicó qué es una parada de refuerzo
+      description: >-
+        La primera parada de refuerzo que ve el alumno trae `explicar_refuerzo = true`; después de
+        explicarla, la interfaz llama aquí y no vuelve a salir (D-50).
+      security: [{ estudiante: [] }]
+      responses:
+        "204": { description: Explicación marcada como vista }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+
   /api/tutorial/completar:
     post:
       tags: [sesion]
@@ -734,6 +776,8 @@ components:
         sesion_id: { type: string, format: uuid }
         orden: { type: integer }
         total: { type: integer, description: "Paradas de caso más las de refuerzo ya planificadas." }
+        origen: { type: string, description: "Solo en una parada de refuerzo: de dónde sale la pregunta («ENAM 2023» o «Práctica basada en el caso de Hugo»). Ausente si no hay dato (D-49)." }
+        explicar_refuerzo: { type: boolean, description: "Solo en una parada de refuerzo: true si es la primera que ve el alumno y hay que explicarle qué es (D-50)." }
         tipo: { type: string, enum: [Caso, Refuerzo], description: "Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45)." }
         titulo: { type: string }
         enunciado: { type: string }
@@ -749,6 +793,12 @@ components:
         mostrada_en: { type: string, format: date-time }
         respondida: { type: boolean }
         correccion: { $ref: "#/components/schemas/Correccion" }
+
+    EstadoDelAlumno:
+      type: object
+      required: [bienvenida_pendiente]
+      properties:
+        bienvenida_pendiente: { type: boolean }
 
     TipoDeRespuesta:
       type: string

@@ -184,12 +184,13 @@ func (r *CompetenciaPG) ListarDeEstudiante(ctx context.Context, estudianteID str
 }
 
 // columnasDeEstudiante son las columnas que lee leerEstudiante, en ese orden.
-const columnasDeEstudiante = `id, nombre, correo, tutorial_completado, creado_en`
+const columnasDeEstudiante = `id, nombre, correo, tutorial_completado, bienvenida_vista, refuerzo_explicado, creado_en`
 
 // leerEstudiante copia una fila de estudiante en la estructura del dominio.
 func leerEstudiante(f fila) (model.Estudiante, error) {
 	var estudiante model.Estudiante
-	err := f.Scan(&estudiante.ID, &estudiante.Nombre, &estudiante.Correo, &estudiante.TutorialCompletado, &estudiante.CreadoEn)
+	err := f.Scan(&estudiante.ID, &estudiante.Nombre, &estudiante.Correo, &estudiante.TutorialCompletado,
+		&estudiante.BienvenidaVista, &estudiante.RefuerzoExplicado, &estudiante.CreadoEn)
 	return estudiante, err
 }
 
@@ -242,11 +243,34 @@ func (r *EstudiantePG) Obtener(ctx context.Context, id string) (model.Estudiante
 //
 // Parámetros: ctx; id; completado. Errores: model.ErrNoEncontrado si el estudiante no existe.
 func (r *EstudiantePG) MarcarTutorial(ctx context.Context, id string, completado bool) error {
-	const sql = `UPDATE estudiante SET tutorial_completado = $2 WHERE id::text = $1`
+	return r.marcar(ctx, id, "tutorial_completado", completado)
+}
 
-	etiqueta, err := r.bd.consultor(ctx).Exec(ctx, sql, id, completado)
+// MarcarBienvenida guarda si el alumno ya vio u omitió las pantallas de bienvenida (D-48).
+//
+// Parámetros: ctx; id; vista. Errores: model.ErrNoEncontrado si el estudiante no existe.
+func (r *EstudiantePG) MarcarBienvenida(ctx context.Context, id string, vista bool) error {
+	return r.marcar(ctx, id, "bienvenida_vista", vista)
+}
+
+// MarcarRefuerzoExplicado guarda si ya se le explicó al alumno qué es una parada de refuerzo (D-50).
+//
+// Parámetros: ctx; id; explicado. Errores: model.ErrNoEncontrado si el estudiante no existe.
+func (r *EstudiantePG) MarcarRefuerzoExplicado(ctx context.Context, id string, explicado bool) error {
+	return r.marcar(ctx, id, "refuerzo_explicado", explicado)
+}
+
+// marcar cambia una de las marcas «ya lo vio» del estudiante.
+//
+// Parámetros: ctx; id; columna, una de las tres marcas (siempre una constante de este archivo, nunca
+// texto del usuario: se pega en el SQL); valor.
+// Errores: model.ErrNoEncontrado si el estudiante no existe; fallo de la base.
+func (r *EstudiantePG) marcar(ctx context.Context, id, columna string, valor bool) error {
+	sql := `UPDATE estudiante SET ` + columna + ` = $2 WHERE id::text = $1`
+
+	etiqueta, err := r.bd.consultor(ctx).Exec(ctx, sql, id, valor)
 	if err != nil {
-		return fmt.Errorf("guardar el tutorial del estudiante %s: %w", id, err)
+		return fmt.Errorf("guardar %s del estudiante %s: %w", columna, id, err)
 	}
 	if etiqueta.RowsAffected() == 0 {
 		return fmt.Errorf("estudiante %s: %w", id, model.ErrNoEncontrado)

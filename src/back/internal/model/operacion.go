@@ -25,7 +25,11 @@ type Estudiante struct {
 	Correo *string
 	// TutorialCompletado: el alumno ya vio u omitió el tutorial de la primera misión (D-46).
 	TutorialCompletado bool
-	CreadoEn           time.Time
+	// BienvenidaVista: el alumno ya vio u omitió las pantallas de bienvenida (D-48).
+	BienvenidaVista bool
+	// RefuerzoExplicado: ya se le explicó qué es la parada de refuerzo (D-50).
+	RefuerzoExplicado bool
+	CreadoEn          time.Time
 }
 
 // Sesion es una exposición de un estudiante a una misión (a una revisión exacta de ella).

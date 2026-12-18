@@ -24,7 +24,8 @@ cuatro opciones, **una** variante «Estándar» y un vínculo «Principal» a su
 | `error_a` … `error_d` | no | Clave del error probable de esa opción: `ERR-0007-v01` | X06: debe existir en la base |
 | `explicacion` | sí | Explicación general (solo tras responder) | X02 |
 | `retroalimentacion` | no | «Para recordar» (solo tras responder) | — |
-| `fuente_opcional` | no | Fuente o procedencia | — |
+| `fuente_opcional` | no | Fuente real de la pregunta (`ENAM 2023`). Si trae valor, se muestra tal cual en la parada de refuerzo | — |
+| `pregunta_origen` | no | Para las preguntas de **ejemplo**: código de la pregunta de caso de la que se reformuló (`PRE-0034`). Sin fuente real, la parada dice «Práctica basada en el caso de <paciente>» | X09: forma `PRE-0000` |
 | `estado_editorial` | sí | Borrador, Listo para revisión, Observado, Validado o Retirado | X05; **«Validado» no se admite aquí** (X07: no hay hoja `VALIDACION`) |
 | `es_demo` | sí | `Sí` o `No` | X05 |
 | `nota` | no | Nota interna del equipo (no se importa) | — |
