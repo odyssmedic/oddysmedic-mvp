@@ -1,11 +1,12 @@
-// Pantalla: resultado de un caso terminado («/sesion/:id/resultado»).
+// Pantalla: resultado de una misión terminada («/sesion/:id/resultado»).
 //
 // Responsabilidad: presentación. Las cuentas, la corrección de cada parada y el antes → después
-// de cada competencia llegan calculados de la fuente. Aquí se dibujan, se pide el siguiente caso
+// de cada competencia llegan calculados de la fuente. Aquí se dibujan, se pide la siguiente misión
 // y se ofrece la calificación de 1 a 5.
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { CalificacionCaso } from "../components/CalificacionCaso";
+import type { PerfilDeRetrato } from "../components/portraits";
 import { OutcomeDonut, TimeBars } from "../components/charts";
 import {
   CompassLogo,
@@ -21,12 +22,12 @@ import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
 import type { Competencia, Resultado, SiguienteCaso } from "../datos/fuente";
 import { useConsulta } from "../hooks/useConsulta";
-import { edadDePaciente, formatDuration, nombreDePaciente } from "../utilidades/formato";
+import { formatDuration, pacienteConEdad } from "../utilidades/formato";
 import { rutaDelTerritorioDe } from "./ExplorarPages";
 
 const CLAVE_CIERRES = "oddys-cierres-vistos";
 
-/** El sello «Caso cerrado» se anima una sola vez por sesión; al volver ya está puesto. */
+/** El sello «Misión cumplida» se anima una sola vez por sesión; al volver ya está puesto. */
 function useCierreNuevo(sesionId: string) {
   const [nuevo] = useState(() => {
     try {
@@ -49,9 +50,9 @@ function useCierreNuevo(sesionId: string) {
   return nuevo;
 }
 
-function CaseClosedStamp({ paciente }: { paciente: string }) {
+function CaseClosedStamp({ paciente }: { paciente: PerfilDeRetrato }) {
   return (
-    <div aria-label="Caso cerrado" className="case-stamp" role="img">
+    <div aria-label="Misión cumplida" className="case-stamp" role="img">
       <svg aria-hidden="true" viewBox="0 0 200 200">
         <defs>
           <path d="M19 100a81 81 0 1 1 162 0a81 81 0 1 1 -162 0" id="case-stamp-circle" />
@@ -59,10 +60,10 @@ function CaseClosedStamp({ paciente }: { paciente: string }) {
         <circle cx="100" cy="100" r="98" />
         <circle cx="100" cy="100" r="66" />
         <text textLength="505">
-          <textPath href="#case-stamp-circle">CASO CERRADO · CASO CERRADO ·</textPath>
+          <textPath href="#case-stamp-circle">MISIÓN CUMPLIDA · MISIÓN CUMPLIDA ·</textPath>
         </text>
       </svg>
-      <Portrait patient={paciente} />
+      <Portrait paciente={paciente} />
     </div>
   );
 }
@@ -105,22 +106,17 @@ function LevelChange({ before, after }: { before: Competencia; after: Competenci
   );
 }
 
-/** «Tu siguiente caso»: la recomendación del motor tras este resultado. */
+/** «Tu siguiente misión»: la recomendación del motor tras este resultado. */
 function NextCaseAside({ siguiente }: { siguiente: SiguienteCaso }) {
   const [showReason, setShowReason] = useState(false);
-  const paciente = nombreDePaciente(siguiente.mision.paciente.alias);
-  const edad = edadDePaciente(
-    siguiente.mision.paciente.edad,
-    siguiente.mision.paciente.unidad_edad,
-  );
   return (
     <aside className="next-case-result">
       <div className="result-orbit result-orbit-one" />
       <div className="result-orbit result-orbit-two" />
-      <Portrait patient={paciente} />
-      <span>Tu siguiente caso</span>
+      <Portrait paciente={siguiente.mision.paciente} />
+      <span>Tu siguiente misión</span>
       <h2>{siguiente.mision.titulo_publico}</h2>
-      <p className="next-case-line">{edad ? `${paciente}, ${edad}.` : `${paciente}.`}</p>
+      <p className="next-case-line">{pacienteConEdad(siguiente.mision.paciente)}.</p>
       <p className="next-case-reason">Te lo sugerimos porque {siguiente.motivo}.</p>
       <button
         aria-expanded={showReason}
@@ -141,7 +137,7 @@ function NextCaseAside({ siguiente }: { siguiente: SiguienteCaso }) {
       )}
       {siguiente.mision.paradas > 0 ? (
         <Link className="result-next-button" to={`/mision/${siguiente.mision.id}`}>
-          Empezar siguiente caso
+          Empezar siguiente misión
         </Link>
       ) : (
         <span className="next-case-soon">Disponible muy pronto</span>
@@ -158,7 +154,6 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
   const closing = useCierreNuevo(resultado.sesion_id);
   const siguiente = useConsulta(() => fuente.siguienteCaso(), [fuente, resultado.sesion_id]);
   const { resumen } = resultado;
-  const paciente = nombreDePaciente(resultado.mision.paciente.alias);
   const estimadoPorParada = resumen.total
     ? Math.round(resumen.tiempo_estimado_s / resumen.total)
     : 0;
@@ -183,9 +178,10 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
             </div>
             <span className="route-tail" />
           </div>
-          <h1>Terminaste el caso de {paciente}</h1>
+          <h1>Terminaste la misión «{resultado.mision.titulo_publico}»</h1>
           <p className="result-summary">
-            Acertaste {resumen.correctas} de {resumen.total} decisiones.
+            {pacienteConEdad(resultado.mision.paciente)}. Acertaste {resumen.correctas} de{" "}
+            {resumen.total} decisiones.
           </p>
           {resumen.no_se > 0 && (
             <p className="result-no-idea">
@@ -193,7 +189,7 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
             </p>
           )}
         </div>
-        <CaseClosedStamp paciente={paciente} />
+        <CaseClosedStamp paciente={resultado.mision.paciente} />
       </header>
       <div className="result-grid">
         <div className="result-stack">
@@ -271,7 +267,7 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
             <CalificacionCaso inicial={resultado.feedback} sesionId={resultado.sesion_id} />
           )}
         </div>
-        <Consulta consulta={siguiente} textoCargando="Eligiendo tu siguiente caso…">
+        <Consulta consulta={siguiente} textoCargando="Eligiendo tu siguiente misión…">
           {(datos) => <NextCaseAside siguiente={datos} />}
         </Consulta>
       </div>

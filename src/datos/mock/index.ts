@@ -19,6 +19,7 @@ import type {
   Intento,
   Mision,
   MisionDetalle,
+  Paciente,
   Parada,
   Progreso,
   Resultado,
@@ -127,6 +128,19 @@ function noEncontrado(): never {
 
 function conflicto(mensaje: string): never {
   throw new ErrorDeApi(409, "conflicto", mensaje);
+}
+
+/**
+ * El perfil (nombre, sexo y edad) del paciente de un caso del historial de ejemplo, tal como lo
+ * entregaría el API en `perfil_paciente`. Sale del catálogo de misiones de la demo.
+ */
+function perfilDelCaso(nombreDelCaso: string): Paciente {
+  const mision = catalogoDeMisiones().find(
+    ({ paciente, casoDeEjemplo }) => (casoDeEjemplo ?? paciente) === nombreDelCaso,
+  );
+  return mision
+    ? { alias: nombreDelCaso, edad: mision.edad, unidad_edad: "Años", sexo: mision.sexo }
+    : { alias: nombreDelCaso };
 }
 
 export class MockDataSource implements FuenteDeDatos {
@@ -426,7 +440,7 @@ export class MockDataSource implements FuenteDeDatos {
       }
       const estado = leerEstado();
       const sesion = this.buscarSesion(estado, sesionId);
-      if (!sesion.fin) conflicto("Podrás calificar el caso cuando lo termines");
+      if (!sesion.fin) conflicto("Podrás calificar la misión cuando la termines");
       sesion.feedback = {
         calificacion: feedback.calificacion,
         comentario: feedback.comentario?.trim() || undefined,
@@ -496,11 +510,14 @@ export class MockDataSource implements FuenteDeDatos {
             decision.caseName === "Elena"
               ? (this.ultimaSesion(estado)?.id ?? "")
               : `ejemplo-${decision.caseName}`,
+          // La demo solo guarda sesiones terminadas.
+          sesion_finalizada: true,
           mision_titulo:
             catalogoDeMisiones().find(
               ({ paciente, casoDeEjemplo }) => (casoDeEjemplo ?? paciente) === decision.caseName,
             )?.titulo ?? decision.caseName,
           paciente: decision.caseName,
+          perfil_paciente: perfilDelCaso(decision.caseName),
           orden: decision.stop,
           titulo: paradasDeElena()[decision.stop - 1]?.titulo ?? `Parada ${decision.stop}`,
           competencia_codigo: decision.competencyId,
@@ -532,7 +549,7 @@ export class MockDataSource implements FuenteDeDatos {
             codigo: titulo,
             titulo,
             veces,
-            casos,
+            casos: casos.map(perfilDelCaso),
             para_recordar: paradasDeElena().find(({ opciones }) =>
               opciones.some(({ error }) => error === titulo),
             )?.recordatorio,
@@ -702,7 +719,7 @@ export class MockDataSource implements FuenteDeDatos {
       if (sesion.fin) {
         const recomendada = this.recomendar(estado);
         lista.push({
-          tipo: "Siguiente caso",
+          tipo: "Siguiente misión",
           eleccion: catalogoDeMisiones().find(({ id }) => id === recomendada.misionId)!.paciente,
           motivo: recomendada.motivo,
           probabilidad: recomendada.probabilidad,
@@ -746,7 +763,12 @@ export class MockDataSource implements FuenteDeDatos {
       id: mision.id,
       codigo: mision.codigo,
       titulo_publico: mision.titulo,
-      paciente: { alias: mision.paciente, edad: mision.edad, unidad_edad: "Años" },
+      paciente: {
+        alias: mision.paciente,
+        edad: mision.edad,
+        unidad_edad: "Años",
+        sexo: mision.sexo,
+      },
       // Una misión sin paradas no se puede jugar: la interfaz muestra «Disponible muy pronto».
       paradas: jugable ? paradasDeElena().length : 0,
       tiempo_estimado_s: jugable ? paradasDeElena().length * SEGUNDOS_POR_PARADA : 0,

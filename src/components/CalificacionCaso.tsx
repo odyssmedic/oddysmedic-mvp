@@ -1,4 +1,4 @@
-// Calificación del caso al cerrarlo: de 1 a 5 estrellas y un comentario opcional.
+// Calificación de la misión al cerrarla: de 1 a 5 estrellas y un comentario opcional.
 //
 // Responsabilidad: el formulario. Se pidió en la reunión con el equipo para validar el producto
 // con alumnos reales: se guarda en feedback_sesion. Si el alumno ya calificó, se muestra lo que
@@ -86,9 +86,9 @@ export function CalificacionCaso({
   ) {
     return (
       <section aria-labelledby={tituloId} className="calificacion card">
-        <h2 id={tituloId}>¿Te sirvió este caso?</h2>
+        <h2 id={tituloId}>¿Te sirvió esta misión?</h2>
         <p className="calificacion-gracias" role="status">
-          Gracias. Calificaste el caso con {guardado.calificacion} de 5 (
+          Gracias. Calificaste la misión con {guardado.calificacion} de 5 (
           {significado[guardado.calificacion].toLowerCase()}).
         </p>
         <button className="calculation-toggle" onClick={() => setGuardado(null)} type="button">
@@ -100,7 +100,7 @@ export function CalificacionCaso({
 
   return (
     <section aria-labelledby={tituloId} className="calificacion card">
-      <h2 id={tituloId}>¿Te sirvió este caso?</h2>
+      <h2 id={tituloId}>¿Te sirvió esta misión?</h2>
       <form onSubmit={alEnviar}>
         <div
           aria-label="Calificación de 1 a 5"

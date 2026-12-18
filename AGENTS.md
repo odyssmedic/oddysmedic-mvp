@@ -45,7 +45,7 @@ interpretation, or `es_correcta` before answering. The front must not try to rec
 - `src/hooks/useConsulta.ts` — `useConsulta`, `useAccion`, `comoErrorDeApi`
 - `src/components/` — shared UI: `Topbar.tsx`, `comunes.tsx`, `EstadoDeCarga.tsx`, `CalificacionCaso.tsx`
   (1–5 rating + comment → `feedback_sesion`), `MapaMundos.tsx` (island maps), `charts.tsx`, `icons.tsx`,
-  `portraits.ts`, `reinicio.tsx`
+  `portraits.ts` (`retratoDePaciente`: the one function that picks a patient's portrait from name, sex and age), `reinicio.tsx`
 - `src/pages/` — one file per screen (`LandingPage`, `InicioPage`, `ExplorarPages`, `MisionPage`,
   `JugarPage`, `ResultadoPage`, `ProgresoPage`, `admin/CargaPage`)
 - `src/utilidades/formato.ts` — the only time and number formats
@@ -59,12 +59,12 @@ All navigation is client-side (`Link`, `NavLink`, `useNavigate`); a full page re
 tests fail on it.
 
 - `/` — landing
-- `/inicio` — student home: next case recommended by the engine, recent cases, competencies, journey
+- `/inicio` — student home: next mission recommended by the engine, recent missions, competencies, journey
 - `/explorar`, `/explorar/:mundo`, `/explorar/:mundo/:territorio` — worlds map, territories map, missions
   (routes use the bank's codes). Missions show only their public title
-- `/mision/:id` — patient card and "Empezar caso"
+- `/mision/:id` — patient card and "Empezar misión"
 - `/sesion/:id` — the case stops. Reloading resumes at the first unanswered stop (the plan lives on the server)
-- `/sesion/:id/resultado` — result, rating, and next case
+- `/sesion/:id/resultado` — result, rating, and next mission
 - `/progreso` — progress and the engine's decisions
 - `/admin/carga` — bank upload (validate, then load). Hidden from the menus; `TODO(auth)`
 - anything else → `/`

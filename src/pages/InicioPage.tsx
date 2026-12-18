@@ -1,7 +1,7 @@
 // Pantalla: inicio del alumno («/inicio»).
 //
-// Responsabilidad: presentación. Muestra el siguiente caso que recomienda el motor, las
-// competencias, el avance en el territorio y los casos recientes. Todas las cifras llegan
+// Responsabilidad: presentación. Muestra la siguiente misión que recomienda el motor, las
+// competencias, el avance en el territorio y las misiones recientes. Todas las cifras llegan
 // calculadas de la fuente de datos; aquí solo se agrupan para dibujarlas.
 import { Link } from "react-router";
 import { Isla } from "../components/MapaMundos";
@@ -22,23 +22,16 @@ import type { Progreso, SiguienteCaso } from "../datos/fuente";
 import { RUTA_MUNDOS } from "../datos/islas";
 import { useConsulta } from "../hooks/useConsulta";
 import { rutaDelTerritorioDe } from "./ExplorarPages";
-import {
-  edadDePaciente,
-  formatDuration,
-  formatRelativeDay,
-  nombreDePaciente,
-} from "../utilidades/formato";
+import { formatDuration, formatRelativeDay, pacienteConEdad } from "../utilidades/formato";
 
 const COMPETENCIAS_EN_INICIO = 4;
 const CASOS_RECIENTES = 3;
 
-/** «Tu siguiente caso»: la recomendación del motor, con su porqué. */
+/** «Tu siguiente misión»: la recomendación del motor, con su porqué. */
 function NextCaseCard({ siguiente }: { siguiente: SiguienteCaso }) {
   const { mision } = siguiente;
-  const paciente = nombreDePaciente(mision.paciente.alias);
-  const edad = edadDePaciente(mision.paciente.edad, mision.paciente.unidad_edad);
   const detalle = [
-    edad ? `${paciente}, ${edad}` : paciente,
+    pacienteConEdad(mision.paciente),
     mision.territorio.nombre,
     mision.paradas
       ? `${mision.paradas} paradas, unos ${formatDuration(mision.tiempo_estimado_s)}`
@@ -48,15 +41,15 @@ function NextCaseCard({ siguiente }: { siguiente: SiguienteCaso }) {
     <article className="next-case-card">
       <div className="next-case-orbit orbit-one" />
       <div className="next-case-orbit orbit-two" />
-      <Portrait patient={paciente} />
+      <Portrait paciente={mision.paciente} />
       <div className="next-case-main">
-        <span className="next-case-label">Tu siguiente caso</span>
+        <span className="next-case-label">Tu siguiente misión</span>
         <h2>{mision.titulo_publico}</h2>
         <p>{detalle.join(". ")}.</p>
         <MiniRoute />
         {mision.paradas > 0 ? (
           <Link className="button-link next-case-button" to={`/mision/${mision.id}`}>
-            Empezar caso
+            Empezar misión
           </Link>
         ) : (
           <span className="next-case-soon">Disponible muy pronto</span>
@@ -103,7 +96,7 @@ function TuRecorrido({ progreso }: { progreso: Progreso }) {
         ))}
       </ol>
       <p className="recorrido-avance">
-        {avance.completadas} de {avance.total} {avance.total === 1 ? "misión" : "misiones"}
+        Misiones completadas: {avance.completadas} de {avance.total}
       </p>
       <div className="progress-link-wrap">
         <Link className="progress-link" to={RUTA_MUNDOS}>
@@ -115,10 +108,14 @@ function TuRecorrido({ progreso }: { progreso: Progreso }) {
   );
 }
 
-/** Los casos jugados, del más reciente al más antiguo, agrupando las respuestas por sesión. */
+/**
+ * Las misiones TERMINADAS, de la más reciente a la más antigua, agrupando las respuestas por
+ * sesión. Una sesión a medias no aparece: no tiene resultado que ver («Ver resultado») y la
+ * tarjeta diría «1/1 aciertos» de una misión de varias paradas.
+ */
 function casosRecientes(progreso: Progreso) {
   const porSesion = new Map<string, Progreso["historial"]>();
-  for (const intento of progreso.historial) {
+  for (const intento of progreso.historial.filter(({ sesion_finalizada }) => sesion_finalizada)) {
     porSesion.set(intento.sesion_id, [...(porSesion.get(intento.sesion_id) ?? []), intento]);
   }
   return [...porSesion.entries()]
@@ -150,11 +147,11 @@ function RecentCase({
   ].filter((nombre): nombre is string => Boolean(nombre));
   return (
     <article className="recent-case">
-      <Portrait patient={primero.paciente} />
+      <Portrait paciente={primero.perfil_paciente} />
       <div className="recent-body">
         <h3>{primero.mision_titulo}</h3>
         <p className="recent-meta">
-          {nombreDePaciente(primero.paciente)} ·{" "}
+          {pacienteConEdad(primero.perfil_paciente)} ·{" "}
           <time dateTime={new Date(at).toISOString()}>{formatRelativeDay(at)}</time>
         </p>
         <ul aria-label="Competencias trabajadas" className="recent-chips">
@@ -226,7 +223,7 @@ export function StudentHome() {
             una.
           </Vacio>
         ) : (
-          <Consulta consulta={siguiente} textoCargando="Buscando tu siguiente caso…">
+          <Consulta consulta={siguiente} textoCargando="Buscando tu siguiente misión…">
             {(datos) => <NextCaseCard siguiente={datos} />}
           </Consulta>
         )}
@@ -242,7 +239,7 @@ export function StudentHome() {
                   <aside className="competencies-card card">
                     <h2>Tus competencias</h2>
                     {destacadas.length === 0 ? (
-                      <Vacio>Aparecerán cuando respondas tu primer caso.</Vacio>
+                      <Vacio>Aparecerán cuando respondas tu primera misión.</Vacio>
                     ) : (
                       destacadas.map((competencia) => (
                         <Competency competency={competencia} key={competencia.codigo} />
@@ -262,10 +259,10 @@ export function StudentHome() {
           </Consulta>
         </div>
         <section className="recent-cases">
-          <h2>Casos recientes</h2>
+          <h2>Misiones recientes</h2>
           {progreso.estado === "listo" ? (
             casosRecientes(progreso.datos).length === 0 ? (
-              <Vacio>Aquí verás los casos que vayas terminando.</Vacio>
+              <Vacio>Aquí verás las misiones que vayas terminando.</Vacio>
             ) : (
               <div className="recent-case-list">
                 {casosRecientes(progreso.datos).map((caso) => (

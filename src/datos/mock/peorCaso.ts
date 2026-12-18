@@ -67,7 +67,7 @@ export function progressFixture(kind: string | null): Decision[] | null {
 
 export function manySystemDecisions(): SystemDecision[] {
   return Array.from({ length: 24 }, (_, index) => ({
-    kind: index % 2 ? "Variante" : "Siguiente caso",
+    kind: index % 2 ? "Variante" : "Siguiente misión",
     choice: `Caso ${index + 1}`,
     reason: "selección de pruebas está en sin evidencia suficiente",
     chance: 60 + index,

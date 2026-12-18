@@ -17,7 +17,7 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   const detector = await vigilarRecargas(page);
 
   // Portada → inicio del alumno.
-  await page.getByRole("link", { name: "Empezar mi primer caso" }).click();
+  await page.getByRole("link", { name: "Empezar mi primera misión" }).click();
   await expect(page).toHaveURL("/inicio");
   await expect(page.getByRole("heading", { name: "Hola, Bruno" })).toBeVisible();
   await detector.comprobar("portada → /inicio");
@@ -65,11 +65,11 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   await detector.comprobar("chip del territorio");
 
   // El caso completo: ficha → tres paradas → resultado.
-  await page.getByRole("link", { name: "Empezar caso" }).first().click();
+  await page.getByRole("link", { name: "Empezar misión" }).first().click();
   await expect(page).toHaveURL(/\/mision\//);
   await detector.comprobar("misiones → ficha del caso");
 
-  await page.getByRole("button", { name: "Empezar caso" }).click();
+  await page.getByRole("button", { name: "Empezar misión" }).click();
   await expect(page).toHaveURL(/\/sesion\/[^/]+$/);
   await detector.comprobar("ficha → jugar");
 
@@ -82,13 +82,13 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
 
   await page.getByRole("link", { name: "Ver resultado" }).click();
   await expect(page).toHaveURL(/\/resultado$/);
-  await expect(page.getByRole("heading", { name: /Terminaste el caso/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Terminaste la misión/ })).toBeVisible();
   await detector.comprobar("jugar → resultado");
 
   // La calificación del caso es un formulario: enviarlo no debe recargar.
   await page.getByRole("radio", { name: /4 de 5/ }).click();
   await page.getByRole("button", { name: "Enviar calificación" }).click();
-  await expect(page.getByText(/Calificaste el caso con 4 de 5/)).toBeVisible();
+  await expect(page.getByText(/Calificaste la misión con 4 de 5/)).toBeVisible();
   await detector.comprobar("enviar la calificación");
 
   await page.getByRole("link", { name: "Volver al inicio" }).click();
@@ -98,7 +98,7 @@ test("navegar por todas las rutas no recarga la página", async ({ page }) => {
   // Menú de la cuenta: «Reiniciar demo» antes recargaba con window.location.reload().
   await page.getByRole("button", { name: /Bruno/ }).click();
   await page.getByRole("button", { name: "Reiniciar demo" }).click();
-  await expect(page.getByRole("link", { name: "Empezar caso" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Empezar misión" })).toBeVisible();
   await detector.comprobar("Reiniciar demo");
 
   await page.getByRole("button", { name: /Bruno/ }).click();

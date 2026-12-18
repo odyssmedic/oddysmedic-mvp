@@ -26,7 +26,7 @@ import {
   rutaDeTerritorio,
 } from "../datos/islas";
 import { useConsulta } from "../hooks/useConsulta";
-import { edadDePaciente, formatDuration, nombreDePaciente } from "../utilidades/formato";
+import { formatDuration, pacienteConEdad } from "../utilidades/formato";
 
 const nivelMundos: Nivel = { nombre: "Mundos", href: RUTA_MUNDOS };
 
@@ -77,7 +77,7 @@ export function TerritoriesPage() {
               ) : (
                 <MapaMundos
                   islas={islasDeTerritorios(datos)}
-                  subtitulo="Elige un territorio para practicar sus casos."
+                  subtitulo="Elige un territorio para practicar sus misiones."
                   titulo={datos.mundo.nombre}
                 />
               )}
@@ -91,8 +91,8 @@ export function TerritoriesPage() {
 }
 
 const etiquetaDeEstado = {
-  Completada: "Completado",
-  Recomendada: "Recomendado para ti",
+  Completada: "Completada",
+  Recomendada: "Recomendada para ti",
   Disponible: "Disponible",
 } as const;
 const claseDeEstado = {
@@ -103,8 +103,6 @@ const claseDeEstado = {
 
 /** Una misión de la lista: título público, paciente, paradas, tiempo y qué se puede hacer. */
 export function MissionCard({ mission }: { mission: Mision }) {
-  const paciente = nombreDePaciente(mission.paciente.alias);
-  const edad = edadDePaciente(mission.paciente.edad, mission.paciente.unidad_edad);
   const paradas = mission.paradas || mission.marcas.length;
   const jugable = mission.paradas > 0;
   const headingId = `mision-${mission.id}`;
@@ -112,10 +110,10 @@ export function MissionCard({ mission }: { mission: Mision }) {
     <li className={`mission-card ${claseDeEstado[mission.estado]}`}>
       <article aria-labelledby={headingId}>
         <div className="mission-head">
-          <Portrait patient={paciente} />
+          <Portrait paciente={mission.paciente} />
           <div className="mission-title">
             <h3 id={headingId}>{mission.titulo_publico}</h3>
-            <p>{edad ? `${paciente}, ${edad}` : paciente}</p>
+            <p>{pacienteConEdad(mission.paciente)}</p>
           </div>
           <span className="mission-state">
             {mission.estado === "Completada" && <CheckIcon />}
@@ -173,7 +171,7 @@ export function MissionCard({ mission }: { mission: Mision }) {
                 className={`button-link ${mission.estado === "Recomendada" ? "next-case-button" : "case-start-button"}`}
                 to={`/mision/${mission.id}`}
               >
-                Empezar caso
+                Empezar misión
               </Link>
             ) : (
               <button className="mission-soon" disabled type="button">
@@ -209,8 +207,8 @@ export function MissionsPage() {
               <header className="explore-head">
                 <h1>{datos.territorio.nombre}</h1>
                 <p>
-                  Casos clínicos para practicar decisiones. No te adelantamos el diagnóstico: lo
-                  descubres en el caso.
+                  Misiones para practicar decisiones clínicas. No te adelantamos el diagnóstico: lo
+                  descubres en cada misión.
                 </p>
               </header>
               <section aria-labelledby="missions-title" className="explore-missions">

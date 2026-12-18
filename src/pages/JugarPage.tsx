@@ -1,9 +1,10 @@
 // Pantalla: jugar una misión, parada por parada («/sesion/:id»).
 //
-// Responsabilidad: presentación e interacción. El navegador NO decide nada del caso: no sabe
+// Responsabilidad: presentación e interacción. El navegador NO decide nada de la misión: no sabe
 // cuál es la opción correcta ni qué variante toca. Pide cada parada a la fuente, envía la
-// respuesta y muestra la corrección solo si la fuente la devuelve (en las misiones «Al
-// finalizar» llega con el resultado).
+// respuesta y muestra la corrección que la fuente devuelve. La corrección llega con CADA
+// respuesta, en todas las misiones: acierto, explicación de la opción elegida y de la correcta,
+// explicación de la pregunta, «Para recordar» y error probable.
 //
 // Como el plan y el avance viven en el servidor, recargar la página retoma la misión en la
 // parada en la que iba (antes volvía a la parada 1).
@@ -21,6 +22,7 @@ import {
   CompassLogo,
   DevDataToggle,
   Heartbeat,
+  Portrait,
   RememberCard,
   ResultIcon,
   StopMark,
@@ -29,7 +31,7 @@ import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
 import { ArrowRightIcon, ClockIcon, EyeIcon } from "../components/icons";
 import { FocusTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Correccion, Dato, Intento, Parada, Sesion } from "../datos/fuente";
+import type { Correccion, Dato, Intento, Paciente, Parada, Sesion } from "../datos/fuente";
 import { useAccion, useConsulta } from "../hooks/useConsulta";
 import { formatDuration, nombreDePaciente } from "../utilidades/formato";
 
@@ -197,7 +199,7 @@ function LabRow({ dato }: { dato: Dato }) {
  * «Lo que sabes del paciente»: los datos autorizados para esta parada, agrupados en pestañas.
  * Lo que ya pasó en la historia (diagnóstico, tratamiento, evolución) aparece en todas.
  */
-function KnowledgePanel({ parada }: { parada: Parada }) {
+function KnowledgePanel({ parada, paciente }: { parada: Parada; paciente: Paciente }) {
   const grupos = ordenDeGrupos.filter((grupo) => parada.datos.some((dato) => dato.grupo === grupo));
   const evolucion = parada.datos.filter((dato) => dato.grupo === GRUPO_EVOLUCION);
   const [tab, setTab] = useState(grupos[0] ?? GRUPO_EVOLUCION);
@@ -228,10 +230,15 @@ function KnowledgePanel({ parada }: { parada: Parada }) {
 
   return (
     <aside className="knowledge-panel card">
-      <h2>Lo que sabes de {nombreDePaciente(parada.paciente.alias)}</h2>
+      <div className="knowledge-head">
+        {/* El retrato sale de la ficha de la misión: siempre trae sexo y edad. La parada solo trae
+            lo que su variante autoriza. */}
+        <Portrait paciente={paciente} />
+        <h2>Lo que sabes de {nombreDePaciente(parada.paciente.alias)}</h2>
+      </div>
       {grupos.length > 0 && (
         <div
-          aria-label="Información del caso"
+          aria-label="Información del paciente"
           className="knowledge-tabs"
           ref={tabsRef}
           role="tablist"
@@ -451,7 +458,7 @@ function ParadaEnJuego({
     : !correccion
       ? {
           clase: "neutral",
-          texto: "Respuesta registrada. Verás la corrección al terminar el caso.",
+          texto: "Respuesta registrada.",
         }
       : resultado === "Correcta"
         ? { clase: "right", texto: "Correcto." }
@@ -513,15 +520,23 @@ function ParadaEnJuego({
                   </button>
                   {resuelta?.es_correcta && (
                     <div className="answer-feedback correct-feedback reveal">
-                      <span>Correcta</span>
+                      <span>{resuelta.elegida ? "Correcta · tu respuesta" : "Correcta"}</span>
                       <p>{resuelta.explicacion}</p>
                     </div>
                   )}
                   {selectedWrong && resuelta && (
-                    <div className="answer-feedback wrong-feedback reveal">
-                      <span>Tu respuesta</span>
-                      <p>{resuelta.explicacion}</p>
-                    </div>
+                    <>
+                      <div className="answer-feedback wrong-feedback reveal">
+                        <span>Tu respuesta</span>
+                        <p>{resuelta.explicacion}</p>
+                      </div>
+                      {resuelta.error_probable && (
+                        <div className="answer-feedback probable-feedback reveal">
+                          <span>Error probable</span>
+                          <p>{resuelta.error_probable}</p>
+                        </div>
+                      )}
+                    </>
                   )}
                   {resuelta && !resuelta.es_correcta && !selectedWrong && (
                     <div className="why-not">
@@ -598,6 +613,12 @@ function ParadaEnJuego({
         {enviar.error && <ErrorDeCarga mensaje={enviar.error.message} />}
         {answered && (
           <>
+            {correccion?.explicacion && (
+              <section aria-labelledby="question-explanation-title" className="question-explanation reveal">
+                <strong id="question-explanation-title">Explicación</strong>
+                <p>{correccion.explicacion}</p>
+              </section>
+            )}
             {correccion?.para_recordar && (
               <RememberCard className="reveal" collapsible reminder={correccion.para_recordar} />
             )}
@@ -633,7 +654,7 @@ function ParadaEnJuego({
           </>
         )}
       </section>
-      <KnowledgePanel key={parada.orden} parada={parada} />
+      <KnowledgePanel key={parada.orden} paciente={sesion.mision.paciente} parada={parada} />
     </div>
   );
 }
@@ -688,10 +709,10 @@ export function JugarPage() {
   return (
     <div className="play-page">
       <FocusTopbar
-        titulo={sesion.estado === "listo" ? sesion.datos.mision.titulo_publico : "Caso en curso"}
+        titulo={sesion.estado === "listo" ? sesion.datos.mision.titulo_publico : "Misión en curso"}
       />
       <main className="play-main">
-        <Consulta consulta={sesion} textoCargando="Cargando el caso…">
+        <Consulta consulta={sesion} textoCargando="Cargando la misión…">
           {(datos) =>
             datos.estado === "Finalizada" ? (
               <Navigate replace to={`/sesion/${datos.id}/resultado`} />

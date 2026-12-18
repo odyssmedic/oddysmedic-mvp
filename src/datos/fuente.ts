@@ -17,6 +17,7 @@ export type Mundos = Esquemas["Mundos"];
 export type Territorios = Esquemas["Territorios"];
 export type Misiones = Esquemas["Misiones"];
 export type Mision = Esquemas["Mision"];
+export type Paciente = Esquemas["Paciente"];
 export type MisionDetalle = Esquemas["MisionDetalle"];
 export type Sesion = Esquemas["Sesion"];
 export type Parada = Esquemas["Parada"];

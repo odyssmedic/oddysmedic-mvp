@@ -1477,6 +1477,29 @@ article.specialty-card .portrait {
 .wrong-feedback {
   color: #c2392f;
 }
+/* El error probable es una hipótesis, no un diagnóstico del alumno: tono más sobrio que el rojo. */
+.probable-feedback {
+  color: #7a3a35;
+}
+/* La explicación general de la pregunta, bajo las opciones y antes de «Para recordar». */
+.question-explanation {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: white;
+}
+.question-explanation strong {
+  color: #1a1840;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+}
+.question-explanation p {
+  margin: 6px 0 0;
+  color: #3b3960;
+  font-size: 16px;
+  line-height: 1.5;
+}
 .why-not {
   display: contents;
 }
@@ -1657,8 +1680,17 @@ article.specialty-card .portrait {
   width: 24px;
   height: 24px;
 }
-.knowledge-panel h2 {
+.knowledge-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 0 0 16px;
+}
+.knowledge-head .portrait {
+  width: 48px;
+}
+.knowledge-panel h2 {
+  margin: 0;
   color: #1a1840;
   font-family: "Bricolage Grotesque", sans-serif;
   font-size: 24px;
@@ -5230,15 +5262,30 @@ button.button-link:disabled {
 .carga-dialogo::backdrop { background: rgba(26, 24, 64, 0.35); }
 .carga-dialogo h2 { margin: 0 0 8px; font-size: 20px; }
 
+/* Tabletas y celulares: con 4 paradas y nombres largos («Selección de prueba», «Siguiente
+   conducta») una sola línea no cabe y los nombres se pisan. El nombre se parte en dos líneas
+   centradas bajo su punto. */
+@media (max-width: 900px) {
+  .play-track { padding-bottom: 44px; }
+  .play-stop-label {
+    width: 120px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .play-lead + .play-stop .play-stop-label { text-align: left; }
+  .play-stop:last-child .play-stop-label { text-align: right; }
+}
+
 /* Celulares angostos: la ruta de paradas se aprieta para que los nombres («Tratamiento»,
    «Seguimiento») no se pisen entre sí. */
 @media (max-width: 420px) {
   .play-route { gap: 12px; }
   .play-lead { flex-basis: 24px; }
-  .play-stop-label { font-size: 12px; }
+  .play-stop-label { width: 76px; font-size: 11px; }
 }
 
-/* El sello «Caso cerrado» no debe tapar el nombre de la última parada en celulares angostos. */
+/* El sello «Misión cumplida» no debe tapar el nombre de la última parada en celulares angostos. */
 @media (max-width: 420px) {
   .case-stamp { width: 84px; height: 84px; margin: 40px 0 0 -8px; }
 }

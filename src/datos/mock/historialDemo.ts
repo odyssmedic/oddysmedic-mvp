@@ -134,7 +134,7 @@ export const seededDecisions: Decision[] = [
 
 /** Lo que el sistema eligió por el alumno, dicho en lenguaje llano. */
 export type SystemDecision = {
-  kind: "Variante" | "Siguiente caso";
+  kind: "Variante" | "Siguiente misión";
   choice: string;
   reason: string;
   /** Probabilidad de acierto estimada, en %. */
@@ -144,7 +144,7 @@ export type SystemDecision = {
 // Esta decisión no tiene un P propio: la sugerencia de Elena nació de la falta de evidencia, no de una probabilidad.
 export const seededSystemDecisions: SystemDecision[] = [
   {
-    kind: "Siguiente caso",
+    kind: "Siguiente misión",
     choice: "Elena",
     reason: "aún no tenemos evidencia de cómo interpretas pruebas tiroideas",
   },

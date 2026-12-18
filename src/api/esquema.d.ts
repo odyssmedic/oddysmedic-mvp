@@ -348,7 +348,7 @@ export interface components {
       mundo: components["schemas"]["Referencia"];
       territorios: components["schemas"]["Territorio"][];
     };
-    /** @description Datos del paciente que pueden mostrarse. Solo `alias` viene siempre; el resto depende de la lista blanca de la variante. */
+    /** @description Datos del paciente que pueden mostrarse. `alias` viene siempre; `edad`, `unidad_edad` y `sexo` vienen cuando el caso los tiene definidos (D-35). `motivo_consulta` y `contexto_asistencial` dependen de la lista blanca de la variante (D-20). En una parada en juego (`Parada.paciente`) todo depende de la lista blanca. */
     Paciente: {
       alias: string;
       edad?: number;
@@ -585,8 +585,11 @@ export interface components {
     IntentoDeHistorial: {
       /** Format: uuid */
       sesion_id: string;
+      /** @description La sesión de esta respuesta ya terminó (tiene resultado). */
+      sesion_finalizada: boolean;
       mision_titulo: string;
       paciente: string;
+      perfil_paciente: components["schemas"]["Paciente"];
       orden: number;
       titulo: string;
       competencia_codigo?: string;
@@ -604,12 +607,13 @@ export interface components {
       codigo: string;
       titulo: string;
       veces: number;
-      casos: string[];
+      /** @description Pacientes en los que apareció, con su edad y sexo para dibujar el retrato. */
+      casos: components["schemas"]["Paciente"][];
       para_recordar?: string;
     };
     DecisionDelSistema: {
       /** @enum {string} */
-      tipo: "Siguiente caso" | "Variante";
+      tipo: "Siguiente misión" | "Variante";
       eleccion: string;
       motivo: string;
       probabilidad?: number;

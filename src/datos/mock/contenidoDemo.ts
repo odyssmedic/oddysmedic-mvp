@@ -332,6 +332,7 @@ export type MisionDemo = {
   titulo: string;
   paciente: string;
   edad: number;
+  sexo: "Femenino" | "Masculino";
   /** Nombre del caso en el historial de ejemplo (Lucía y Marta ya están jugadas). */
   casoDeEjemplo?: string;
   nivel: number;
@@ -346,6 +347,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: paciente.titulo,
       paciente: paciente.nombre,
       edad: paciente.edad,
+      sexo: "Femenino",
       nivel: 1,
     },
     {
@@ -354,6 +356,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: "Una consulta preventiva y su seguimiento",
       paciente: "Rafael",
       edad: 52,
+      sexo: "Masculino",
       nivel: 1,
     },
     {
@@ -362,6 +365,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: "Malestar tras una gastroenteritis",
       paciente: usarPeorCaso() ? worstCaseLongName : "Lucía",
       edad: 24,
+      sexo: "Femenino",
       casoDeEjemplo: "Lucía",
       nivel: 1,
     },
@@ -371,6 +375,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: "Palpitaciones y pérdida de peso",
       paciente: "Marta",
       edad: 35,
+      sexo: "Femenino",
       casoDeEjemplo: "Marta",
       nivel: 1,
     },
@@ -380,6 +385,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: "Continuidad del cuidado",
       paciente: "Elena",
       edad: 68,
+      sexo: "Femenino",
       nivel: 2,
     },
     {
@@ -388,6 +394,7 @@ export function catalogoDeMisiones(): MisionDemo[] {
       titulo: "Consulta por mareos",
       paciente: "Sofía",
       edad: 41,
+      sexo: "Femenino",
       nivel: 2,
     },
   ];
@@ -405,14 +412,14 @@ export const candidatosSiguientes: Array<{
     competencyId: "interpretacion",
     difficulty: -1,
     reason:
-      "interpretación de resultados es donde más te conviene practicar, y este caso vuelve a pedirte interpretar pruebas",
+      "interpretación de resultados es donde más te conviene practicar, y esta misión vuelve a pedirte interpretar pruebas",
   },
   {
     misionId: "mis-elena-2",
     competencyId: "seleccion",
     difficulty: -0.5,
     reason:
-      "aún no tenemos suficiente evidencia de cómo eliges pruebas de control, y este caso te lo pide",
+      "aún no tenemos suficiente evidencia de cómo eliges pruebas de control, y esta misión te lo pide",
   },
 ];
 

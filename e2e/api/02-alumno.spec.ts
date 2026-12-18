@@ -15,7 +15,7 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
   await page.goto("/inicio");
 
   // Inicio: el motor ya recomienda un caso.
-  await expect(page.getByText("Tu siguiente caso")).toBeVisible();
+  await expect(page.getByText("Tu siguiente misión")).toBeVisible();
   await expect(page.getByText(/Lo elegimos porque/)).toBeVisible();
 
   // Explorar hasta la misión.
@@ -28,10 +28,10 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
   await page
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: MISION }) })
-    .getByRole("link", { name: "Empezar caso" })
+    .getByRole("link", { name: "Empezar misión" })
     .click();
   await expect(page.getByRole("heading", { name: MISION })).toBeVisible();
-  await page.getByRole("button", { name: "Empezar caso" }).click();
+  await page.getByRole("button", { name: "Empezar misión" }).click();
   await expect(page).toHaveURL(/\/sesion\/[0-9a-f-]+$/);
 
   // Parada 1: la variante la eligió el motor y la corrección llega al responder.
@@ -55,7 +55,7 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
 
   // Resultado.
   await page.getByRole("link", { name: "Ver resultado" }).click();
-  await expect(page.getByRole("heading", { name: /Terminaste el caso de Elena/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Terminaste la misión/ })).toBeVisible();
   await expect(page.getByText("Acertaste 3 de 3 decisiones.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tus competencias" })).toBeVisible();
 
@@ -63,13 +63,13 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
   await page.getByRole("radio", { name: /5 de 5/ }).click();
   await page.getByLabel("Comentario (opcional)").fill("Prueba e2e");
   await page.getByRole("button", { name: "Enviar calificación" }).click();
-  await expect(page.getByText(/Calificaste el caso con 5 de 5/)).toBeVisible();
+  await expect(page.getByText(/Calificaste la misión con 5 de 5/)).toBeVisible();
 
   // Siguiente caso, recomendado por el motor.
   await expect(page.getByText(/Te lo sugerimos porque/)).toBeVisible();
-  await page.getByRole("link", { name: "Empezar siguiente caso" }).click();
+  await page.getByRole("link", { name: "Empezar siguiente misión" }).click();
   await expect(page).toHaveURL(/\/mision\//);
-  await expect(page.getByRole("button", { name: "Empezar caso" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Empezar misión" })).toBeVisible();
   await detector.comprobar("resultado → siguiente caso");
 
   // El progreso refleja lo jugado.
@@ -77,6 +77,6 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
     .getByRole("navigation", { name: "Navegación principal" })
     .getByRole("link", { name: "Mi progreso" })
     .click();
-  await expect(page.getByText(/1 caso completado de 34/)).toBeVisible();
+  await expect(page.getByText(/Misiones completadas: 1 de 34/)).toBeVisible();
   await detector.comprobar("siguiente caso → progreso");
 });

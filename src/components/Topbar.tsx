@@ -8,7 +8,16 @@ import { Link, NavLink } from "react-router";
 import { useFuente } from "../datos/contexto";
 import { RUTA_MUNDOS } from "../datos/islas";
 import { CompassLogo, Portrait } from "./comunes";
+import type { PerfilDeRetrato } from "./portraits";
 import { useReinicio } from "./reinicio";
+
+/** El retrato del alumno invitado: no es un paciente, pero se dibuja con la misma función. */
+const RETRATO_DEL_ALUMNO: PerfilDeRetrato = {
+  alias: "Bruno",
+  sexo: "Masculino",
+  edad: 28,
+  unidad_edad: "Años",
+};
 
 /** Quién es el alumno, para mostrarlo en la barra. TODO(auth): saldrá de la sesión. */
 export function useAlumno() {
@@ -66,7 +75,7 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         ref={triggerRef}
         type="button"
       >
-        <Portrait patient="Bruno" />
+        <Portrait paciente={RETRATO_DEL_ALUMNO} />
         {!compact && (
           <span className="account-name">
             <strong>{alumno.nombre}</strong>

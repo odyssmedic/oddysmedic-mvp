@@ -30,9 +30,9 @@ function tituloDe(ruta: string) {
   if (ruta === "/progreso") return "Tu progreso";
   if (ruta.startsWith("/admin")) return "Carga del banco";
   if (ruta.startsWith(RUTA_MUNDOS)) return "Explorar";
-  if (ruta.endsWith("/resultado")) return "Resultado del caso";
-  if (ruta.startsWith("/sesion")) return "Caso en curso";
-  if (ruta.startsWith("/mision")) return "Caso clínico";
+  if (ruta.endsWith("/resultado")) return "Resultado de la misión";
+  if (ruta.startsWith("/sesion")) return "Misión en curso";
+  if (ruta.startsWith("/mision")) return "Misión";
   return "";
 }
 

@@ -12,8 +12,8 @@ test("con backend, navegar por todas las secciones no recarga la página", async
   await page.goto("/");
   const detector = await vigilarRecargas(page);
 
-  await page.getByRole("link", { name: "Empezar mi primer caso" }).click();
-  await expect(page.getByText("Tu siguiente caso")).toBeVisible();
+  await page.getByRole("link", { name: "Empezar mi primera misión" }).click();
+  await expect(page.getByText("Tu siguiente misión")).toBeVisible();
   const pestanas = page.getByRole("navigation", { name: "Navegación principal" });
 
   for (const [pestana, url] of PESTANAS) {
@@ -26,7 +26,7 @@ test("con backend, navegar por todas las secciones no recarga la página", async
   await page.getByRole("button", { name: /Medicina Interna/ }).click();
   await page.getByRole("button", { name: /Endocrinología/ }).click();
   await expect(page.getByRole("heading", { name: "Misiones" })).toBeVisible();
-  await page.getByRole("link", { name: "Empezar caso" }).first().click();
+  await page.getByRole("link", { name: "Empezar misión" }).first().click();
   await expect(page).toHaveURL(/\/mision\//);
   await page.getByRole("link", { name: "Volver al inicio" }).click();
   await expect(page).toHaveURL("/inicio");

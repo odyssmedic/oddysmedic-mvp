@@ -16,11 +16,10 @@ import {
 } from "../components/comunes";
 import { Consulta } from "../components/EstadoDeCarga";
 import { ChevronIcon, CompassIcon, CompetencyIcon, InfoIcon, TrendIcon } from "../components/icons";
-import { hasPortrait } from "../components/portraits";
 import { useReinicio } from "../components/reinicio";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Competencia, Progreso, SiguienteCaso } from "../datos/fuente";
+import type { Competencia, Paciente, Progreso, SiguienteCaso } from "../datos/fuente";
 import { useConsulta } from "../hooks/useConsulta";
 import { formatDuration, formatTheta, nombreDePaciente, plural } from "../utilidades/formato";
 
@@ -42,7 +41,7 @@ const territorySlots = [
 ];
 const stopStateLabels: Record<StopState, string> = {
   done: "completado",
-  current: "caso actual",
+  current: "misión actual",
   pending: "pendiente",
 };
 
@@ -57,7 +56,7 @@ function wavePath(stops: Array<{ x: number; y: number }>) {
     .join(" ");
 }
 
-/** El mapa del territorio: pacientes ya vistos, el siguiente caso y los pendientes. */
+/** El mapa del territorio: pacientes ya vistos, la siguiente misión y los pendientes. */
 function TerritoryMap({
   progreso,
   siguiente,
@@ -65,15 +64,22 @@ function TerritoryMap({
   progreso: Progreso;
   siguiente: SiguienteCaso | null;
 }) {
-  const vistos = [...new Set(progreso.historial.map(({ paciente }) => nombreDePaciente(paciente)))];
+  // Un paciente por punto del mapa, con su perfil (sexo y edad) para dibujar su retrato.
+  const vistos = new Map<string, Paciente>();
+  for (const { perfil_paciente } of progreso.historial) {
+    const nombre = nombreDePaciente(perfil_paciente.alias);
+    if (!vistos.has(nombre)) vistos.set(nombre, perfil_paciente);
+  }
   const actual = siguiente ? nombreDePaciente(siguiente.mision.paciente.alias) : null;
   const avance = progreso.avance[0];
-  const pendientes = Math.max(0, (avance?.total ?? 0) - vistos.length - (actual ? 1 : 0));
-  const lista: Array<{ name: string; state: StopState }> = [
-    ...vistos
-      .filter((nombre) => nombre !== actual)
-      .map((name) => ({ name, state: "done" as const })),
-    ...(actual ? [{ name: actual, state: "current" as const }] : []),
+  const pendientes = Math.max(0, (avance?.total ?? 0) - vistos.size - (actual ? 1 : 0));
+  const lista: Array<{ name: string; paciente?: Paciente; state: StopState }> = [
+    ...[...vistos]
+      .filter(([nombre]) => nombre !== actual)
+      .map(([name, paciente]) => ({ name, paciente, state: "done" as const })),
+    ...(siguiente && actual
+      ? [{ name: actual, paciente: siguiente.mision.paciente, state: "current" as const }]
+      : []),
     ...Array.from({ length: pendientes }, (_, i) => ({
       name: `Pendiente ${i + 1}`,
       state: "pending" as const,
@@ -90,7 +96,7 @@ function TerritoryMap({
   return (
     <section
       className="territory"
-      aria-label={`Ruta de casos de ${avance?.territorio.nombre ?? "tu territorio"}`}
+      aria-label={`Ruta de misiones de ${avance?.territorio.nombre ?? "tu territorio"}`}
     >
       <div className="map-grid" />
       <svg
@@ -127,12 +133,12 @@ function TerritoryMap({
           >
             {stop.state === "current" && <Heartbeat />}
             <span className="territory-dot">
-              {stop.state === "pending" ? (
+              {stop.paciente ? (
+                <Portrait paciente={stop.paciente} />
+              ) : (
                 <span aria-hidden="true" className="initial">
                   ?
                 </span>
-              ) : (
-                <Portrait patient={stop.name} />
               )}
               {stop.state === "done" && (
                 <svg className="territory-check" viewBox="0 0 20 20" aria-hidden="true">
@@ -171,7 +177,7 @@ function puntosDe(progreso: Progreso, codigo: string): TrailPoint[] {
       level: intento.nivel_despues!,
       correct: intento.resultado === "Correcta",
       noIdea: intento.resultado === "No sé",
-      caseName: nombreDePaciente(intento.paciente),
+      caseName: nombreDePaciente(intento.perfil_paciente.alias),
       stop: intento.orden,
       at: Date.parse(intento.respondido_en),
     }));
@@ -261,26 +267,17 @@ function ErrorCard({ error }: { error: Progreso["errores"][number] }) {
         </span>
       </div>
       {error.veces === 1 && (
-        <p className="error-note">Visto una vez. Lo confirmaremos si se repite en otro caso.</p>
+        <p className="error-note">Visto una vez. Lo confirmaremos si se repite en otra misión.</p>
       )}
       <div className="error-cases">
         <span>Apareció en</span>
         <ul>
-          {error.casos.map((caso) => {
-            const nombre = nombreDePaciente(caso);
-            return (
-              <li key={caso}>
-                {hasPortrait(nombre) ? (
-                  <Portrait patient={nombre} />
-                ) : (
-                  <span aria-hidden="true" className="initial">
-                    {nombre[0]}
-                  </span>
-                )}
-                {nombre}
-              </li>
-            );
-          })}
+          {error.casos.map((paciente) => (
+            <li key={paciente.alias}>
+              <Portrait paciente={paciente} />
+              {nombreDePaciente(paciente.alias)}
+            </li>
+          ))}
         </ul>
       </div>
       {error.para_recordar && (
@@ -331,7 +328,7 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
       ],
     },
     {
-      label: "Casos completados",
+      label: "Misiones completadas",
       caption: avance ? `de ${avance.total} en el territorio` : undefined,
       value: avance ? `${avance.completadas}/${avance.total}` : "0",
       segments: [
@@ -377,7 +374,7 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
               <strong>
                 Respondiste «No sé» en {resumen.no_se} de {plural(total, "decisión", "decisiones")}.
               </strong>
-              <p>Responder «No sé» es mejor que adivinar: nos ayuda a elegir tu siguiente caso.</p>
+              <p>Responder «No sé» es mejor que adivinar: nos ayuda a elegir tu siguiente misión.</p>
             </div>
           </div>
         )}
@@ -569,7 +566,7 @@ function ContenidoDelProgreso({
       {avance && (
         <p className="progress-summary">
           {avance.territorio.nombre}:{" "}
-          {plural(avance.completadas, "caso completado", "casos completados")} de {avance.total}.
+          Misiones completadas: {avance.completadas} de {avance.total}.
         </p>
       )}
       {avance && <TerritoryMap progreso={progreso} siguiente={siguiente} />}

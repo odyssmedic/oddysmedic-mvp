@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { CompassLogo, CompassRose, Portrait } from "../components/comunes";
+import type { PerfilDeRetrato } from "../components/portraits";
 import { heartbeatPath } from "../components/icons";
 
 const heroDonePath = "M74 380C150 380 130 250 250 250";
@@ -65,6 +66,19 @@ function HeroRoute() {
   );
 }
 
+/** La paciente de la vista previa: la misma Elena (68 años) que se ve dentro de la aplicación. */
+const ELENA: PerfilDeRetrato = { alias: "Elena", sexo: "Femenino", edad: 68, unidad_edad: "Años" };
+
+/**
+ * Un paciente de muestra para cada especialidad que aún no está disponible. Son figuras de la
+ * portada, no pacientes del banco; llevan sexo y edad para que el retrato salga coherente.
+ */
+const PACIENTES_PROXIMOS: PerfilDeRetrato[] = [
+  { alias: "Cardiología", sexo: "Masculino", edad: 58, unidad_edad: "Años" },
+  { alias: "Neurología", sexo: "Femenino", edad: 45, unidad_edad: "Años" },
+  { alias: "Emergencias", sexo: "Masculino", edad: 30, unidad_edad: "Años" },
+];
+
 function SpecialtyCard({
   title,
   description,
@@ -73,12 +87,12 @@ function SpecialtyCard({
 }: {
   title: string;
   description: string;
-  patient: string;
+  patient: PerfilDeRetrato;
   active?: boolean;
 }) {
   const content = (
     <>
-      <Portrait patient={patient} />
+      <Portrait paciente={patient} />
       <div>
         <h3>{title}</h3>
         <p>{description}</p>
@@ -112,7 +126,7 @@ export function LandingPage() {
             <CompassLogo />
           </Link>
           <nav aria-label="Navegación principal">
-            <a href="#casos">Casos</a>
+            <a href="#misiones">Misiones</a>
             <a href="#como-funciona">Cómo funciona</a>
           </nav>
           <div className="nav-actions">
@@ -127,16 +141,16 @@ export function LandingPage() {
           <div className="hero-copy">
             <h1>Decide como en la consulta, caso a caso</h1>
             <p>
-              Cada caso avanza por paradas: diagnóstico, tratamiento y seguimiento. El sistema
-              aprende de tus respuestas y elige tu siguiente caso.
+              Cada misión avanza por paradas: diagnóstico, tratamiento y seguimiento. El sistema
+              aprende de tus respuestas y elige tu siguiente misión.
             </p>
-            <ButtonLink>Empezar mi primer caso</ButtonLink>
+            <ButtonLink>Empezar mi primera misión</ButtonLink>
           </div>
-          <div className="case-map" aria-label="Vista previa de un caso clínico" role="group">
+          <div className="case-map" aria-label="Vista previa de una misión" role="group">
             <div className="map-grid" />
             <CompassRose />
             <HeroRoute />
-            <Portrait patient="Elena" className="hero-portrait" />
+            <Portrait paciente={ELENA} className="hero-portrait" />
             <div className="case-card treatment-card">
               <span className="small-label">Ahora: tratamiento</span>
               <strong>Elena, 68 años, con cansancio persistente</strong>
@@ -146,15 +160,15 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="specialties" id="casos">
+      <section className="specialties" id="misiones">
         <div className="section-inner">
           <h2>Elige por dónde empezar</h2>
           <div className="specialty-grid">
             {/* Antes decía «26 casos», escrito a mano. La cifra real está dentro, en Explorar. */}
-            <SpecialtyCard title="Endocrinología" description="Disponible" patient="Elena" active />
-            <SpecialtyCard title="Cardiología" description="Muy pronto" patient="Cardiología" />
-            <SpecialtyCard title="Neurología" description="Muy pronto" patient="Neurología" />
-            <SpecialtyCard title="Emergencias" description="Muy pronto" patient="Emergencias" />
+            <SpecialtyCard title="Endocrinología" description="Disponible" patient={ELENA} active />
+            <SpecialtyCard title="Cardiología" description="Muy pronto" patient={PACIENTES_PROXIMOS[0]} />
+            <SpecialtyCard title="Neurología" description="Muy pronto" patient={PACIENTES_PROXIMOS[1]} />
+            <SpecialtyCard title="Emergencias" description="Muy pronto" patient={PACIENTES_PROXIMOS[2]} />
           </div>
         </div>
       </section>

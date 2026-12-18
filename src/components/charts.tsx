@@ -362,7 +362,7 @@ export function LevelChart({
           <thead>
             <tr>
               <th scope="col">Respuesta</th>
-              <th scope="col">Caso y parada</th>
+              <th scope="col">Paciente y parada</th>
               <th scope="col">Fecha</th>
               <th scope="col">Resultado</th>
               <th scope="col">Nivel</th>

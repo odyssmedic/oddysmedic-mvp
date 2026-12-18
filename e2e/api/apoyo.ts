@@ -157,3 +157,85 @@ export async function nuevaSesionDeElena(
   });
   return sesion.id;
 }
+
+/** Una misión de la lista del territorio, con el paciente que la protagoniza. */
+export type MisionDeLista = {
+  id: string;
+  titulo_publico: string;
+  paciente: { alias: string; edad?: number; sexo?: string };
+};
+
+/** Crea un alumno nuevo y se lo entrega al navegador (llamar ANTES del primer `page.goto`). */
+export async function nuevoAlumno(page: Page, request: APIRequestContext): Promise<string> {
+  const { id: estudiante } = await api<{ id: string }>(request, "POST", "/api/estudiantes");
+  await page.addInitScript(
+    ([clave, id]) => window.localStorage.setItem(clave, id),
+    [CLAVE_ESTUDIANTE, estudiante],
+  );
+  return estudiante;
+}
+
+/** Busca la misión de un paciente por su nombre («Hugo», «Elena»…). */
+export async function misionDelPaciente(
+  request: APIRequestContext,
+  estudiante: string,
+  nombre: string,
+): Promise<MisionDeLista> {
+  const lista = await api<{ misiones: MisionDeLista[] }>(
+    request,
+    "GET",
+    "/api/territorios/TER-ENDO/misiones",
+    estudiante,
+  );
+  const mision = lista.misiones.find(({ paciente }) => paciente.alias.startsWith(nombre));
+  if (!mision) throw new Error(`No hay una misión del paciente «${nombre}»`);
+  return mision;
+}
+
+/**
+ * Juega una misión completa por la API: cada parada se responde con la opción de ese número
+ * (0 = la primera). Devuelve el id de la sesión terminada.
+ */
+export async function jugarMision(
+  request: APIRequestContext,
+  estudiante: string,
+  misionId: string,
+  indiceDeOpcion = 0,
+  paradasAResponder = Infinity,
+): Promise<string> {
+  const sesion = await api<{ id: string; paradas: unknown[] }>(
+    request,
+    "POST",
+    "/api/sesiones",
+    estudiante,
+    { mision_id: misionId },
+  );
+  const hasta = Math.min(sesion.paradas.length, paradasAResponder);
+  for (let orden = 1; orden <= hasta; orden++) {
+    const parada = await api<{ opciones: Array<{ id: string }> }>(
+      request,
+      "GET",
+      `/api/sesiones/${sesion.id}/paradas/${orden}`,
+      estudiante,
+    );
+    await api(request, "POST", `/api/sesiones/${sesion.id}/intentos`, estudiante, {
+      orden,
+      tipo_respuesta: "Opción",
+      opcion_id: parada.opciones[indiceDeOpcion % parada.opciones.length].id,
+      confianza: "Algo",
+    });
+  }
+  return sesion.id;
+}
+
+/** Abre una sesión nueva de una misión sin responder nada. */
+export async function abrirSesion(
+  request: APIRequestContext,
+  estudiante: string,
+  misionId: string,
+): Promise<string> {
+  const sesion = await api<{ id: string }>(request, "POST", "/api/sesiones", estudiante, {
+    mision_id: misionId,
+  });
+  return sesion.id;
+}

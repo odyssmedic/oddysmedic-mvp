@@ -48,10 +48,33 @@ export function nombreDePaciente(alias: string) {
   );
 }
 
-/** «68 años», «3 meses». Vacío si no hay edad. */
+const unidadesEnSingular: Record<string, string> = { años: "año", meses: "mes", días: "día" };
+
+/**
+ * «68 años», «1 año», «3 meses», «10 días». Vacío si la edad no está definida.
+ * La unidad viene del banco («Años», «Meses», «Días») y se escribe en minúscula; con una sola
+ * unidad va en singular.
+ */
 export function edadDePaciente(edad?: number, unidad?: string) {
-  if (edad === undefined) return "";
-  return `${edad} ${(unidad ?? "").toLowerCase()}`.trim();
+  if (edad === undefined || edad === null) return "";
+  const unidadEnMinuscula = (unidad ?? "").toLowerCase();
+  const nombreDeLaUnidad =
+    edad === 1 ? (unidadesEnSingular[unidadEnMinuscula] ?? unidadEnMinuscula) : unidadEnMinuscula;
+  return `${edad.toLocaleString("es")} ${nombreDeLaUnidad}`.trim();
+}
+
+/**
+ * «Elena, 68 años». Si la edad no está definida, solo el nombre («Hugo»). Es el texto con que
+ * TODAS las tarjetas nombran al paciente.
+ */
+export function pacienteConEdad(paciente: {
+  alias: string;
+  edad?: number;
+  unidad_edad?: string;
+}) {
+  const nombre = nombreDePaciente(paciente.alias);
+  const edad = edadDePaciente(paciente.edad, paciente.unidad_edad);
+  return edad ? `${nombre}, ${edad}` : nombre;
 }
 
 /** θ con signo tipográfico: «−0.70». */

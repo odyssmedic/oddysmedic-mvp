@@ -1,7 +1,7 @@
 // Pantalla: ficha de una misión antes de empezarla («/mision/:id»).
 //
 // Responsabilidad: presentación. Muestra al paciente con lo que su variante inicial permite ver,
-// la ruta de paradas y las competencias que practica. «Empezar caso» pide a la fuente que inicie
+// la ruta de paradas y las competencias que practica. «Empezar misión» pide a la fuente que inicie
 // la sesión (el motor fija ahí las variantes) y lleva a jugarla.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -12,7 +12,7 @@ import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
 import type { MisionDetalle } from "../datos/fuente";
 import { useAccion, useConsulta } from "../hooks/useConsulta";
-import { edadDePaciente, formatDuration, nombreDePaciente } from "../utilidades/formato";
+import { formatDuration, pacienteConEdad } from "../utilidades/formato";
 import { rutaDelTerritorioDe } from "./ExplorarPages";
 
 /** «Probar como»: solo existe en la demo sin backend. */
@@ -57,10 +57,9 @@ function FichaDeMision({
   const fuente = useFuente();
   const navegar = useNavigate();
   const { mision } = detalle;
-  const paciente = nombreDePaciente(mision.paciente.alias);
   const iniciar = useAccion(() => fuente.iniciarSesion(mision.id));
+  // La edad ya va junto al nombre («Elena, 68 años»); aquí solo lo demás.
   const datosVisibles = [
-    edadDePaciente(mision.paciente.edad, mision.paciente.unidad_edad),
     mision.paciente.sexo === "Femenino"
       ? "Mujer"
       : mision.paciente.sexo === "Masculino"
@@ -80,10 +79,10 @@ function FichaDeMision({
         {mision.territorio.nombre} / {mision.titulo_publico}
       </p>
       <header className="patient-card">
-        <Portrait patient={paciente} />
+        <Portrait paciente={mision.paciente} />
         <div className="patient-card-body">
           <h1>{mision.titulo_publico}</h1>
-          <p className="patient-name">{paciente}</p>
+          <p className="patient-name">{pacienteConEdad(mision.paciente)}</p>
           {mision.paciente.motivo_consulta && (
             <div className="patient-story">
               <span>Motivo de consulta</span>
@@ -110,7 +109,7 @@ function FichaDeMision({
               onClick={empezar}
               type="button"
             >
-              {iniciar.enCurso ? "Preparando el caso…" : "Empezar caso"}
+              {iniciar.enCurso ? "Preparando la misión…" : "Empezar misión"}
             </button>
           ) : (
             <button className="mission-soon" disabled type="button">
@@ -138,7 +137,7 @@ function FichaDeMision({
       <div className="case-details">
         <section className="case-intro-section route-section">
           <h2>Tu ruta</h2>
-          <div className="case-route" aria-label="Ruta del caso">
+          <div className="case-route" aria-label="Ruta de la misión">
             <div className="case-route-line" />
             {detalle.paradas.map((parada) => (
               <div className="case-route-stop" key={parada.orden}>
@@ -164,7 +163,7 @@ function FichaDeMision({
           </section>
         )}
         <div className="case-info-strip">
-          <p>Puedes responder «No sé»: también nos ayuda a elegir tu siguiente caso.</p>
+          <p>Puedes responder «No sé»: también nos ayuda a elegir tu siguiente misión.</p>
         </div>
       </div>
       <SelectorDeAlumno alActualizar={alActualizar} />
@@ -189,7 +188,7 @@ export function MisionPage() {
         }
       />
       <main className="case-intro">
-        <Consulta consulta={detalle} textoCargando="Cargando el caso…">
+        <Consulta consulta={detalle} textoCargando="Cargando la misión…">
           {(datos) => <FichaDeMision alActualizar={detalle.recargar} detalle={datos} />}
         </Consulta>
         <DevDataToggle />

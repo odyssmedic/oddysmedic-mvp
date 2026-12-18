@@ -9,7 +9,7 @@ import type { Competencia } from "../datos/fuente";
 import { datosDeDesarrollo } from "../datos/desarrollo";
 import { plural } from "../utilidades/formato";
 import { ArrowLeftIcon, BookmarkIcon, ChevronIcon, CompassMark, heartbeatPath } from "./icons";
-import { portraitSrc, portraitTone } from "./portraits";
+import { retratoDePaciente, tonoDeRetrato, type PerfilDeRetrato } from "./portraits";
 
 /** La marca: brújula y nombre. */
 export function CompassLogo() {
@@ -21,11 +21,21 @@ export function CompassLogo() {
   );
 }
 
-/** Retrato ilustrado de un paciente ficticio, sobre un círculo pastel. Nunca una foto. */
-export function Portrait({ patient, className = "" }: { patient: string; className?: string }) {
+/**
+ * Retrato ilustrado de un paciente ficticio, sobre un círculo pastel. Nunca una foto.
+ * Recibe el perfil del paciente (nombre, sexo y edad) y deja que `retratoDePaciente` decida el
+ * dibujo: es la única puerta de entrada de los retratos en toda la aplicación.
+ */
+export function Portrait({
+  paciente,
+  className = "",
+}: {
+  paciente: PerfilDeRetrato;
+  className?: string;
+}) {
   return (
-    <span className={`portrait ${portraitTone(patient)} ${className}`}>
-      <img alt="" src={portraitSrc(patient)} />
+    <span className={`portrait ${tonoDeRetrato(paciente)} ${className}`}>
+      <img alt="" src={retratoDePaciente(paciente)} />
     </span>
   );
 }
@@ -39,7 +49,7 @@ export function Heartbeat() {
   );
 }
 
-/** Ruta corta decorativa de la tarjeta «Tu siguiente caso». */
+/** Ruta corta decorativa de la tarjeta «Tu siguiente misión». */
 export function MiniRoute() {
   return (
     <svg className="mini-route" viewBox="0 0 270 42" fill="none" aria-hidden="true">
