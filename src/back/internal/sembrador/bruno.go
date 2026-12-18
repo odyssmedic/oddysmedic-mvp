@@ -199,6 +199,10 @@ type errorObjetivo struct {
 	Codigo            string
 	Titulo            string
 	CompetenciaNombre string
+	// EnCompetenciaDebil dice que el error aparece en misiones suficientes DENTRO de la competencia
+	// débil: Bruno solo lo comete ahí, así que el refuerzo que el motor recomienda (la competencia de
+	// la última vez que se cometió) es la de su debilidad.
+	EnCompetenciaDebil bool
 }
 
 // jugador guarda el estado de la simulación (el generador, los contadores de errores y de aciertos).
@@ -420,6 +424,8 @@ func elegirErrorObjetivo(infos map[string]*infoDeMision) (errorObjetivo, error) 
 	type apariciones struct {
 		objetivo errorObjetivo
 		misiones map[string]bool
+		// enDebil son las misiones donde el error aparece en una parada de la competencia débil.
+		enDebil map[string]bool
 	}
 	porCodigo := map[string]*apariciones{}
 	// Un mapa de Go se recorre en orden ALEATORIO. Aquí el orden importa (la competencia de un
@@ -437,10 +443,13 @@ func elegirErrorObjetivo(infos map[string]*infoDeMision) (errorObjetivo, error) 
 					if opcion.ErrorTitulo != nil {
 						titulo = *opcion.ErrorTitulo
 					}
-					a = &apariciones{objetivo: errorObjetivo{Codigo: *opcion.ErrorCodigo, Titulo: titulo, CompetenciaNombre: parada.CompetenciaNombre}, misiones: map[string]bool{}}
+					a = &apariciones{objetivo: errorObjetivo{Codigo: *opcion.ErrorCodigo, Titulo: titulo, CompetenciaNombre: parada.CompetenciaNombre}, misiones: map[string]bool{}, enDebil: map[string]bool{}}
 					porCodigo[*opcion.ErrorCodigo] = a
 				}
 				a.misiones[info.mision.ID] = true
+				if parada.CompetenciaNombre == competenciaDebil {
+					a.enDebil[info.mision.ID] = true
+				}
 			}
 		}
 	}
@@ -450,21 +459,29 @@ func elegirErrorObjetivo(infos map[string]*infoDeMision) (errorObjetivo, error) 
 	}
 	sort.Strings(codigos)
 
+	// Se prefiere un error que aparezca en al menos 3 misiones dentro de la competencia débil; si
+	// ninguno cumple, el que aparezca en más misiones de cualquier competencia.
 	mejor, mejorEsDebil, mejorMisiones := "", false, 0
 	for _, codigo := range codigos {
 		a := porCodigo[codigo]
-		if len(a.misiones) < misionesMinimasEnElObjetivo {
+		esDebil := len(a.enDebil) >= misionesMinimasEnElObjetivo
+		apariciones := len(a.misiones)
+		if esDebil {
+			apariciones = len(a.enDebil)
+		}
+		if apariciones < misionesMinimasEnElObjetivo && !esDebil {
 			continue
 		}
-		esDebil := a.objetivo.CompetenciaNombre == competenciaDebil
-		if mejor == "" || (esDebil && !mejorEsDebil) || (esDebil == mejorEsDebil && len(a.misiones) > mejorMisiones) {
-			mejor, mejorEsDebil, mejorMisiones = codigo, esDebil, len(a.misiones)
+		if mejor == "" || (esDebil && !mejorEsDebil) || (esDebil == mejorEsDebil && apariciones > mejorMisiones) {
+			mejor, mejorEsDebil, mejorMisiones = codigo, esDebil, apariciones
 		}
 	}
 	if mejor == "" {
 		return errorObjetivo{}, fmt.Errorf("ningún error probable aparece en %d misiones distintas: no habría refuerzo posible", misionesMinimasEnElObjetivo)
 	}
-	return porCodigo[mejor].objetivo, nil
+	elegido := porCodigo[mejor].objetivo
+	elegido.EnCompetenciaDebil = mejorEsDebil
+	return elegido, nil
 }
 
 // elegirMision decide qué misión juega Bruno: acepta la sugerencia del motor la mayoría de las
@@ -752,7 +769,8 @@ func (j *jugador) responder(parada dto.Parada, paradaDeMision model.ParadaDeMisi
 	toca := j.tocaAcertar(paradaDeMision.CompetenciaNombre)
 	acierta := false
 	switch {
-	case delObjetivo != nil && j.vecesObjetivo < vecesDelErrorObjetivo:
+	case delObjetivo != nil && j.vecesObjetivo < vecesDelErrorObjetivo &&
+		(!j.objetivo.EnCompetenciaDebil || paradaDeMision.CompetenciaNombre == competenciaDebil):
 		j.vecesObjetivo++
 		respuesta.opcionID = &delObjetivo.ID
 	case parada.Variante.PermiteNoSe && j.rng.Float64() < probabilidadNoSe:

@@ -15,9 +15,9 @@ import (
 )
 
 // semillaDeLaDemo es la semilla con la que se siembra a Bruno en la demo (el valor por defecto de
-// cmd/sembrar_bruno). Se eligió entre 80 semillas porque da un perfil coherente: Formulación
+// cmd/sembrar_bruno). Se eligió entre 70 semillas porque da un perfil coherente: Formulación
 // diagnóstica alta (el banco solo tiene 3 paradas de esa competencia visibles) y Manejo terapéutico bajo.
-const semillaDeLaDemo = 29
+const semillaDeLaDemo = 37
 
 // diagnosticoDeLaDemo es la duración del diagnóstico de inicio con la que se siembra a Bruno (DIAGNOSTICO_MISIONES).
 const diagnosticoDeLaDemo = 5
@@ -27,6 +27,15 @@ var hoyDePrueba = time.Date(2026, time.March, 20, 16, 0, 0, 0, time.Local)
 
 // sembrarEnBaseNueva carga el banco real en una base de prueba y siembra a Bruno con las opciones dadas.
 func sembrarEnBaseNueva(t *testing.T, semilla int64) (*pruebas.Base, sembrador.Resumen) {
+	t.Helper()
+	base, resumen, err := intentarSembrar(t, semilla)
+	if err != nil {
+		t.Fatalf("sembrar a Bruno: %v", err)
+	}
+	return base, *resumen
+}
+
+func intentarSembrar(t *testing.T, semilla int64) (*pruebas.Base, *sembrador.Resumen, error) {
 	t.Helper()
 	base := pruebas.NuevaBase(t)
 	importador := service.NuevoImportacionService(base.BD, repository.NuevoImportacionPG(base.BD), repository.NuevoCargaPG(base.BD))
@@ -46,10 +55,7 @@ func sembrarEnBaseNueva(t *testing.T, semilla int64) (*pruebas.Base, sembrador.R
 	reloj := sembrador.NuevoRelojSimulado(hoyDePrueba)
 	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, diagnosticoDeLaDemo, reloj)
 	resumen, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(semilla, hoyDePrueba))
-	if err != nil {
-		t.Fatalf("sembrar a Bruno: %v", err)
-	}
-	return base, resumen
+	return base, &resumen, err
 }
 
 // TestSembrarBruno_HistoriaCreible comprueba, con el banco real, que Bruno cumple el perfil pedido:

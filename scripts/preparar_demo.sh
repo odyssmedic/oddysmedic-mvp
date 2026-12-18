@@ -16,7 +16,7 @@
 # Bruno sale de una semilla fija, y el paso 1 borra lo anterior antes de volver a sembrar).
 #
 # Requisitos: docker compose levantado (al menos Postgres: `docker compose up -d postgres`) y Go.
-# Variables opcionales: SEMILLA (por defecto 29), HOY (AAAA-MM-DD; por defecto hoy),
+# Variables opcionales: SEMILLA (por defecto 37), HOY (AAAA-MM-DD; por defecto hoy),
 # DATABASE_URL (por defecto la base de la demo).
 set -euo pipefail
 
@@ -41,7 +41,7 @@ go run ./cmd/importer -archivo ../../docs/banco.xlsx -modo cargar -entorno demo 
 go run ./cmd/importer -archivo ../../docs/banco_examen_ejemplo.xlsx -modo cargar -entorno demo | head -4
 
 echo "== 3/3 Sembrar a Bruno y dejar vacío al alumno nuevo =="
-argumentos=(-semilla "${SEMILLA:-29}")
+argumentos=(-semilla "${SEMILLA:-37}")
 if [ -n "${HOY:-}" ]; then argumentos+=(-hoy "$HOY"); fi
 go run ./cmd/sembrar_bruno "${argumentos[@]}"
 

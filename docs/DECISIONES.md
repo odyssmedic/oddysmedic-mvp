@@ -509,7 +509,7 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   pocas paradas); un error probable que repite 3 veces y cuyo refuerzo (regla 1) es su siguiente misión.
 - **Límite del banco:** solo hay 3 paradas de «Formulación diagnóstica» en misiones visibles, así que Bruno las juega
   todas; con 3 respuestas el nivel más alto posible es ~68 %.
-- **Semilla:** 29, elegida entre 80 por dar un perfil coherente (fuerte en Formulación diagnóstica, flojo en Manejo
+- **Semilla:** 37 desde T3 (en T2 era 29; las reglas de continuación, diagnóstico y refuerzo cambiaron la historia), elegida entre 70 por dar un perfil coherente (fuerte en Formulación diagnóstica, flojo en Manejo
   terapéutico); queda como valor por defecto del comando y de la prueba.
 
 ### D-43 · ⚠ El motor no recomienda una continuación a quien no empezó la historia (T3)
