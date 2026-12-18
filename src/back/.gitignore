@@ -1,0 +1,15 @@
+# Configuración local y secretos
+.env
+.env.*
+!.env.example
+
+# Binarios y resultados de pruebas
+/bin/
+*.exe
+*.test
+coverage.out
+
+# Editores
+.vscode/
+.idea/
+.DS_Store

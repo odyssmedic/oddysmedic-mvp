@@ -1,7 +1,3 @@
-# Los dos repos viven dentro pero se versionan por separado
-src/front/
-src/back/
-
 # Copias de respaldo y temporales
 respaldo/
 .env

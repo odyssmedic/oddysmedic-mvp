@@ -1,0 +1,3 @@
+# Finales de línea LF en todo el repo: los .sql y scripts se ejecutan dentro de contenedores Linux.
+* text=auto eol=lf
+*.xlsx binary
