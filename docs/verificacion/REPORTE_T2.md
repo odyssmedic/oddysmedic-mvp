@@ -12,7 +12,7 @@ demo) y **D-42** (Bruno con reloj inyectable).
 | `go test -count=1 ./...` (base `oddysmedic_test`) | **verde**: `cmd/api`, `cmd/reiniciar`, `internal/config`, `dto`, `importer`, `motor`, `repository`, `sembrador`, `service` |
 | `tsc` (con el `tsconfig` de `HEAD`, ver nota) y `npm run build` | 0 errores / build OK |
 | e2e `demo` | 2 de 2 |
-| e2e `api` (14 pruebas, 4 nuevas de la T2) + capturas | 14 de 14 + 2 de capturas, sin desbordes horizontales |
+| e2e `api`: 18 pruebas (14 de comportamiento, 4 de ellas nuevas de la T2, y 4 de capturas) | **18 de 18**, sin desbordes horizontales |
 | `docker compose up -d --build` con el código final y `scripts/preparar_demo.sh` ejecutado | hecho (ver «Estado final») |
 
 **Docker:** tras reiniciar el PC, Docker Desktop no estaba arrancado y los contenedores estaban detenidos. Lo abrí yo
@@ -154,6 +154,10 @@ estilo propio. Detalle conocido: en el perfil vacío queda un hueco entre «Tu s
 
 - `docker compose up -d --build` hecho con el código final; `scripts/preparar_demo.sh` ejecutado al final (después de
   correr los e2e, que juegan misiones y mueven la calibración global de las variantes).
+- Comprobado por la API tras `preparar_demo.sh`: Bruno = 14 de 27 misiones, 49 respuestas, siguiente misión «Metas clínicas
+  y opciones de tratamiento» por la regla `error_repetido`; Alumno nuevo = 0 de 27 y sin respuestas. Los contenedores
+  `api`, `front` y `postgres` están arriba y sanos. (Al correr las capturas de la T1 y T1B con el código nuevo, las
+  imágenes de `capturas/` y `capturas_t1b/despues/` se regeneraron con la interfaz actual.)
 - Aviso: **correr los e2e del proyecto `api` ensucia la demo** (juegan misiones con alumnos propios y modifican d y n de
   las variantes): después hay que volver a correr `scripts/preparar_demo.sh`.
 
