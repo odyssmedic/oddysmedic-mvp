@@ -77,6 +77,18 @@ type MotorRepository interface {
 	CodigoDeCatalogo(ctx context.Context, grupo, etiqueta string) (*string, error)
 }
 
+// ReinicioRepository borra el progreso de los alumnos y restaura la calibración de las variantes.
+type ReinicioRepository interface {
+	// ContarProgreso cuenta lo que un reinicio borraría.
+	ContarProgreso(ctx context.Context) (model.ResumenDeProgreso, error)
+	// BorrarProgreso borra estudiantes, sesiones, intentos, niveles, decisiones y calificaciones.
+	BorrarProgreso(ctx context.Context) error
+	// VariantesParaReiniciar lista las variantes con su dificultad editorial y su nombre.
+	VariantesParaReiniciar(ctx context.Context) ([]model.VarianteParaReiniciar, error)
+	// RestaurarCalibracion fija d de una variante y deja n_respuestas en 0.
+	RestaurarCalibracion(ctx context.Context, varianteID string, dificultad float64) error
+}
+
 // DecisionRepository guarda y consulta las decisiones del motor.
 type DecisionRepository interface {
 	// Registrar inserta una decisión y la devuelve con su id y su fecha.

@@ -316,6 +316,33 @@ func (b *Base) Valor(t *testing.T, destinos []any, sql string, argumentos ...any
 	}
 }
 
+// Mapa ejecuta una consulta de DOS columnas de texto y las devuelve como un mapa clave → valor.
+//
+// Parámetros: t; sql, que debe devolver exactamente dos columnas; sus argumentos.
+// Devuelve el mapa. Si la consulta falla, detiene la prueba.
+// Existe para sacar «fotos» de una tabla (por ejemplo, la calibración de todas las variantes) y
+// compararlas antes y después de ejecutar algo.
+func (b *Base) Mapa(t *testing.T, sql string, argumentos ...any) map[string]string {
+	t.Helper()
+	filas, err := b.pool.Query(context.Background(), sql, argumentos...)
+	if err != nil {
+		t.Fatalf("consultar (%s): %v", resumir(sql), err)
+	}
+	defer filas.Close()
+	mapa := map[string]string{}
+	for filas.Next() {
+		var clave, valor string
+		if err := filas.Scan(&clave, &valor); err != nil {
+			t.Fatalf("leer (%s): %v", resumir(sql), err)
+		}
+		mapa[clave] = valor
+	}
+	if err := filas.Err(); err != nil {
+		t.Fatalf("recorrer (%s): %v", resumir(sql), err)
+	}
+	return mapa
+}
+
 // resumir recorta una sentencia larga para que quepa en un mensaje de error.
 //
 // Parámetro: el SQL completo. Devuelve su primera línea, sin espacios sobrantes.
