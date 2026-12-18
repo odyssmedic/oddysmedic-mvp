@@ -31,8 +31,9 @@ Rules that are not broken:
 ## Visibility contract
 
 The student API never sends `interpretacion_dato`, `rol_problema`, `tema_codigo`, `objetivo`,
-`titulo_interno`, or `notas`, and sends `es_correcta` only after answering, respecting
-`mision.feedback_aprendizaje` («Tras confirmar» vs «Al finalizar»). `ContenidoRepository.Resolucion` is the
+`titulo_interno`, or `notas`, and sends `es_correcta` only after answering. Feedback is always immediate:
+`model.PoliticaDeFeedbackEfectiva` («Tras confirmar») applies to every mission and the Excel column
+`mision.feedback_aprendizaje` is imported but decides nothing (D-34). `ContenidoRepository.Resolucion` is the
 only query that reads `es_correcta`. `cmd/api/contrato_test.go` plays all missions and fails if anything
 private leaks; keep it green.
 
@@ -59,9 +60,12 @@ Environment: `DATABASE_URL`, `PUERTO`, `ENTORNO` (demo | prod), `ORIGENES_CORS`,
 ## Test
 
 ```bash
-TEST_DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable" go test ./...
+go test ./...
 ```
 
-Without `TEST_DATABASE_URL`, DB tests are skipped (engine and importer tests still run). Each DB test uses
-its own schema (`internal/pruebas`). Tests are table-driven; engine tests carry hand-computed values in
+DB tests use their own database, `oddysmedic_test` (created automatically in the demo Postgres, D-37), and
+refuse any `TEST_DATABASE_URL` whose database name does not end in `_test`, so tests never touch the demo
+data. If no Postgres is reachable they are skipped (engine and importer tests still run). Each DB test uses
+its own schema (`internal/pruebas`). `scripts/reiniciar_progreso.sh` (at `MVP/`) wipes student progress from
+the demo database and restores every variant's initial difficulty. Tests are table-driven; engine tests carry hand-computed values in
 comments. After changing the API, update `docs/openapi.yaml` and run `pnpm generar:api` in the front.
