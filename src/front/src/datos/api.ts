@@ -140,6 +140,12 @@ export class ApiDataSource implements FuenteDeDatos {
     );
   }
 
+  completarTutorial() {
+    return this.comoAlumno(async () => {
+      await desenvolver(this.cliente.POST("/api/tutorial/completar"));
+    });
+  }
+
   siguienteCaso() {
     return this.comoAlumno(() => desenvolver(this.cliente.GET("/api/siguiente-caso")));
   }

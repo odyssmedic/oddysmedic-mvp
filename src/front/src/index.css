@@ -566,6 +566,9 @@ article.specialty-card .portrait {
   padding: 32px 0 96px;
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  /* La columna derecha (dos tarjetas) suele ser más alta que la misión recomendada: el espacio que
+     sobra lo absorbe la última fila, no la del medio, para que «Misiones recientes» no quede lejos. */
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 24px 48px;
   align-items: start;
 }
@@ -3773,6 +3776,7 @@ button.remember-head {
   }
   .student-main {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
   .student-main > .next-case-card,
   .student-main > .recent-cases,
@@ -5195,12 +5199,28 @@ button.button-link:disabled {
 /* Administración: carga del banco (pages/admin/CargaPage.tsx)                                  */
 /* Rojo = impide cargar, ámbar = aviso, aguamarina oscura = todo bien.                          */
 /* ------------------------------------------------------------------------------------------ */
-.carga-main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; display: grid; gap: 24px; }
+.carga-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  display: grid;
+  gap: 24px;
+}
 /* Un hijo de grid no se encoge por debajo de su contenido: sin esto, la tabla ancha del historial
    ensanchaba toda la página en el celular (el scroll horizontal debe quedar dentro de la tabla). */
-.carga-main > * { min-width: 0; }
-.carga-seccion { color: #5d5b7a; font-size: 15px; font-weight: 700; }
-.carga-paso h2, .carga-historial h2 { margin: 0 0 16px; font-size: 20px; }
+.carga-main > * {
+  min-width: 0;
+}
+.carga-seccion {
+  color: #5d5b7a;
+  font-size: 15px;
+  font-weight: 700;
+}
+.carga-paso h2,
+.carga-historial h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
 .carga-zona {
   display: flex;
   flex-wrap: wrap;
@@ -5211,14 +5231,41 @@ button.button-link:disabled {
   border: 2px dashed #c9c6e3;
   border-radius: 16px;
   background: #faf8f5;
-  transition: border-color 160ms var(--ease-out, ease-out), background-color 160ms var(--ease-out, ease-out);
+  transition:
+    border-color 160ms var(--ease-out, ease-out),
+    background-color 160ms var(--ease-out, ease-out);
 }
-.carga-zona.encima { border-color: #2e2a78; background: #f1f0fa; }
-.carga-zona.con-archivo { border-style: solid; border-color: #43d6be; background: #f2fcfa; }
-.carga-zona p { display: grid; gap: 4px; margin: 0; }
-.carga-zona p span { color: #5d5b7a; font-size: 14px; }
-.carga-entorno { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 20px 0 0; padding: 0; border: 0; }
-.carga-entorno legend { margin-bottom: 8px; color: #1a1840; font-weight: 700; }
+.carga-zona.encima {
+  border-color: #2e2a78;
+  background: #f1f0fa;
+}
+.carga-zona.con-archivo {
+  border-style: solid;
+  border-color: #43d6be;
+  background: #f2fcfa;
+}
+.carga-zona p {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.carga-zona p span {
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.carga-entorno {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.carga-entorno legend {
+  margin-bottom: 8px;
+  color: #1a1840;
+  font-weight: 700;
+}
 .carga-entorno label {
   display: flex;
   gap: 12px;
@@ -5228,66 +5275,216 @@ button.button-link:disabled {
   border-radius: 12px;
   cursor: pointer;
 }
-.carga-entorno label.active { border-color: #2e2a78; box-shadow: 0 0 0 1px #2e2a78; }
-.carga-entorno label span { display: grid; gap: 2px; }
-.carga-entorno small { color: #5d5b7a; font-size: 14px; }
-.carga-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 20px; }
-.carga-nota { color: #5d5b7a; font-size: 14px; }
-.carga-veredicto { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; }
-.carga-veredicto.bien { background: #f2fcfa; color: #0f6b5c; }
-.carga-veredicto.mal { background: #fdf3f2; color: #8c2a22; }
-.carga-cifras { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 20px; padding: 0; list-style: none; }
-.carga-cifras li.bloquea strong { color: #c2392f; }
-.carga-cifras li.aviso strong { color: #9a5b00; }
-.carga-cifras strong { font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; font-variant-numeric: tabular-nums; }
-.carga-reporte h3, .carga-resumen h3 { margin: 16px 0 8px; font-size: 17px; }
-.carga-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.carga-filtros label { color: #1a1840; font-size: 14px; font-weight: 700; }
-.carga-filtros select { min-height: 40px; padding: 6px 10px; border: 1px solid #e3e1f0; border-radius: 10px; background: #fff; color: #1a1840; font: inherit; font-size: 14px; }
-.carga-filtros .carga-casilla { display: flex; align-items: center; gap: 6px; font-weight: 400; }
-.carga-contador { margin: 8px 0; color: #5d5b7a; font-size: 14px; }
-.carga-tabla-envoltura { overflow-x: auto; border: 1px solid #e3e1f0; border-radius: 12px; }
-.carga-tabla { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.carga-tabla th, .carga-tabla td { padding: 10px 12px; border-bottom: 1px solid #efedf7; text-align: left; vertical-align: top; }
-.carga-tabla thead th { position: sticky; top: 0; background: #f6f5fb; color: #5d5b7a; font-size: 13px; }
-.carga-tabla tbody th { font-weight: 700; }
-.carga-tabla tr.bloquea { background: #fdf6f5; }
-.carga-tabla tr.aviso { background: #fffaf0; }
-.carga-etiqueta, .carga-estado { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.carga-etiqueta.bloquea, .carga-estado.bloquea { background: #f8dcd9; color: #8c2a22; }
-.carga-etiqueta.aviso { background: #fbe9c8; color: #7a4800; }
-.carga-estado.bien { background: #d8f5ef; color: #0f6b5c; }
-.carga-estado.falla { background: #e9e7f2; color: #5d5b7a; }
-.carga-dialogo { max-width: 480px; padding: 24px; border: 1px solid #e3e1f0; border-radius: 16px; color: #1a1840; }
-.carga-dialogo::backdrop { background: rgba(26, 24, 64, 0.35); }
-.carga-dialogo h2 { margin: 0 0 8px; font-size: 20px; }
+.carga-entorno label.active {
+  border-color: #2e2a78;
+  box-shadow: 0 0 0 1px #2e2a78;
+}
+.carga-entorno label span {
+  display: grid;
+  gap: 2px;
+}
+.carga-entorno small {
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.carga-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+.carga-nota {
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.carga-veredicto {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+}
+.carga-veredicto.bien {
+  background: #f2fcfa;
+  color: #0f6b5c;
+}
+.carga-veredicto.mal {
+  background: #fdf3f2;
+  color: #8c2a22;
+}
+.carga-cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.carga-cifras li.bloquea strong {
+  color: #c2392f;
+}
+.carga-cifras li.aviso strong {
+  color: #9a5b00;
+}
+.carga-cifras strong {
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.carga-reporte h3,
+.carga-resumen h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+}
+.carga-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.carga-filtros label {
+  color: #1a1840;
+  font-size: 14px;
+  font-weight: 700;
+}
+.carga-filtros select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #e3e1f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1a1840;
+  font: inherit;
+  font-size: 14px;
+}
+.carga-filtros .carga-casilla {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+}
+.carga-contador {
+  margin: 8px 0;
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.carga-tabla-envoltura {
+  overflow-x: auto;
+  border: 1px solid #e3e1f0;
+  border-radius: 12px;
+}
+.carga-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.carga-tabla th,
+.carga-tabla td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #efedf7;
+  text-align: left;
+  vertical-align: top;
+}
+.carga-tabla thead th {
+  position: sticky;
+  top: 0;
+  background: #f6f5fb;
+  color: #5d5b7a;
+  font-size: 13px;
+}
+.carga-tabla tbody th {
+  font-weight: 700;
+}
+.carga-tabla tr.bloquea {
+  background: #fdf6f5;
+}
+.carga-tabla tr.aviso {
+  background: #fffaf0;
+}
+.carga-etiqueta,
+.carga-estado {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.carga-etiqueta.bloquea,
+.carga-estado.bloquea {
+  background: #f8dcd9;
+  color: #8c2a22;
+}
+.carga-etiqueta.aviso {
+  background: #fbe9c8;
+  color: #7a4800;
+}
+.carga-estado.bien {
+  background: #d8f5ef;
+  color: #0f6b5c;
+}
+.carga-estado.falla {
+  background: #e9e7f2;
+  color: #5d5b7a;
+}
+.carga-dialogo {
+  max-width: 480px;
+  padding: 24px;
+  border: 1px solid #e3e1f0;
+  border-radius: 16px;
+  color: #1a1840;
+}
+.carga-dialogo::backdrop {
+  background: rgba(26, 24, 64, 0.35);
+}
+.carga-dialogo h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
 
 /* Tabletas y celulares: con 4 paradas y nombres largos («Selección de prueba», «Siguiente
    conducta») una sola línea no cabe y los nombres se pisan. El nombre se parte en dos líneas
    centradas bajo su punto. */
 @media (max-width: 900px) {
-  .play-track { padding-bottom: 44px; }
+  .play-track {
+    padding-bottom: 44px;
+  }
   .play-stop-label {
     width: 120px;
     line-height: 1.2;
     text-align: center;
     white-space: normal;
   }
-  .play-lead + .play-stop .play-stop-label { text-align: left; }
-  .play-stop:last-child .play-stop-label { text-align: right; }
+  .play-lead + .play-stop .play-stop-label {
+    text-align: left;
+  }
+  .play-stop:last-child .play-stop-label {
+    text-align: right;
+  }
 }
 
 /* Celulares angostos: la ruta de paradas se aprieta para que los nombres («Tratamiento»,
    «Seguimiento») no se pisen entre sí. */
 @media (max-width: 420px) {
-  .play-route { gap: 12px; }
-  .play-lead { flex-basis: 24px; }
-  .play-stop-label { width: 76px; font-size: 11px; }
+  .play-route {
+    gap: 12px;
+  }
+  .play-lead {
+    flex-basis: 24px;
+  }
+  .play-stop-label {
+    width: 76px;
+    font-size: 11px;
+  }
 }
 
 /* El sello «Misión cumplida» no debe tapar el nombre de la última parada en celulares angostos. */
 @media (max-width: 420px) {
-  .case-stamp { width: 84px; height: 84px; margin: 40px 0 0 -8px; }
+  .case-stamp {
+    width: 84px;
+    height: 84px;
+    margin: 40px 0 0 -8px;
+  }
 }
 
 /* Corrección en pantallas chicas: «Por qué no» pasa DEBAJO del texto de la opción. Al lado, le
@@ -5410,5 +5607,207 @@ button.button-link:disabled {
   }
   .entrada-opcion {
     padding: 24px;
+  }
+}
+
+/* ---- Tarea 3: diagnóstico de inicio, continuación, perla, refuerzo y tutorial ---- */
+.level-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid #e3e1f0;
+  border-radius: 999px;
+  background: #f1f0fa;
+  color: #2e2a78;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.level-pill .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.continuation-note {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #e3e1f0;
+  border-radius: 12px;
+  background: #f1f0fa;
+  color: #1a1840;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.continuation-note p {
+  margin: 0;
+}
+.continuation-note a {
+  color: #2e2a78;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.patient-card .continuation-note {
+  margin-top: 14px;
+}
+
+.pearl-card {
+  margin-top: 14px;
+  overflow: hidden;
+  border: 1px solid #e3e1f0;
+  border-radius: 14px;
+  background: #f1f0fa;
+}
+.pearl-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 0;
+  color: #2e2a78;
+  font-size: 16px;
+}
+.pearl-body {
+  padding: 8px 16px 14px;
+}
+.pearl-body h3 {
+  margin: 0 0 4px;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.pearl-body p {
+  margin: 0;
+  color: #1a1840;
+  font-family: var(--story);
+  font-size: 19px;
+  line-height: 1.4;
+}
+.result-pearls {
+  display: grid;
+  gap: 0;
+}
+.result-pearls .pearl-card:first-of-type {
+  margin-top: 0;
+}
+
+.play-grid.single {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.refuerzo-tag {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #f1f0fa;
+  color: #2e2a78;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.tutorial-focus {
+  position: relative;
+  z-index: 5;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 3px #faf8f5,
+    0 0 0 6px #2e2a78;
+}
+.tutorial-card {
+  position: fixed;
+  z-index: 30;
+  right: 24px;
+  bottom: 24px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 18px 20px 16px;
+  border: 1px solid #2e2a78;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 18px 44px rgba(26, 24, 64, 0.22);
+}
+.tutorial-card h2 {
+  margin: 0 0 6px;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.tutorial-card p {
+  margin: 0;
+  color: #1a1840;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.tutorial-card .tutorial-count {
+  margin-bottom: 4px;
+  color: #5d5b7a;
+  font-size: 14px;
+  font-weight: 700;
+}
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.tutorial-skip {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #5d5b7a;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tutorial-next {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid #2e2a78;
+  border-radius: 12px;
+  background: #2e2a78;
+  color: white;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+body.tutorial-activo .play-main {
+  padding-bottom: 280px;
+}
+.tutorial-card.izquierda {
+  right: auto;
+  left: 24px;
+}
+@media (max-width: 620px) {
+  .tutorial-card,
+  .tutorial-card.izquierda {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-card {
+    animation: tutorial-in 220ms var(--ease-out) both;
+  }
+}
+@keyframes tutorial-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }

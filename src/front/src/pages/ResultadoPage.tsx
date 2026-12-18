@@ -17,6 +17,7 @@ import {
   estadoDeMarca,
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
+import { PerlaClinica } from "../components/experiencia";
 import { ArrowRightIcon, CompetencyIcon } from "../components/icons";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
@@ -159,6 +160,11 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
     : 0;
   // La sesión es real (no un caso del historial de ejemplo) si tiene preguntas que mostrar.
   const calificable = resultado.paradas.some(({ enunciado }) => enunciado);
+  // El refuerzo (preguntas tipo examen) se cuenta aparte: el resumen del caso no lo incluye.
+  const refuerzo = resultado.paradas.filter(({ tipo }) => tipo === "Refuerzo");
+  const refuerzoAcertado = refuerzo.filter(
+    ({ correccion }) => correccion.resultado === "Correcta",
+  ).length;
 
   return (
     <>
@@ -183,6 +189,12 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
             {pacienteConEdad(resultado.mision.paciente)}. Acertaste {resumen.correctas} de{" "}
             {resumen.total} decisiones.
           </p>
+          {refuerzo.length > 0 && (
+            <p className="result-no-idea">
+              Refuerzo: acertaste {refuerzoAcertado} de {refuerzo.length}{" "}
+              {refuerzo.length === 1 ? "pregunta tipo examen" : "preguntas tipo examen"}
+            </p>
+          )}
           {resumen.no_se > 0 && (
             <p className="result-no-idea">
               Respondiste «No sé» {resumen.no_se} {resumen.no_se === 1 ? "vez" : "veces"}
@@ -233,6 +245,13 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
               </ul>
             </section>
           )}
+          {resultado.perlas.length > 0 && (
+            <section aria-label="Perla clínica" className="result-pearls">
+              {resultado.perlas.map((perla) => (
+                <PerlaClinica key={perla.codigo} perla={perla} />
+              ))}
+            </section>
+          )}
           <section className="stops-summary-card card">
             <h2>Qué pasó en cada parada</h2>
             {resultado.paradas.map((parada) => {
@@ -241,7 +260,11 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
               return (
                 <div className="stop-summary-row" key={parada.orden}>
                   <div>
-                    <strong>{parada.titulo}</strong>
+                    <strong>
+                      {parada.tipo === "Refuerzo"
+                        ? `Refuerzo · ${parada.enunciado}`
+                        : parada.titulo}
+                    </strong>
                     <span>{parada.respuesta_texto}</span>
                     {correcta && marca !== "Correcta" && (
                       <span className="stop-summary-correct">Correcta: {correcta.texto}</span>

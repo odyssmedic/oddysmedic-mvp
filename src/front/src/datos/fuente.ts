@@ -31,6 +31,9 @@ export type Correccion = Esquemas["Correccion"];
 export type Resultado = Esquemas["Resultado"];
 export type FeedbackDeSesion = Esquemas["FeedbackDeSesion"];
 export type SiguienteCaso = Esquemas["SiguienteCaso"];
+export type EtapaDeDiagnostico = Esquemas["EtapaDeDiagnostico"];
+export type Perla = Esquemas["Perla"];
+export type ParadaDeRuta = Esquemas["ParadaDeRuta"];
 export type Progreso = Esquemas["Progreso"];
 export type Competencia = Esquemas["Competencia"];
 export type Importacion = Esquemas["Importacion"];
@@ -96,6 +99,8 @@ export interface FuenteDeDatos {
   enviarIntento(sesionId: string, intento: EnviarIntento): Promise<Intento>;
   resultado(sesionId: string): Promise<Resultado>;
   calificar(sesionId: string, feedback: FeedbackDeSesion): Promise<FeedbackDeSesion>;
+  /** Marca como visto (o saltado) el tutorial de la primera misión; no vuelve a salir (D-46). */
+  completarTutorial(): Promise<void>;
 
   // Progreso
   siguienteCaso(): Promise<SiguienteCaso>;

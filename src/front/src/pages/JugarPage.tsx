@@ -28,10 +28,19 @@ import {
   StopMark,
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
+import { PerlaClinica, TutorialDeMision } from "../components/experiencia";
 import { ArrowRightIcon, ClockIcon, EyeIcon } from "../components/icons";
 import { FocusTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Correccion, Dato, Intento, Paciente, Parada, Sesion } from "../datos/fuente";
+import type {
+  Correccion,
+  Dato,
+  Intento,
+  Paciente,
+  Parada,
+  ParadaDeRuta,
+  Sesion,
+} from "../datos/fuente";
 import { useAccion, useConsulta } from "../hooks/useConsulta";
 import { formatDuration, nombreDePaciente } from "../utilidades/formato";
 
@@ -115,24 +124,27 @@ type Avance = Record<number, string | undefined>;
 
 /** La ruta de paradas con su marca. Sin corrección todavía, la parada respondida queda sin marca. */
 function PlayRoute({
-  sesion,
+  ruta,
   actual,
   avance,
   timer,
 }: {
-  sesion: Sesion;
+  ruta: ParadaDeRuta[];
   actual: number;
   avance: Avance;
   timer: ReactNode;
 }) {
-  const total = sesion.paradas.length;
+  const total = ruta.length;
+  // Las paradas de refuerzo (preguntas tipo examen) siguen a las del caso y se cuentan aparte.
+  const deCaso = ruta.filter((parada) => parada.tipo === "Caso").length;
+  const esRefuerzo = ruta.find((parada) => parada.orden === actual)?.tipo === "Refuerzo";
   return (
     <div className="play-route">
       <div className="play-track">
         <div className="play-lead">
           {actual === 1 ? <Heartbeat key={actual} /> : <span className="play-lead-line" />}
         </div>
-        {sesion.paradas.map((parada, index) => {
+        {ruta.map((parada, index) => {
           const respondida = parada.orden in avance;
           const marca = avance[parada.orden];
           return (
@@ -157,7 +169,9 @@ function PlayRoute({
       </div>
       <div className="play-meta">
         <strong className="stop-count">
-          Parada {actual} de {total}
+          {esRefuerzo
+            ? `Refuerzo ${actual - deCaso} de ${total - deCaso}`
+            : `Parada ${actual} de ${deCaso}`}
         </strong>
         {timer}
       </div>
@@ -357,12 +371,17 @@ function useSegundosOculta() {
 function ParadaEnJuego({
   sesion,
   parada,
+  tutorial,
+  alTerminarTutorial,
   alResponder,
   alSeguir,
 }: {
   sesion: Sesion;
   parada: Parada;
-  alResponder: (orden: number, resultado: string | undefined) => void;
+  /** El tutorial se muestra en la primera parada de la primera misión del alumno. */
+  tutorial: boolean;
+  alTerminarTutorial: () => void;
+  alResponder: (orden: number, intento: Intento) => void;
   alSeguir: (orden: number) => void;
 }) {
   const fuente = useFuente();
@@ -380,6 +399,10 @@ function ParadaEnJuego({
 
   // Si la parada ya estaba respondida (por ejemplo, tras recargar), se muestra como tal.
   const answered = enviado !== null || parada.respondida;
+  // Una parada de refuerzo es una pregunta tipo examen: sin paciente ni datos (D-45).
+  const esRefuerzo = parada.tipo === "Refuerzo";
+  const paradasDeCaso = sesion.paradas.filter(({ tipo }) => tipo === "Caso").length;
+  const siguiente = enviado?.siguiente_orden ?? parada.orden + 1;
   const correccion: Correccion | undefined = enviado?.correccion ?? parada.correccion;
   const finalizada = enviado ? enviado.sesion_finalizada : parada.orden === parada.total;
   const elegida = correccion?.opciones.find(({ elegida: e }) => e)?.id ?? selected;
@@ -416,7 +439,7 @@ function ParadaEnJuego({
     });
     if (resultado) {
       setEnviado(resultado);
-      alResponder(parada.orden, resultado.correccion?.resultado);
+      alResponder(parada.orden, resultado);
     }
   }
 
@@ -467,8 +490,13 @@ function ParadaEnJuego({
           : { clase: "neutral", texto: "Esta es la respuesta, con su porqué." };
 
   return (
-    <div className="play-grid">
+    <div className={`play-grid ${esRefuerzo ? "single" : ""}`}>
       <section className="question-area card" onKeyDown={handleShortcuts}>
+        {esRefuerzo && (
+          <p className="refuerzo-tag">
+            Refuerzo · una pregunta tipo examen para practicar lo que más te costó
+          </p>
+        )}
         <h1 id="question-title" ref={headingRef} tabIndex={-1}>
           {parada.enunciado}
         </h1>
@@ -614,7 +642,10 @@ function ParadaEnJuego({
         {answered && (
           <>
             {correccion?.explicacion && (
-              <section aria-labelledby="question-explanation-title" className="question-explanation reveal">
+              <section
+                aria-labelledby="question-explanation-title"
+                className="question-explanation reveal"
+              >
                 <strong id="question-explanation-title">Explicación</strong>
                 <p>{correccion.explicacion}</p>
               </section>
@@ -622,6 +653,7 @@ function ParadaEnJuego({
             {correccion?.para_recordar && (
               <RememberCard className="reveal" collapsible reminder={correccion.para_recordar} />
             )}
+            {correccion?.perla && <PerlaClinica className="reveal" perla={correccion.perla} />}
             <div className="answer-next">
               {correccion?.competencia && (
                 <div className="level-adjustment reveal">
@@ -643,18 +675,21 @@ function ParadaEnJuego({
               ) : (
                 <button
                   className="next-stop-button"
-                  onClick={() => alSeguir(parada.orden + 1)}
+                  onClick={() => alSeguir(siguiente)}
                   ref={nextActionRef}
                   type="button"
                 >
-                  Ir a la parada {parada.orden + 1}
+                  {siguiente > paradasDeCaso ? "Ir al refuerzo" : `Ir a la parada ${siguiente}`}
                 </button>
               )}
             </div>
           </>
         )}
+        {tutorial && !answered && <TutorialDeMision alTerminar={alTerminarTutorial} />}
       </section>
-      <KnowledgePanel key={parada.orden} paciente={sesion.mision.paciente} parada={parada} />
+      {!esRefuerzo && (
+        <KnowledgePanel key={parada.orden} paciente={sesion.mision.paciente} parada={parada} />
+      )}
     </div>
   );
 }
@@ -663,20 +698,41 @@ function ParadaEnJuego({
 function MisionEnJuego({ sesion }: { sesion: Sesion }) {
   const fuente = useFuente();
   const [orden, setOrden] = useState(sesion.parada_actual || sesion.paradas.length);
+  // La ruta crece si el alumno falla algo: el servidor agrega las paradas de refuerzo al final.
+  const [ruta, setRuta] = useState<ParadaDeRuta[]>(sesion.paradas);
   const [avance, setAvance] = useState<Avance>(() =>
     Object.fromEntries(
       sesion.paradas.filter((p) => p.estado === "respondida").map((p) => [p.orden, p.resultado]),
     ),
   );
+  const [tutorial, setTutorial] = useState(sesion.tutorial_pendiente);
   const parada = useConsulta(() => fuente.parada(sesion.id, orden), [fuente, sesion.id, orden]);
-  const terminada = Object.keys(avance).length === sesion.paradas.length;
+  const terminada = Object.keys(avance).length === ruta.length;
+
+  /** El tutorial se apaga para siempre en el servidor; si falla el aviso, se oculta igual. */
+  function terminarTutorial() {
+    setTutorial(false);
+    void fuente.completarTutorial().catch(() => undefined);
+  }
+
+  /** Guarda la marca y, si el servidor abrió paradas nuevas (refuerzo), vuelve a leer la ruta. */
+  async function alResponder(respondida: number, intento: Intento) {
+    setAvance((actual) => ({ ...actual, [respondida]: intento.correccion?.resultado }));
+    if (intento.siguiente_orden && intento.siguiente_orden > ruta.length) {
+      try {
+        setRuta((await fuente.sesion(sesion.id)).paradas);
+      } catch {
+        // sin la ruta nueva, la parada se abre igual al seguir; solo faltaría su marca
+      }
+    }
+  }
 
   return (
     <>
       <PlayRoute
         actual={orden}
         avance={avance}
-        sesion={sesion}
+        ruta={ruta}
         timer={
           <PlayTimer
             desde={Date.parse(sesion.inicio)}
@@ -688,13 +744,13 @@ function MisionEnJuego({ sesion }: { sesion: Sesion }) {
       <Consulta consulta={parada} textoCargando="Preparando la parada…">
         {(datos) => (
           <ParadaEnJuego
-            alResponder={(respondida, resultado) =>
-              setAvance((actual) => ({ ...actual, [respondida]: resultado }))
-            }
+            alResponder={(respondida, intento) => void alResponder(respondida, intento)}
             alSeguir={setOrden}
+            alTerminarTutorial={terminarTutorial}
             key={datos.orden}
             parada={datos}
-            sesion={sesion}
+            sesion={{ ...sesion, paradas: ruta }}
+            tutorial={tutorial && datos.orden === 1}
           />
         )}
       </Consulta>

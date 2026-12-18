@@ -15,11 +15,12 @@ import {
   estadoDeMarca,
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga, Vacio } from "../components/EstadoDeCarga";
+import { AvisoDeContinuacion, IndicadorDeDiagnostico } from "../components/experiencia";
 import { ArrowRightIcon, ClockIcon } from "../components/icons";
 import { useReinicio } from "../components/reinicio";
 import { LoggedTopbar, useAlumno } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Progreso, SiguienteCaso } from "../datos/fuente";
+import type { Competencia, Progreso, SiguienteCaso } from "../datos/fuente";
 import { RUTA_MUNDOS } from "../datos/islas";
 import { useConsulta } from "../hooks/useConsulta";
 import { rutaDelTerritorioDe } from "./ExplorarPages";
@@ -27,6 +28,25 @@ import { formatDuration, formatRelativeDay, pacienteConEdad } from "../utilidade
 
 const COMPETENCIAS_EN_INICIO = 4;
 const CASOS_RECIENTES = 3;
+
+/**
+ * Ordena «Tus competencias» para el inicio: primero la del refuerzo que se recomienda (si hay), luego
+ * las de menor nivel CON evidencia suficiente y, al final, las que aún no tienen evidencia (las que
+ * ya tienen alguna respuesta antes que las que no tienen ninguna). Dentro de cada grupo, estable.
+ */
+export function ordenarCompetencias(
+  competencias: Competencia[],
+  codigoDelRefuerzo?: string,
+): Competencia[] {
+  const grupo = (competencia: Competencia) =>
+    competencia.codigo === codigoDelRefuerzo ? 0 : competencia.tiene_evidencia ? 1 : 2;
+  return [...competencias].sort((a, b) => {
+    if (grupo(a) !== grupo(b)) return grupo(a) - grupo(b);
+    if (grupo(a) === 1) return a.nivel - b.nivel;
+    if (grupo(a) === 2) return Number(b.respuestas > 0) - Number(a.respuestas > 0);
+    return 0;
+  });
+}
 
 /** «Tu siguiente misión»: la recomendación del motor, con su porqué. */
 function NextCaseCard({ siguiente }: { siguiente: SiguienteCaso }) {
@@ -47,6 +67,7 @@ function NextCaseCard({ siguiente }: { siguiente: SiguienteCaso }) {
         <span className="next-case-label">Tu siguiente misión</span>
         <h2>{mision.titulo_publico}</h2>
         <p>{detalle.join(". ")}.</p>
+        <AvisoDeContinuacion mision={mision} />
         <MiniRoute />
         {mision.paradas > 0 ? (
           <Link className="button-link next-case-button" to={`/mision/${mision.id}`}>
@@ -223,6 +244,9 @@ export function StudentHome() {
               ? "Perfil vacío: tus respuestas arrancan el motor desde cero."
               : "Sigue donde lo dejaste."}
           </p>
+          {siguiente.estado === "listo" && siguiente.datos.diagnostico && (
+            <IndicadorDeDiagnostico etapa={siguiente.datos.diagnostico} />
+          )}
           {/* Solo el perfil vacío de la demo: borra SU progreso y vuelve a empezar. */}
           {puedeReiniciar && reiniciar && (
             <button
@@ -247,10 +271,15 @@ export function StudentHome() {
         <div className="student-side">
           <Consulta consulta={progreso}>
             {(datos) => {
-              // Primero las que tienen respuestas; dentro de eso, el orden del banco.
-              const destacadas = [...datos.competencias]
-                .sort((a, b) => Number(b.respuestas > 0) - Number(a.respuestas > 0))
-                .slice(0, COMPETENCIAS_EN_INICIO);
+              // El refuerzo recomendado primero (si el motor propone uno); luego, por nivel.
+              const refuerzo =
+                siguiente.estado === "listo" && siguiente.datos.regla === "error_repetido"
+                  ? siguiente.datos.competencia
+                  : undefined;
+              const destacadas = ordenarCompetencias(datos.competencias, refuerzo).slice(
+                0,
+                COMPETENCIAS_EN_INICIO,
+              );
               return (
                 <>
                   <aside className="competencies-card card">

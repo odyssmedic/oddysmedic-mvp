@@ -28,7 +28,7 @@ export type AlumnoListo = {
 };
 
 /** Hace una petición a la API como el alumno y devuelve el JSON. */
-async function api<T>(
+export async function api<T>(
   request: APIRequestContext,
   metodo: "GET" | "POST",
   ruta: string,
@@ -43,6 +43,8 @@ async function api<T>(
   if (!respuesta.ok()) {
     throw new Error(`${metodo} ${ruta} respondió ${respuesta.status()}: ${await respuesta.text()}`);
   }
+  // Un 204 (por ejemplo, completar el tutorial) no trae cuerpo.
+  if (respuesta.status() === 204) return undefined as T;
   return (await respuesta.json()) as T;
 }
 
@@ -69,20 +71,7 @@ export async function prepararAlumno(page: Page, request: APIRequestContext): Pr
     estudiante,
     { mision_id: elena.id },
   );
-  for (let orden = 1; orden <= terminada.paradas.length; orden++) {
-    const parada = await api<{ opciones: Array<{ id: string }> }>(
-      request,
-      "GET",
-      `/api/sesiones/${terminada.id}/paradas/${orden}`,
-      estudiante,
-    );
-    await api(request, "POST", `/api/sesiones/${terminada.id}/intentos`, estudiante, {
-      orden,
-      tipo_respuesta: "Opción",
-      opcion_id: parada.opciones[0].id,
-      confianza: "Algo",
-    });
-  }
+  await responderTodas(request, estudiante, terminada.id, terminada.paradas.length, 0);
 
   // Sesión con la parada 1 respondida: en una misión «Tras confirmar» se ve la corrección.
   const corregida = await api<{ id: string }>(request, "POST", "/api/sesiones", estudiante, {
@@ -161,8 +150,10 @@ export async function nuevaSesionDeElena(
 /** Una misión de la lista del territorio, con el paciente que la protagoniza. */
 export type MisionDeLista = {
   id: string;
+  codigo: string;
   titulo_publico: string;
   paciente: { alias: string; edad?: number; sexo?: string };
+  continuacion?: { anterior_id?: string; anterior_titulo?: string; anterior_completada: boolean };
 };
 
 /** Crea un alumno nuevo y se lo entrega al navegador (llamar ANTES del primer `page.goto`). */
@@ -210,22 +201,52 @@ export async function jugarMision(
     estudiante,
     { mision_id: misionId },
   );
-  const hasta = Math.min(sesion.paradas.length, paradasAResponder);
-  for (let orden = 1; orden <= hasta; orden++) {
+  await responderTodas(
+    request,
+    estudiante,
+    sesion.id,
+    Math.min(sesion.paradas.length, paradasAResponder),
+    indiceDeOpcion,
+    paradasAResponder >= sesion.paradas.length,
+  );
+  return sesion.id;
+}
+
+/**
+ * Responde las primeras `hasta` paradas de una sesión con la opción de ese número. Si se pide
+ * terminarla y el servidor abre paradas de refuerzo (preguntas tipo examen, D-45), también las
+ * responde: la sesión solo termina al responder la última.
+ */
+export async function responderTodas(
+  request: APIRequestContext,
+  estudiante: string,
+  sesionId: string,
+  hasta: number,
+  indiceDeOpcion = 0,
+  terminar = true,
+): Promise<void> {
+  let limite = hasta;
+  for (let orden = 1; orden <= limite; orden++) {
     const parada = await api<{ opciones: Array<{ id: string }> }>(
       request,
       "GET",
-      `/api/sesiones/${sesion.id}/paradas/${orden}`,
+      `/api/sesiones/${sesionId}/paradas/${orden}`,
       estudiante,
     );
-    await api(request, "POST", `/api/sesiones/${sesion.id}/intentos`, estudiante, {
-      orden,
-      tipo_respuesta: "Opción",
-      opcion_id: parada.opciones[indiceDeOpcion % parada.opciones.length].id,
-      confianza: "Algo",
-    });
+    const respuesta = await api<{ siguiente_orden?: number }>(
+      request,
+      "POST",
+      `/api/sesiones/${sesionId}/intentos`,
+      estudiante,
+      {
+        orden,
+        tipo_respuesta: "Opción",
+        opcion_id: parada.opciones[indiceDeOpcion % parada.opciones.length].id,
+        confianza: "Algo",
+      },
+    );
+    if (terminar && respuesta.siguiente_orden) limite = Math.max(limite, respuesta.siguiente_orden);
   }
-  return sesion.id;
 }
 
 /** Abre una sesión nueva de una misión sin responder nada. */
@@ -238,4 +259,57 @@ export async function abrirSesion(
     mision_id: misionId,
   });
   return sesion.id;
+}
+
+/** Las misiones visibles de Endocrinología para un alumno. */
+export async function misiones(
+  request: APIRequestContext,
+  estudiante: string,
+): Promise<MisionDeLista[]> {
+  const lista = await api<{ misiones: MisionDeLista[] }>(
+    request,
+    "GET",
+    "/api/territorios/TER-ENDO/misiones",
+    estudiante,
+  );
+  return lista.misiones;
+}
+
+/**
+ * Busca, con alumnos desechables, una misión en la que responder siempre con la opción 2 deja al
+ * menos un fallo cuya competencia tiene preguntas tipo examen (así el refuerzo aparece).
+ */
+export async function misionConRefuerzo(request: APIRequestContext): Promise<MisionDeLista> {
+  for (const candidata of ["MIS-0017", "MIS-0005", "MIS-0006", "MIS-0012", "MIS-0016"]) {
+    const { id: estudiante } = await api<{ id: string }>(request, "POST", "/api/estudiantes");
+    await api(request, "POST", "/api/tutorial/completar", estudiante);
+    const mision = (await misiones(request, estudiante)).find(({ codigo }) => codigo === candidata);
+    if (!mision) continue;
+    const sesion = await api<{ id: string; paradas: unknown[] }>(
+      request,
+      "POST",
+      "/api/sesiones",
+      estudiante,
+      { mision_id: mision.id },
+    );
+    let abrioRefuerzo = false;
+    for (let orden = 1; orden <= sesion.paradas.length; orden++) {
+      const parada = await api<{ opciones: Array<{ id: string }> }>(
+        request,
+        "GET",
+        `/api/sesiones/${sesion.id}/paradas/${orden}`,
+        estudiante,
+      );
+      const respuesta = await api<{ siguiente_orden?: number }>(
+        request,
+        "POST",
+        `/api/sesiones/${sesion.id}/intentos`,
+        estudiante,
+        { orden, tipo_respuesta: "Opción", opcion_id: parada.opciones[1].id, confianza: "Algo" },
+      );
+      if ((respuesta.siguiente_orden ?? 0) > sesion.paradas.length) abrioRefuerzo = true;
+    }
+    if (abrioRefuerzo) return mision;
+  }
+  throw new Error("Ninguna misión candidata abre un refuerzo: ¿está cargado el banco de examen?");
 }

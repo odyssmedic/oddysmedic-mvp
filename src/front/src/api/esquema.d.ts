@@ -289,6 +289,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/tutorial/completar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Marca como visto el tutorial de la primera misión
+     * @description Lo llaman «Omitir» y «Terminar». Se guarda en el estudiante (no en el navegador), así que no vuelve a salir; «Reiniciar este perfil» lo vuelve a activar (D-46).
+     */
+    post: operations["completarTutorial"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/siguiente-caso": {
     parameters: {
       query?: never;
@@ -448,6 +468,13 @@ export interface components {
      * @enum {string}
      */
     Marca: "Correcta" | "Incorrecta" | "No sé" | "Omisión";
+    /** @description La misión continúa la historia de un caso (antes hay otra misión del mismo caso). No impide empezarla. Una continuación nunca se recomienda si el alumno no completó una misión anterior de esa historia (D-43). */
+    Continuacion: {
+      /** Format: uuid */
+      anterior_id?: string;
+      anterior_titulo?: string;
+      anterior_completada: boolean;
+    };
     Mision: {
       /** Format: uuid */
       id: string;
@@ -465,6 +492,7 @@ export interface components {
       marcas: components["schemas"]["Marca"][];
       territorio: components["schemas"]["Referencia"];
       mundo: components["schemas"]["Referencia"];
+      continuacion?: components["schemas"]["Continuacion"];
     };
     Misiones: {
       territorio: components["schemas"]["Referencia"];
@@ -473,6 +501,11 @@ export interface components {
     };
     ParadaDeRuta: {
       orden: number;
+      /**
+       * @description Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45).
+       * @enum {string}
+       */
+      tipo: "Caso" | "Refuerzo";
       /** @description Tipo de decisión: Diagnóstico, Tratamiento… */
       titulo: string;
       /** @enum {string} */
@@ -502,7 +535,15 @@ export interface components {
       antes: components["schemas"]["Competencia"];
       despues: components["schemas"]["Competencia"];
     };
+    /** @description El alumno está en sus primeras misiones, que sirven para conocer su nivel (D-44). La interfaz lo muestra como «Conociendo tu nivel · misión 2 de 5»; nunca dice «examen» ni «evaluación». */
+    EtapaDeDiagnostico: {
+      /** @description Misiones completadas + 1 */
+      mision_actual: number;
+      /** @description Duración del diagnóstico (DIAGNOSTICO_MISIONES) */
+      total: number;
+    };
     MisionDetalle: {
+      diagnostico?: components["schemas"]["EtapaDeDiagnostico"];
       mision: components["schemas"]["Mision"];
       paradas: components["schemas"]["ParadaDeRuta"][];
       competencias: components["schemas"]["Competencia"][];
@@ -525,6 +566,9 @@ export interface components {
       parada_actual: number;
       /** Format: date-time */
       inicio: string;
+      diagnostico?: components["schemas"]["EtapaDeDiagnostico"];
+      /** @description Es la primera misión del alumno y aún no vio u omitió el tutorial */
+      tutorial_pendiente: boolean;
     };
     /** @description Una alternativa antes de responder. No dice si es la correcta. */
     Opcion: {
@@ -569,7 +613,13 @@ export interface components {
       /** Format: uuid */
       sesion_id: string;
       orden: number;
+      /** @description Paradas de caso más las de refuerzo ya planificadas. */
       total: number;
+      /**
+       * @description Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45).
+       * @enum {string}
+       */
+      tipo: "Caso" | "Refuerzo";
       titulo: string;
       enunciado: string;
       paciente: components["schemas"]["Paciente"];
@@ -611,6 +661,14 @@ export interface components {
       /** @description Hipótesis de error del distractor elegido */
       error_probable?: string;
     };
+    /** @description Mensaje breve y memorable. Solo sale tras responder (dentro de la corrección, cuando el alumno falló y el error probable de su opción tiene una perla de uso automático «Tras error») o en el resultado de la misión («Fin de misión»). Nunca antes de responder (D-47). */
+    Perla: {
+      codigo: string;
+      titulo: string;
+      contenido: string;
+      /** @description El contenido no está validado: mostrar «Contenido sin validación médica». */
+      sin_validar: boolean;
+    };
     Correccion: {
       tipo_respuesta: components["schemas"]["TipoDeRespuesta"];
       /** @enum {string} */
@@ -621,6 +679,7 @@ export interface components {
       confianza: components["schemas"]["Confianza"];
       tiempo_s: number;
       competencia?: components["schemas"]["CambioDeCompetencia"];
+      perla?: components["schemas"]["Perla"];
     };
     Intento: {
       orden: number;
@@ -630,6 +689,11 @@ export interface components {
     };
     ParadaResuelta: {
       orden: number;
+      /**
+       * @description Caso = parada de la historia; Refuerzo = pregunta tipo examen al final (D-45).
+       * @enum {string}
+       */
+      tipo: "Caso" | "Refuerzo";
       titulo: string;
       enunciado: string;
       respuesta_texto: string;
@@ -656,15 +720,18 @@ export interface components {
       resumen: components["schemas"]["ResumenDeSesion"];
       paradas: components["schemas"]["ParadaResuelta"][];
       competencias: components["schemas"]["CambioDeCompetencia"][];
+      /** @description Perlas «Fin de misión» de las preguntas de la misión, sin duplicados. Vacía si no hay (no se muestra la tarjeta). */
+      perlas: components["schemas"]["Perla"][];
       feedback?: components["schemas"]["FeedbackDeSesion"];
     };
     SiguienteCaso: {
       mision: components["schemas"]["Mision"];
       motivo: string;
       /** @enum {string} */
-      regla: "error_repetido" | "cercana_a_tu_nivel";
+      regla: "diagnostico" | "error_repetido" | "cercana_a_tu_nivel";
       probabilidad: number;
       competencia?: string;
+      diagnostico?: components["schemas"]["EtapaDeDiagnostico"];
     };
     IntentoDeHistorial: {
       /** Format: uuid */
@@ -1190,6 +1257,25 @@ export interface operations {
       401: components["responses"]["SinEstudiante"];
       404: components["responses"]["NoEncontrado"];
       409: components["responses"]["Conflicto"];
+    };
+  };
+  completarTutorial: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tutorial marcado como visto */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["SinEstudiante"];
     };
   };
   siguienteCaso: {

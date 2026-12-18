@@ -226,6 +226,7 @@ export class MockDataSource implements FuenteDeDatos {
         mision: this.misionDTO(mision, estado, this.recomendar(estado)),
         paradas: paradas.map((parada) => ({
           orden: parada.orden,
+          tipo: "Caso" as const,
           titulo: parada.titulo,
           estado: "pendiente" as const,
         })),
@@ -294,6 +295,7 @@ export class MockDataSource implements FuenteDeDatos {
         sesion_id: sesion.id,
         orden,
         total: paradas.length,
+        tipo: "Caso" as const,
         titulo: parada.titulo,
         enunciado: parada.enunciado,
         paciente: {
@@ -411,6 +413,7 @@ export class MockDataSource implements FuenteDeDatos {
         else resumen.omitidas++;
         return {
           orden: parada.orden,
+          tipo: "Caso" as const,
           titulo: parada.titulo,
           enunciado: parada.enunciado,
           respuesta_texto:
@@ -428,9 +431,16 @@ export class MockDataSource implements FuenteDeDatos {
           antes: competenciaDTO(antes.find(({ id }) => id === parada.competencia)!),
           despues: competenciaDTO(despues.find(({ id }) => id === parada.competencia)!),
         })),
+        // La demo sin servidor no trae perlas: son contenido del banco real.
+        perlas: [],
         feedback: sesion.feedback,
       };
     });
+  }
+
+  /** La demo sin servidor no tiene tutorial: no hay nada que apagar. */
+  completarTutorial() {
+    return enUnMomento(() => undefined);
   }
 
   calificar(sesionId: string, feedback: FeedbackDeSesion) {
@@ -790,10 +800,12 @@ export class MockDataSource implements FuenteDeDatos {
       estado: sesion.fin ? "Finalizada" : "En curso",
       mision: this.misionDTO(catalogoDeMisiones()[0], estado, null),
       feedback_aprendizaje: FEEDBACK_TRAS_CONFIRMAR,
+      tutorial_pendiente: false,
       paradas: paradas.map((parada) => {
         const respuesta = sesion.respuestas.find(({ orden }) => orden === parada.orden);
         return {
           orden: parada.orden,
+          tipo: "Caso" as const,
           titulo: parada.titulo,
           estado: respuesta
             ? ("respondida" as const)
@@ -874,6 +886,7 @@ export class MockDataSource implements FuenteDeDatos {
       },
       paradas: decisiones.map((decision) => ({
         orden: decision.stop,
+        tipo: "Caso" as const,
         titulo: `Parada ${decision.stop}`,
         enunciado: "",
         respuesta_texto:
@@ -890,6 +903,7 @@ export class MockDataSource implements FuenteDeDatos {
         },
       })),
       competencias: [],
+      perlas: [],
     };
   }
 }

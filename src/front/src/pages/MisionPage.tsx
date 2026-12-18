@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CompetencyStatus, DevDataToggle, Portrait } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
+import { AvisoDeContinuacion, IndicadorDeDiagnostico } from "../components/experiencia";
 import { ClockIcon, CompetencyIcon, RouteIcon } from "../components/icons";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
@@ -81,6 +82,7 @@ function FichaDeMision({
       <header className="patient-card">
         <Portrait paciente={mision.paciente} />
         <div className="patient-card-body">
+          {detalle.diagnostico && <IndicadorDeDiagnostico etapa={detalle.diagnostico} />}
           <h1>{mision.titulo_publico}</h1>
           <p className="patient-name">{pacienteConEdad(mision.paciente)}</p>
           {mision.paciente.motivo_consulta && (
@@ -96,6 +98,7 @@ function FichaDeMision({
               ))}
             </ul>
           )}
+          <AvisoDeContinuacion mision={mision} />
           <div className="patient-tags">
             <span className="patient-tag">Paciente ficticio</span>
             <span className="patient-tag">Contenido sin validación médica</span>

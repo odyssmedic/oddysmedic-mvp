@@ -14,6 +14,7 @@ import {
   type Nivel,
 } from "../components/comunes";
 import { Consulta, Vacio } from "../components/EstadoDeCarga";
+import { AvisoDeContinuacion } from "../components/experiencia";
 import { CheckIcon, ClockIcon, CompassIcon, RouteIcon } from "../components/icons";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
@@ -121,6 +122,7 @@ export function MissionCard({ mission }: { mission: Mision }) {
             {etiquetaDeEstado[mission.estado]}
           </span>
         </div>
+        <AvisoDeContinuacion mision={mission} />
         {mission.estado === "Recomendada" && mission.motivo && (
           <p className="mission-reason">
             <CompassIcon />

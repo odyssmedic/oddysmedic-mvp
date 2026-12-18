@@ -44,7 +44,7 @@ interpretation, or `es_correcta` before answering. The front must not try to rec
   development fixtures in `peorCaso.ts`; the `?data=` reader is `src/datos/desarrollo.ts`, outside `mock/`)
 - `src/hooks/useConsulta.ts` — `useConsulta`, `useAccion`, `comoErrorDeApi`
 - `src/components/` — shared UI: `Topbar.tsx`, `comunes.tsx`, `EstadoDeCarga.tsx`, `CalificacionCaso.tsx`
-  (1–5 rating + comment → `feedback_sesion`), `MapaMundos.tsx` (island maps), `charts.tsx`, `icons.tsx`,
+  (1–5 rating + comment → `feedback_sesion`), `experiencia.tsx` (diagnosis indicator, continuation note, clinical pearl, first-mission tutorial — D-43…D-47), `MapaMundos.tsx` (island maps), `charts.tsx`, `icons.tsx`,
   `portraits.ts` (`retratoDePaciente`: the one function that picks a patient's portrait from name, sex and age), `reinicio.tsx`
 - `src/pages/` — one file per screen (`LandingPage`, `InicioPage`, `ExplorarPages`, `MisionPage`,
   `JugarPage`, `ResultadoPage`, `ProgresoPage`, `admin/CargaPage`)
