@@ -374,7 +374,9 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
               <strong>
                 Respondiste «No sé» en {resumen.no_se} de {plural(total, "decisión", "decisiones")}.
               </strong>
-              <p>Responder «No sé» es mejor que adivinar: nos ayuda a elegir tu siguiente misión.</p>
+              <p>
+                Responder «No sé» es mejor que adivinar: nos ayuda a elegir tu siguiente misión.
+              </p>
             </div>
           </div>
         )}
@@ -557,6 +559,7 @@ function ContenidoDelProgreso({
   progreso: Progreso;
   siguiente: SiguienteCaso | null;
 }) {
+  const fuente = useFuente();
   const reiniciar = useReinicio();
   const [showCalculation, setShowCalculation] = useState(false);
   const avance = progreso.avance[0];
@@ -565,8 +568,7 @@ function ContenidoDelProgreso({
       <h1>Tu progreso</h1>
       {avance && (
         <p className="progress-summary">
-          {avance.territorio.nombre}:{" "}
-          Misiones completadas: {avance.completadas} de {avance.total}.
+          {avance.territorio.nombre}: Misiones completadas: {avance.completadas} de {avance.total}.
         </p>
       )}
       {avance && <TerritoryMap progreso={progreso} siguiente={siguiente} />}
@@ -623,7 +625,8 @@ function ContenidoDelProgreso({
           >
             {showCalculation ? "Ocultar el cálculo" : "Ver cómo calcula el sistema"}
           </button>
-          {reiniciar && (
+          {/* «Reiniciar demo» es solo de la demo sin backend; con backend el reinicio es el de un perfil. */}
+          {fuente.demo && reiniciar && (
             <button className="demo-reset" onClick={reiniciar} type="button">
               Reiniciar demo
             </button>

@@ -83,6 +83,6 @@ test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async 
     .getByRole("navigation", { name: "Navegación principal" })
     .getByRole("link", { name: "Mi progreso" })
     .click();
-  await expect(page.getByText(/Misiones completadas: 1 de 34/)).toBeVisible();
+  await expect(page.getByText(/Misiones completadas: 1 de 27/)).toBeVisible();
   await detector.comprobar("siguiente caso → progreso");
 });

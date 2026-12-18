@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { URL_API } from "./apoyo";
+import { abrirSesion, misionDelPaciente, nuevoAlumno, URL_API } from "./apoyo";
 
 const CARPETA = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -37,9 +37,17 @@ async function abrirEntrada(page: Page) {
 test("capturas T2: entrada, Bruno y alumno nuevo", async ({ page, request }) => {
   test.setTimeout(240_000);
   fs.mkdirSync(CARPETA, { recursive: true });
+  const desbordes: string[] = [];
   const captura = async (nombre: string, ancho: number) => {
     await esperarPantalla(page);
     await page.screenshot({ path: path.join(CARPETA, `${nombre}-${ancho}.png`), fullPage: true });
+    // La página no debe tener scroll horizontal.
+    const { ancho: visible, total } = await page.evaluate(() => ({
+      ancho: document.documentElement.clientWidth,
+      total: document.documentElement.scrollWidth,
+    }));
+    if (total > visible)
+      desbordes.push(`${nombre}-${ancho}: la página mide ${total}px de ${visible}`);
   };
 
   for (const ancho of ANCHOS) {
@@ -70,5 +78,32 @@ test("capturas T2: entrada, Bruno y alumno nuevo", async ({ page, request }) => 
     await page.goto("/inicio");
     await expect(page.getByRole("button", { name: "Reiniciar este perfil" })).toBeVisible();
     await captura("nuevo-inicio", ancho);
+  }
+  expect(desbordes, `Pantallas con desborde horizontal:\n${desbordes.join("\n")}`).toEqual([]);
+});
+
+test("capturas T2: la corrección con «Por qué no» debajo del texto en pantallas chicas", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  fs.mkdirSync(CARPETA, { recursive: true });
+  const estudiante = await nuevoAlumno(page, request);
+  const hugo = await misionDelPaciente(request, estudiante, "Hugo");
+
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: ALTO_INICIAL });
+    await page.goto(`/sesion/${await abrirSesion(request, estudiante, hugo.id)}`);
+    // Se responde mal (la opción A) para ver «Tu respuesta», el error probable y las opciones C y D.
+    await page.getByRole("radiogroup").first().getByRole("radio").first().click();
+    await page.getByRole("button", { name: "Responder" }).click();
+    await expect(page.getByRole("button", { name: /Ir a la parada|Ver resultado/ })).toBeVisible({
+      timeout: 15_000,
+    });
+    await esperarPantalla(page);
+    await page.screenshot({
+      path: path.join(CARPETA, `sesion-correccion-${ancho}.png`),
+      fullPage: true,
+    });
   }
 });

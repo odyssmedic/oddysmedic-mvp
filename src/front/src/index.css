@@ -5383,8 +5383,19 @@ button.button-link:disabled {
   font-size: 14px;
 }
 .reiniciar-perfil {
+  min-height: 42px;
   margin-top: 12px;
+  padding: 0 17px;
+  border: 1.5px solid #2e2a78;
+  border-radius: 10px;
+  background: white;
+  color: #2e2a78;
+  font-size: 16px;
+  font-weight: 700;
   cursor: pointer;
+}
+.reiniciar-perfil:hover {
+  background: #f4f3fb;
 }
 @media (max-width: 720px) {
   .entrada-contenido {

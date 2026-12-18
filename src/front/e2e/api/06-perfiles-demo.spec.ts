@@ -96,6 +96,8 @@ test("entrar como nuevo y reiniciar este perfil deja el progreso en cero", async
 test("ninguna misión oculta aparece ni se recomienda", async ({ page, request }) => {
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
+  // Se espera a haber entrado: solo entonces el id del estudiante ya está guardado.
+  await expect(page).toHaveURL("/inicio");
   const id = await page.evaluate(() => localStorage.getItem("oddys-estudiante-id"));
   const cabecera = { "X-Estudiante-Id": id ?? "" };
 
