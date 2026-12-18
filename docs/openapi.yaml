@@ -310,6 +310,19 @@ paths:
         "404": { $ref: "#/components/responses/NoEncontrado" }
         "409": { $ref: "#/components/responses/Conflicto" }
 
+  /api/tutorial/completar:
+    post:
+      tags: [sesion]
+      operationId: completarTutorial
+      summary: Marca como visto el tutorial de la primera misión
+      description: >-
+        Lo llaman «Omitir» y «Terminar». Se guarda en el estudiante (no en el navegador), así que no
+        vuelve a salir; «Reiniciar este perfil» lo vuelve a activar (D-46).
+      security: [{ estudiante: [] }]
+      responses:
+        "204": { description: Tutorial marcado como visto }
+        "401": { $ref: "#/components/responses/SinEstudiante" }
+
   /api/siguiente-caso:
     get:
       tags: [progreso]
@@ -551,6 +564,17 @@ components:
       description: Resultado de una parada
       enum: [Correcta, Incorrecta, No sé, Omisión]
 
+    Continuacion:
+      type: object
+      description: >-
+        La misión continúa la historia de un caso (antes hay otra misión del mismo caso). No impide empezarla.
+        Una continuación nunca se recomienda si el alumno no completó una misión anterior de esa historia (D-43).
+      required: [anterior_completada]
+      properties:
+        anterior_id: { type: string, format: uuid }
+        anterior_titulo: { type: string }
+        anterior_completada: { type: boolean }
+
     Mision:
       type: object
       required: [id, codigo, titulo_publico, paciente, paradas, tiempo_estimado_s, nivel_progresion, estado, marcas, territorio, mundo]
@@ -570,6 +594,7 @@ components:
           items: { $ref: "#/components/schemas/Marca" }
         territorio: { $ref: "#/components/schemas/Referencia" }
         mundo: { $ref: "#/components/schemas/Referencia" }
+        continuacion: { $ref: "#/components/schemas/Continuacion" }
 
     Misiones:
       type: object
@@ -613,10 +638,21 @@ components:
         antes: { $ref: "#/components/schemas/Competencia" }
         despues: { $ref: "#/components/schemas/Competencia" }
 
+    EtapaDeDiagnostico:
+      type: object
+      description: >-
+        El alumno está en sus primeras misiones, que sirven para conocer su nivel (D-44). La interfaz lo muestra
+        como «Conociendo tu nivel · misión 2 de 5»; nunca dice «examen» ni «evaluación».
+      required: [mision_actual, total]
+      properties:
+        mision_actual: { type: integer, description: Misiones completadas + 1 }
+        total: { type: integer, description: Duración del diagnóstico (DIAGNOSTICO_MISIONES) }
+
     MisionDetalle:
       type: object
       required: [mision, paradas, competencias]
       properties:
+        diagnostico: { $ref: "#/components/schemas/EtapaDeDiagnostico" }
         mision: { $ref: "#/components/schemas/Mision" }
         paradas:
           type: array
@@ -637,7 +673,7 @@ components:
 
     Sesion:
       type: object
-      required: [id, estado, mision, feedback_aprendizaje, paradas, parada_actual, inicio]
+      required: [id, estado, mision, feedback_aprendizaje, paradas, parada_actual, inicio, tutorial_pendiente]
       properties:
         id: { type: string, format: uuid }
         estado: { type: string, enum: [En curso, Finalizada, Abandonada] }
@@ -648,6 +684,8 @@ components:
           items: { $ref: "#/components/schemas/ParadaDeRuta" }
         parada_actual: { type: integer, description: Orden de la siguiente parada por responder (0 si no queda ninguna) }
         inicio: { type: string, format: date-time }
+        diagnostico: { $ref: "#/components/schemas/EtapaDeDiagnostico" }
+        tutorial_pendiente: { type: boolean, description: Es la primera misión del alumno y aún no vio u omitió el tutorial }
 
     Opcion:
       type: object
@@ -817,9 +855,10 @@ components:
       properties:
         mision: { $ref: "#/components/schemas/Mision" }
         motivo: { type: string }
-        regla: { type: string, enum: [error_repetido, cercana_a_tu_nivel] }
+        regla: { type: string, enum: [diagnostico, error_repetido, cercana_a_tu_nivel] }
         probabilidad: { type: integer }
         competencia: { type: string }
+        diagnostico: { $ref: "#/components/schemas/EtapaDeDiagnostico" }
 
     IntentoDeHistorial:
       type: object

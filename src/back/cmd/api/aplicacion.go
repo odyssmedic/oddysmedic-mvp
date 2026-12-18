@@ -49,8 +49,10 @@ func construirAplicacion(cfg config.Config, bd *repository.BaseDeDatos) http.Han
 
 	// 2. Servicios. `bd` se pasa también como «transaccionador»: es quien abre transacciones.
 	// time.Now es el reloj real; las pruebas pasan uno de mentira.
-	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, time.Now)
-	sesionService := service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones)
+	// ConDiagnostico activa la regla 0 durante las primeras misiones de un alumno (DIAGNOSTICO_MISIONES).
+	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, time.Now).
+		ConDiagnostico(cfg.MisionesDeDiagnostico)
+	sesionService := service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones, estudiantes)
 	catalogo := service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes)
 	importacionService := service.NuevoImportacionService(bd, importaciones, carga)
 

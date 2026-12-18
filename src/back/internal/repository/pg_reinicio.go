@@ -120,6 +120,8 @@ func (r *ReinicioPG) BorrarProgresoDe(ctx context.Context, estudianteID string) 
 		`DELETE FROM intento WHERE sesion_id IN (SELECT id FROM sesion WHERE estudiante_id::text = $1)`,
 		`DELETE FROM sesion WHERE estudiante_id::text = $1`,
 		`DELETE FROM estado_competencia WHERE estudiante_id::text = $1`,
+		// «Reiniciar este perfil» también vuelve a activar el tutorial de la primera misión (D-46).
+		`UPDATE estudiante SET tutorial_completado = false WHERE id::text = $1`,
 	}
 	for _, sql := range sentencias {
 		if _, err := r.bd.consultor(ctx).Exec(ctx, sql, estudianteID); err != nil {

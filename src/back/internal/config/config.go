@@ -30,6 +30,8 @@ const (
 	variableMigrar         = "MIGRAR_AL_INICIAR"
 	variableMegasExcel     = "TAMANO_MAXIMO_EXCEL_MB"
 	variableSoloAdaptables = "SOLO_MISIONES_ADAPTABLES"
+	variableDiagnostico    = "DIAGNOSTICO_MISIONES"
+	diagnosticoPorDefecto  = 5
 	separadorDeOrigenes    = ","
 )
 
@@ -58,6 +60,9 @@ type Config struct {
 	// casilla con 2 o más variantes permitidas (ver repository.PoliticaDeVisibilidad). Por
 	// defecto está activada en el entorno demo y desactivada en prod.
 	SoloMisionesAdaptables bool
+	// MisionesDeDiagnostico: mientras el alumno tenga menos misiones completadas que esto, el motor
+	// recomienda con la regla 0 (diagnóstico). 0 la desactiva. Por defecto 5 (D-44).
+	MisionesDeDiagnostico int
 }
 
 // Cargar lee las variables de entorno y devuelve la configuración validada.
@@ -100,6 +105,12 @@ func Cargar() (Config, error) {
 		return Config{}, err
 	}
 	cfg.SoloMisionesAdaptables = soloAdaptables
+
+	diagnostico, err := enteroNoNegativoO(variableDiagnostico, diagnosticoPorDefecto)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.MisionesDeDiagnostico = diagnostico
 
 	return cfg, nil
 }
@@ -146,6 +157,24 @@ func booleanoO(nombre string, porDefecto bool) (bool, error) {
 		// %w envuelve el error original: quien lo reciba puede ver la causa con errors.Is /
 		// errors.As. En Java sería `new IllegalArgumentException(mensaje, causa)`.
 		return false, fmt.Errorf("variable %s: %q no es verdadero ni falso: %w", nombre, texto, err)
+	}
+	return valor, nil
+}
+
+// enteroNoNegativoO lee una variable de entorno como número entero de 0 en adelante.
+//
+// Parámetros: nombre de la variable y su valor por defecto.
+// Devuelve el entero leído, o el de por defecto si la variable no existe.
+// Errores: el texto no es un número o es negativo.
+// Existe porque para algunas funciones 0 significa «desactivada» (por ejemplo, DIAGNOSTICO_MISIONES).
+func enteroNoNegativoO(nombre string, porDefecto int) (int, error) {
+	texto := strings.TrimSpace(os.Getenv(nombre))
+	if texto == "" {
+		return porDefecto, nil
+	}
+	valor, err := strconv.Atoi(texto)
+	if err != nil || valor < 0 {
+		return 0, fmt.Errorf("variable %s: %q debe ser un número entero de 0 en adelante (0 desactiva la función)", nombre, texto)
 	}
 	return valor, nil
 }

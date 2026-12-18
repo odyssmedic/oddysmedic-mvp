@@ -62,6 +62,10 @@ const (
 	ReglaErrorRepetido  = "MOT-0001" // RECOMENDAR-MISIÓN, regla 1
 	ReglaCercanaALaMeta = "MOT-0002" // RECOMENDAR-MISIÓN, regla 2
 	ReglaElegirVariante = "MOT-0003" // ELEGIR-VARIANTE
+	// ReglaDiagnostico es la regla 0 (D-44): las primeras misiones de un alumno nuevo.
+	ReglaDiagnostico = "MOT-0004"
+	// ReglaRefuerzoExamen es la que agrega preguntas tipo examen al final de una misión (D-45).
+	ReglaRefuerzoExamen = "MOT-0005"
 )
 
 // Momento del feedback de una misión (mision.feedback_aprendizaje).

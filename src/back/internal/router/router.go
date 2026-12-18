@@ -68,6 +68,7 @@ func Nuevo(deps Dependencias) http.Handler {
 		{"POST /api/sesiones/{id}/intentos", deps.Alumno.EnviarIntento},
 		{"GET /api/sesiones/{id}/resultado", deps.Alumno.Resultado},
 		{"POST /api/sesiones/{id}/feedback", deps.Alumno.Calificar},
+		{"POST /api/tutorial/completar", deps.Alumno.CompletarTutorial},
 	}
 
 	// Rutas de administración: TODAS pasan por RequireAdmin.

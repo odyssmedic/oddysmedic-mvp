@@ -38,7 +38,12 @@ type MisionHabilitada struct {
 	EsDemo          bool
 	// Completada dice si este alumno ya terminó alguna sesión de esta misión.
 	Completada bool
-	Posiciones []PosicionDeMision
+	// Continuacion es true si la misión continúa la historia de un caso (hay antes otra misión del
+	// mismo caso); AnteriorCompletada, si el alumno ya completó alguna de esas anteriores. El motor
+	// solo recomienda una continuación si AnteriorCompletada (D-43): si no, sería un spoiler.
+	Continuacion       bool
+	AnteriorCompletada bool
+	Posiciones         []PosicionDeMision
 }
 
 // ErrorDelAlumno es un error probable que el alumno eligió, pendiente de refuerzo.

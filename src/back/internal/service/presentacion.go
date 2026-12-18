@@ -10,6 +10,7 @@
 package service
 
 import (
+	"context"
 	"math"
 	"strconv"
 	"strings"
@@ -109,6 +110,11 @@ func misionDTO(mision model.MisionVisible, recomendada *model.DecisionAdaptativa
 	}
 	if resultado.Marcas == nil {
 		resultado.Marcas = []string{} // en JSON, una lista vacía es [] y no null
+	}
+	if mision.Continuacion {
+		resultado.Continuacion = &dto.Continuacion{
+			AnteriorID: mision.AnteriorID, AnteriorTitulo: mision.AnteriorTitulo, AnteriorCompletada: mision.AnteriorCompletada,
+		}
 	}
 	if mision.UltimaSesionID != nil {
 		resultado.Estado = model.MisionCompletada
@@ -313,4 +319,16 @@ func cambioDTO(intento model.IntentoDelHistorial, parada model.ParadaDeMision) *
 		Antes:   competenciaDTO(parada.CompetenciaCodigo, parada.CompetenciaNombre, *intento.ThetaAntes, intento.NDespues-1),
 		Despues: competenciaDTO(parada.CompetenciaCodigo, parada.CompetenciaNombre, *intento.ThetaDespues, intento.NDespues),
 	}
+}
+
+// etapaDeDiagnostico arma el indicador del diagnóstico de inicio para un alumno.
+//
+// Parámetros: ctx; motor, que sabe cuántas misiones lleva; estudianteID.
+// Devuelve nil si el alumno ya terminó el diagnóstico (o está desactivado).
+func etapaDeDiagnostico(ctx context.Context, motor *MotorService, estudianteID string) (*dto.EtapaDeDiagnostico, error) {
+	actual, total, enEtapa, err := motor.EtapaDeDiagnostico(ctx, estudianteID)
+	if err != nil || !enEtapa {
+		return nil, err
+	}
+	return &dto.EtapaDeDiagnostico{MisionActual: actual, Total: total}, nil
 }

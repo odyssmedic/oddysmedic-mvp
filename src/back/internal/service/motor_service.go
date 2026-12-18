@@ -34,7 +34,11 @@ const (
 	motivoVarianteCercana  = "entre las %d versiones autorizadas, «%s» deja tu probabilidad de acierto más cerca del %d %%"
 	motivoMisionCercana    = "es la más cercana a tu nivel"
 	motivoMisionDeRefuerzo = "repetiste el error «%s» y esta misión refuerza esa competencia"
-	porcentaje             = 100
+	// motivoDeDiagnostico es el porqué de la regla 0. No dice «examen» ni «evaluación»: el alumno
+	// no debe sentir que lo están calificando (D-44).
+	motivoDeDiagnostico      = "esta misión practica competencias en las que todavía no tenemos datos tuyos"
+	motivoDeDiagnosticoCerca = "esta misión nos ayuda a conocer mejor tu nivel"
+	porcentaje               = 100
 )
 
 // MotorService es el tutor adaptativo con memoria.
@@ -47,6 +51,20 @@ type MotorService struct {
 	// reloj devuelve la hora actual. Es un campo (y no una llamada directa a time.Now) para
 	// que las pruebas puedan fijar la hora.
 	reloj func() time.Time
+	// misionesDeDiagnostico: mientras el alumno lleve menos misiones completadas que esto, se
+	// aplica la regla 0 (diagnóstico). 0 = desactivada (el valor por defecto de un servicio nuevo).
+	misionesDeDiagnostico int
+}
+
+// ConDiagnostico activa la regla 0 durante las primeras misiones de un alumno.
+//
+// Parámetro: misiones, cuántas misiones completadas dura el diagnóstico (0 lo desactiva).
+// Devuelve el mismo servicio, para encadenarlo al construirlo.
+// Existe para que el valor venga de la configuración (DIAGNOSTICO_MISIONES) sin cambiar la firma
+// del constructor: un servicio construido sin esta llamada no tiene diagnóstico.
+func (s *MotorService) ConDiagnostico(misiones int) *MotorService {
+	s.misionesDeDiagnostico = misiones
+	return s
 }
 
 // NuevoMotorService construye el servicio del motor.
@@ -481,18 +499,36 @@ func (s *MotorService) RecomendarMision(ctx context.Context, estudianteID string
 	if err != nil {
 		return model.DecisionAdaptativa{}, err
 	}
-	habilitadas, esRepeticion := sinCompletar(misiones)
+	// D-43: una misión que continúa una historia solo se recomienda si el alumno ya completó una
+	// anterior del mismo caso; si no, mostraría datos posteriores al diagnóstico (un spoiler).
+	habilitadas, esRepeticion := sinCompletar(sinContinuacionesPrematuras(misiones))
 
-	recomendacion, err := motor.RecomendarMision(niveles, erroresParaElMotor(errores), misionesParaElMotor(habilitadas))
-	if errors.Is(err, motor.ErrSinMisiones) {
-		return model.DecisionAdaptativa{}, fmt.Errorf("no hay misiones disponibles para recomendar: %w", model.ErrNoEncontrado)
+	var decision model.DecisionAdaptativa
+	if completadas := contarCompletadas(misiones); s.enDiagnostico(completadas) {
+		// Regla 0 (D-44): las primeras misiones sirven para conocer el nivel del alumno.
+		evidencia, err := s.evidenciaPorCompetencia(ctx, estudianteID)
+		if err != nil {
+			return model.DecisionAdaptativa{}, err
+		}
+		diagnostico, err := motor.RecomendarDiagnostico(niveles, evidencia, misionesParaElMotor(habilitadas))
+		if errors.Is(err, motor.ErrSinMisiones) {
+			return model.DecisionAdaptativa{}, fmt.Errorf("no hay misiones disponibles para recomendar: %w", model.ErrNoEncontrado)
+		}
+		if err != nil {
+			return model.DecisionAdaptativa{}, err
+		}
+		decision = decisionDeDiagnostico(estudianteID, origen, diagnostico, completadas, s.misionesDeDiagnostico, esRepeticion)
+	} else {
+		recomendacion, err := motor.RecomendarMision(niveles, erroresParaElMotor(errores), misionesParaElMotor(habilitadas))
+		if errors.Is(err, motor.ErrSinMisiones) {
+			return model.DecisionAdaptativa{}, fmt.Errorf("no hay misiones disponibles para recomendar: %w", model.ErrNoEncontrado)
+		}
+		if err != nil {
+			return model.DecisionAdaptativa{}, err
+		}
+		decision = decisionDeRecomendacion(estudianteID, origen, recomendacion, errores, esRepeticion)
 	}
-	if err != nil {
-		return model.DecisionAdaptativa{}, err
-	}
-
-	decision := decisionDeRecomendacion(estudianteID, origen, recomendacion, errores, esRepeticion)
-	decision.EsDemo = esDemo(misiones, recomendacion.MisionID)
+	decision.EsDemo = esDemo(misiones, decision.MisionElegidaID)
 	decision.Fecha = s.reloj()
 	// REGISTRAR-DECISIÓN(s, mejor, dist)
 	registrada, err := s.decisiones.Registrar(ctx, decision)
@@ -500,6 +536,56 @@ func (s *MotorService) RecomendarMision(ctx context.Context, estudianteID string
 		return model.DecisionAdaptativa{}, fmt.Errorf("recomendar misión: %w", err)
 	}
 	return registrada, nil
+}
+
+// enDiagnostico dice si un alumno con ese número de misiones completadas sigue en el diagnóstico.
+func (s *MotorService) enDiagnostico(completadas int) bool {
+	return s.misionesDeDiagnostico > 0 && completadas < s.misionesDeDiagnostico
+}
+
+// EtapaDeDiagnostico dice en qué misión del diagnóstico va un alumno.
+//
+// Parámetros: ctx; estudianteID.
+// Devuelve la misión en curso (completadas + 1), el total de misiones del diagnóstico y true si el
+// alumno todavía está en esa etapa; (0, 0, false) si ya la terminó o el diagnóstico está desactivado.
+// Errores: fallo de la base.
+// Existe para el indicador discreto «Conociendo tu nivel · misión 2 de 5» del inicio y de la misión.
+func (s *MotorService) EtapaDeDiagnostico(ctx context.Context, estudianteID string) (actual, total int, enEtapa bool, err error) {
+	if s.misionesDeDiagnostico <= 0 {
+		return 0, 0, false, nil
+	}
+	completadas, err := s.contenido.MisionesCompletadas(ctx, estudianteID)
+	if err != nil {
+		return 0, 0, false, err
+	}
+	if !s.enDiagnostico(completadas) {
+		return 0, 0, false, nil
+	}
+	return completadas + 1, s.misionesDeDiagnostico, true, nil
+}
+
+// evidenciaPorCompetencia devuelve n[s, c] de cada competencia en la que el alumno ya respondió.
+func (s *MotorService) evidenciaPorCompetencia(ctx context.Context, estudianteID string) (map[string]int, error) {
+	estados, err := s.competencias.ListarDeEstudiante(ctx, estudianteID)
+	if err != nil {
+		return nil, err
+	}
+	evidencia := make(map[string]int, len(estados))
+	for _, estado := range estados {
+		evidencia[estado.CompetenciaCodigo] = estado.N
+	}
+	return evidencia, nil
+}
+
+// contarCompletadas cuenta las misiones que el alumno ya completó (de las habilitadas).
+func contarCompletadas(misiones []model.MisionHabilitada) int {
+	completadas := 0
+	for _, mision := range misiones {
+		if mision.Completada {
+			completadas++
+		}
+	}
+	return completadas
 }
 
 // EstadosDelAlumno devuelve θ, n y ESTADO(s, c) de cada competencia en la que el alumno tiene
@@ -690,6 +776,28 @@ func detalleDeCandidatas(posicion model.PosicionDeMision, eleccion motor.Eleccio
 	return detalle
 }
 
+// sinContinuacionesPrematuras quita de la lista de misiones habilitadas las que CONTINÚAN la
+// historia de un caso cuando el alumno todavía no completó ninguna misión anterior de ese caso.
+//
+// Parámetro: misiones, las habilitadas. Devuelve las que sí se pueden recomendar, en el mismo orden.
+// Regla D-43. Una misión continúa una historia si antes hay otra misión del MISMO caso: su
+// `orden_inicio` es menor (el tramo empieza antes en el orden clínico del caso) o, a igual
+// orden_inicio, su `nivel_progresion` es menor. Una continuación muestra datos posteriores al
+// diagnóstico del caso, así que sin haber jugado el comienzo sería un spoiler.
+// Esta es la ÚNICA función que aplica la regla: sirve a la regla 0 (diagnóstico), a la 1
+// (refuerzo) y a la 2 (META), porque las tres parten de esta misma lista. Quita solo de lo
+// que se RECOMIENDA: en explorar las continuaciones siguen visibles y se pueden empezar.
+func sinContinuacionesPrematuras(misiones []model.MisionHabilitada) []model.MisionHabilitada {
+	permitidas := make([]model.MisionHabilitada, 0, len(misiones))
+	for _, mision := range misiones {
+		if mision.Continuacion && !mision.AnteriorCompletada {
+			continue
+		}
+		permitidas = append(permitidas, mision)
+	}
+	return permitidas
+}
+
 // sinCompletar aplica la interpretación de HABILITADAS() de la decisión D-13: se prefieren
 // las misiones que el alumno aún no completó.
 //
@@ -782,6 +890,41 @@ func decisionDeRecomendacion(estudianteID string, origen *model.Sesion, recomend
 		decision.Detalle["error_codigo"] = recomendacion.ErrorCodigo
 		decision.Detalle["error_titulo"] = titulo
 		decision.Detalle["competencia_codigo"] = recomendacion.CompetenciaCodigo
+	}
+	return decision
+}
+
+// decisionDeDiagnostico convierte la recomendación de la regla 0 en la fila que se va a registrar.
+//
+// Parámetros: estudianteID; origen, la última sesión terminada (nil si es la primera); diagnostico,
+// lo que eligió el motor; completadas y total, para dejar constancia de en qué punto del diagnóstico
+// estaba el alumno; esRepeticion, si ya no quedaban misiones sin completar.
+// Devuelve la decisión de tipo «Misión» con la regla MOT-0004, aún sin id.
+func decisionDeDiagnostico(estudianteID string, origen *model.Sesion, diagnostico motor.RecomendacionDeDiagnostico, completadas, total int, esRepeticion bool) model.DecisionAdaptativa {
+	probabilidad := diagnostico.Probabilidad
+	motivo := motivoDeDiagnosticoCerca
+	if diagnostico.CompetenciasNuevas > 0 {
+		motivo = motivoDeDiagnostico
+	}
+	decision := model.DecisionAdaptativa{
+		EstudianteID:         estudianteID,
+		MisionElegidaID:      diagnostico.MisionID,
+		ProbabilidadEstimada: &probabilidad,
+		Tipo:                 model.DecisionMision,
+		ReglaCodigo:          model.ReglaDiagnostico,
+		Motivo:               motivo,
+		Detalle: map[string]any{
+			"regla":                 0,
+			"competencias_nuevas":   diagnostico.CompetenciasNuevas,
+			"distancia":             diagnostico.Distancia,
+			"probabilidad_objetivo": motor.ProbabilidadDeMaximaInformacion,
+			"misiones_completadas":  completadas,
+			"misiones_diagnostico":  total,
+			"es_repeticion":         esRepeticion,
+		},
+	}
+	if origen != nil {
+		decision.SesionOrigenID = &origen.ID
 	}
 	return decision
 }

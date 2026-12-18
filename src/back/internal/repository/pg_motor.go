@@ -150,8 +150,14 @@ func (r *MotorPG) MisionesHabilitadas(ctx context.Context, estudianteID string) 
 		                WHERE s.estudiante_id::text = $1
 		                  AND s.estado = 'Finalizada'
 		                  AND jugada.codigo = m.codigo) AS completada,
+		       EXISTS (SELECT 1 FROM mision a JOIN caso ca ON ca.id = a.caso_id
+		                WHERE ca.codigo = c.codigo AND ` + misionVigenteComo("a") + ` AND ` + precedeA("a", "m") + `) AS continua,
+		       EXISTS (SELECT 1 FROM sesion s2 JOIN mision j ON j.id = s2.mision_id JOIN caso cj ON cj.id = j.caso_id
+		                WHERE s2.estudiante_id::text = $1 AND s2.estado = 'Finalizada'
+		                  AND cj.codigo = c.codigo AND ` + precedeA("j", "m") + `) AS anterior_completada,
 		       ` + columnasDePosicion + `
 		  FROM mision m
+		  JOIN caso c ON c.id = m.caso_id
 		  JOIN territorio t ON t.codigo = m.territorio_codigo AND t.estado = 'Disponible'
 		  JOIN mundo mu ON mu.codigo = t.mundo_codigo AND mu.estado = 'Disponible'
 		  ` + juntasDePosicion + `
@@ -173,6 +179,7 @@ func (r *MotorPG) MisionesHabilitadas(ctx context.Context, estudianteID string) 
 		)
 		if err := filas.Scan(
 			&mision.ID, &mision.Codigo, &mision.NivelProgresion, &mision.EsDemo, &mision.Completada,
+			&mision.Continuacion, &mision.AnteriorCompletada,
 			&posicion.ID, &posicion.Orden, &posicion.PreguntaID, &posicion.CompetenciaCodigo,
 			&variante.VarianteID, &variante.Nombre, &variante.PorDefecto,
 			&variante.Dificultad, &variante.Respuestas, &variante.Opciones,
@@ -365,4 +372,23 @@ func (r *MotorPG) CodigoDeCatalogo(ctx context.Context, grupo, etiqueta string) 
 		return nil, fmt.Errorf("buscar en el catálogo: %w", err)
 	}
 	return &codigo, nil
+}
+
+// MisionesCompletadas cuenta las misiones distintas que el alumno ya terminó.
+//
+// Parámetros: ctx; estudianteID. Devuelve cuántos códigos de misión tienen una sesión finalizada.
+// Errores: fallo de la base.
+// Existe para la regla 0 (diagnóstico) y su indicador «misión 2 de 5»: cuenta misiones, no
+// sesiones, así que repetir una misión no adelanta el diagnóstico.
+func (r *MotorPG) MisionesCompletadas(ctx context.Context, estudianteID string) (int, error) {
+	const sql = `
+		SELECT count(DISTINCT jugada.codigo)
+		  FROM sesion s JOIN mision jugada ON jugada.id = s.mision_id
+		 WHERE s.estudiante_id::text = $1 AND s.estado = 'Finalizada'`
+
+	var completadas int
+	if err := r.bd.consultor(ctx).QueryRow(ctx, sql, estudianteID).Scan(&completadas); err != nil {
+		return 0, fmt.Errorf("contar las misiones completadas: %w", err)
+	}
+	return completadas, nil
 }

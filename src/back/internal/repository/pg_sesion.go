@@ -341,3 +341,23 @@ func horaOpcional(hora time.Time) *time.Time {
 	}
 	return &hora
 }
+
+// EsLaPrimeraSesion dice si ninguna otra sesión del alumno empezó antes que la dada.
+//
+// Parámetros: ctx; estudianteID; sesionID. Devuelve true si es la primera.
+// Errores: fallo de la base.
+// Existe para el tutorial: solo se muestra en la primera misión del alumno (D-46). Ante un empate
+// de hora, se desempata por id para que solo una sesión sea «la primera».
+func (r *SesionPG) EsLaPrimeraSesion(ctx context.Context, estudianteID, sesionID string) (bool, error) {
+	const sql = `
+		SELECT NOT EXISTS (
+		    SELECT 1 FROM sesion otra, sesion esta
+		     WHERE esta.id::text = $2 AND otra.estudiante_id::text = $1 AND otra.id <> esta.id
+		       AND (otra.inicio < esta.inicio OR (otra.inicio = esta.inicio AND otra.id < esta.id)))`
+
+	var primera bool
+	if err := r.bd.consultor(ctx).QueryRow(ctx, sql, estudianteID, sesionID).Scan(&primera); err != nil {
+		return false, fmt.Errorf("comprobar si es la primera sesión: %w", err)
+	}
+	return primera, nil
+}

@@ -147,9 +147,14 @@ func (r *ContenidoPG) Territorios(ctx context.Context, mundoCodigo string) ([]mo
 //     si no, llegan NULL (D-20, que D-35 deja vigente para estos dos campos).
 //     LATERAL permite que la subconsulta use columnas de la fila de fuera (m.id).
 //   - «ultima» es la última sesión terminada del alumno para esa misión (por código lógico).
+//   - Continuación (D-43): «continua» dice si antes de esta misión hay otra del MISMO caso (se
+//     compara el código lógico del caso y ve precedeA); «anterior» es la misión VISIBLE
+//     inmediatamente anterior de esa historia, y «anterior_completada» si el alumno ya completó
+//     alguna de las anteriores. Con eso la pantalla avisa «Continúa la historia de…».
 //   - El tiempo estimado se calcula: lectura + transiciones + la variante por defecto de cada
 //     puesto (el Excel lo trae como fórmula y no se importa).
-const consultaDeMisiones = `
+func (r *ContenidoPG) consultaDeMisiones() string {
+	return `
 	SELECT m.id, m.codigo, m.titulo_publico, t.codigo, t.nombre, mu.codigo, mu.nombre,
 	       m.nivel_progresion, m.feedback_aprendizaje,
 	       (SELECT count(*) FROM posicion p WHERE p.mision_id = m.id),
@@ -168,7 +173,14 @@ const consultaDeMisiones = `
 	       ultima.id,
 	       COALESCE((SELECT array_agg(COALESCE(i.resultado, i.tipo_respuesta) ORDER BY p.orden)
 	                   FROM intento i JOIN posicion p ON p.id = i.posicion_id
-	                  WHERE i.sesion_id = ultima.id), '{}')
+	                  WHERE i.sesion_id = ultima.id), '{}'),
+	       EXISTS (SELECT 1 FROM mision a JOIN caso ca ON ca.id = a.caso_id
+	                WHERE ca.codigo = c.codigo AND ` + misionVigenteComo("a") + ` AND ` + precedeA("a", "m") + `),
+	       anterior.id::text,
+	       anterior.titulo_publico,
+	       EXISTS (SELECT 1 FROM sesion s2 JOIN mision j ON j.id = s2.mision_id JOIN caso cj ON cj.id = j.caso_id
+	                WHERE s2.estudiante_id::text = $1 AND s2.estado = 'Finalizada'
+	                  AND cj.codigo = c.codigo AND ` + precedeA("j", "m") + `)
 	  FROM mision m
 	  JOIN caso c ON c.id = m.caso_id
 	  JOIN territorio t ON t.codigo = m.territorio_codigo
@@ -187,7 +199,15 @@ const consultaDeMisiones = `
 	        WHERE s.estudiante_id::text = $1 AND s.estado = 'Finalizada' AND jugada.codigo = m.codigo
 	        ORDER BY s.fin DESC
 	        LIMIT 1
-	  ) ultima ON true`
+	  ) ultima ON true
+	  LEFT JOIN LATERAL (
+	       SELECT a.id, a.titulo_publico
+	         FROM mision a JOIN caso ca ON ca.id = a.caso_id
+	        WHERE ca.codigo = c.codigo AND ` + r.visibilidad.MisionVisibleComo("a") + ` AND ` + precedeA("a", "m") + `
+	        ORDER BY a.orden_inicio DESC, a.nivel_progresion DESC, a.codigo
+	        LIMIT 1
+	  ) anterior ON true`
+}
 
 // leerMision copia una fila de consultaDeMisiones en la estructura del dominio.
 func leerMision(f fila) (model.MisionVisible, error) {
@@ -195,7 +215,8 @@ func leerMision(f fila) (model.MisionVisible, error) {
 	err := f.Scan(&m.ID, &m.Codigo, &m.TituloPublico, &m.TerritorioCodigo, &m.TerritorioNombre,
 		&m.MundoCodigo, &m.MundoNombre, &m.NivelProgresion, &m.FeedbackAprendizaje, &m.Paradas,
 		&m.TiempoEstimadoS, &m.Paciente.Alias, &m.Paciente.Edad, &m.Paciente.UnidadEdad, &m.Paciente.Sexo,
-		&m.Paciente.MotivoConsulta, &m.Paciente.ContextoAsistencial, &m.UltimaSesionID, &m.Marcas)
+		&m.Paciente.MotivoConsulta, &m.Paciente.ContextoAsistencial, &m.UltimaSesionID, &m.Marcas,
+		&m.Continuacion, &m.AnteriorID, &m.AnteriorTitulo, &m.AnteriorCompletada)
 	return m, err
 }
 
@@ -206,7 +227,7 @@ func leerMision(f fila) (model.MisionVisible, error) {
 // Errores: fallo de la base.
 // Existe para la lista de misiones. Solo expone el título público: nunca el tema ni el objetivo.
 func (r *ContenidoPG) MisionesDeTerritorio(ctx context.Context, territorioCodigo, estudianteID string) ([]model.MisionVisible, error) {
-	sql := consultaDeMisiones + `
+	sql := r.consultaDeMisiones() + `
 		 WHERE m.territorio_codigo = $2 AND ` + r.visibilidad.MisionVisible() + `
 		 ORDER BY m.nivel_progresion, m.codigo`
 
@@ -247,7 +268,7 @@ func (r *ContenidoPG) EsMisionVisible(ctx context.Context, misionID string) (boo
 // Parámetros: ctx; misionID; estudianteID. Devuelve la misión.
 // Errores: model.ErrNoEncontrado si no existe; fallo de la base.
 func (r *ContenidoPG) Mision(ctx context.Context, misionID, estudianteID string) (model.MisionVisible, error) {
-	sql := consultaDeMisiones + ` WHERE m.id::text = $2`
+	sql := r.consultaDeMisiones() + ` WHERE m.id::text = $2`
 
 	mision, err := leerMision(r.bd.consultor(ctx).QueryRow(ctx, sql, estudianteID, misionID))
 	if err != nil {

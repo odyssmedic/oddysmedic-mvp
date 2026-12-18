@@ -43,6 +43,17 @@ func (c *AlumnoController) CrearEstudiante(respuesta http.ResponseWriter, petici
 	responderJSON(respuesta, http.StatusCreated, estudiante)
 }
 
+// CompletarTutorial atiende POST /api/tutorial/completar: marca como visto el tutorial de la
+// primera misión (lo llama «Omitir» y también «Terminar»). Responde 204.
+func (c *AlumnoController) CompletarTutorial(respuesta http.ResponseWriter, peticion *http.Request) {
+	ctx := peticion.Context()
+	if err := c.catalogo.CompletarTutorial(ctx, middleware.EstudianteDe(ctx)); err != nil {
+		responderError(respuesta, peticion, err)
+		return
+	}
+	respuesta.WriteHeader(http.StatusNoContent)
+}
+
 // Mundos atiende GET /api/mundos: el mapa de mundos.
 func (c *AlumnoController) Mundos(respuesta http.ResponseWriter, peticion *http.Request) {
 	mundos, err := c.catalogo.Mundos(peticion.Context())

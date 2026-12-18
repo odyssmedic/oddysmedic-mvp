@@ -124,6 +124,16 @@ type Paciente struct {
 	ContextoAsistencial *string  `json:"contexto_asistencial,omitempty"`
 }
 
+// Continuacion indica que una misión CONTINÚA la historia de un caso: antes hay otra misión del
+// mismo caso, y esta muestra datos posteriores al diagnóstico (D-43).
+type Continuacion struct {
+	// AnteriorID y AnteriorTitulo son la misión visible que conviene jugar antes (si hay).
+	AnteriorID     *string `json:"anterior_id,omitempty"`
+	AnteriorTitulo *string `json:"anterior_titulo,omitempty"`
+	// AnteriorCompletada dice si el alumno ya completó alguna misión anterior de esta historia.
+	AnteriorCompletada bool `json:"anterior_completada"`
+}
+
 // Mision es una misión en la lista de un territorio o como siguiente misión.
 type Mision struct {
 	ID              string   `json:"id"`
@@ -143,6 +153,9 @@ type Mision struct {
 	Marcas     []string   `json:"marcas"`
 	Territorio Referencia `json:"territorio"`
 	Mundo      Referencia `json:"mundo"`
+	// Continuacion solo viene si la misión continúa la historia de un caso («Continúa la historia
+	// de Elena»). No impide empezarla: solo avisa y sugiere empezar por la anterior.
+	Continuacion *Continuacion `json:"continuacion,omitempty"`
 }
 
 // Misiones es la respuesta de GET /api/territorios/{codigo}/misiones.
@@ -167,6 +180,8 @@ type MisionDetalle struct {
 	Mision       Mision         `json:"mision"`
 	Paradas      []ParadaDeRuta `json:"paradas"`
 	Competencias []Competencia  `json:"competencias"`
+	// Diagnostico solo viene mientras el alumno está en la etapa de diagnóstico.
+	Diagnostico *EtapaDeDiagnostico `json:"diagnostico,omitempty"`
 }
 
 // --- Competencias ---
@@ -200,6 +215,16 @@ type IniciarSesion struct {
 	MisionID string `json:"mision_id"`
 }
 
+// EtapaDeDiagnostico indica que el alumno está en sus primeras misiones, que sirven para conocer su
+// nivel (D-44). La interfaz lo muestra como «Conociendo tu nivel · misión 2 de 5»; nunca dice
+// «examen» ni «evaluación».
+type EtapaDeDiagnostico struct {
+	// MisionActual es la misión del diagnóstico en la que va (misiones completadas + 1).
+	MisionActual int `json:"mision_actual"`
+	// Total es cuántas misiones dura el diagnóstico (DIAGNOSTICO_MISIONES).
+	Total int `json:"total"`
+}
+
 // Sesion es el estado de una sesión de misión.
 type Sesion struct {
 	ID     string `json:"id"`
@@ -212,6 +237,11 @@ type Sesion struct {
 	// ParadaActual es el orden de la siguiente parada por responder (0 si ya no queda ninguna).
 	ParadaActual int       `json:"parada_actual"`
 	Inicio       time.Time `json:"inicio"`
+	// Diagnostico solo viene mientras el alumno está en la etapa de diagnóstico.
+	Diagnostico *EtapaDeDiagnostico `json:"diagnostico,omitempty"`
+	// TutorialPendiente es true si esta es la PRIMERA misión del alumno y aún no vio u omitió el
+	// tutorial (D-46). Se marca como visto con POST /api/tutorial/completar.
+	TutorialPendiente bool `json:"tutorial_pendiente"`
 }
 
 // Opcion es una alternativa ANTES de responder. No dice si es la correcta.
@@ -378,8 +408,10 @@ type SiguienteCaso struct {
 	Mision Mision `json:"mision"`
 	// Motivo, en una frase que sigue a «Te lo sugerimos porque…».
 	Motivo string `json:"motivo"`
-	// Regla del motor que la produjo: error_repetido o cercana_a_tu_nivel.
+	// Regla del motor que la produjo: diagnostico, error_repetido o cercana_a_tu_nivel.
 	Regla string `json:"regla"`
+	// Diagnostico solo viene mientras el alumno está en la etapa de diagnóstico.
+	Diagnostico *EtapaDeDiagnostico `json:"diagnostico,omitempty"`
 	// Probabilidad de acierto estimada, en porcentaje.
 	Probabilidad int `json:"probabilidad"`
 	// Competencia a reforzar; solo con la regla error_repetido.

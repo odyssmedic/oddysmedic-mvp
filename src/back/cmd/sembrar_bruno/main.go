@@ -73,6 +73,14 @@ func ejecutar(argumentos []string, salida, errores io.Writer) int {
 	}
 	// Misma política que la API: por defecto, solo misiones adaptables (el entorno de la demo).
 	soloAdaptables := os.Getenv("SOLO_MISIONES_ADAPTABLES") != "false"
+	// Y la misma duración del diagnóstico de inicio (DIAGNOSTICO_MISIONES, por defecto 5).
+	misionesDeDiagnostico := 5
+	if texto := os.Getenv("DIAGNOSTICO_MISIONES"); texto != "" {
+		if _, err := fmt.Sscanf(texto, "%d", &misionesDeDiagnostico); err != nil {
+			fmt.Fprintf(errores, "DIAGNOSTICO_MISIONES debe ser un número entero: %v\n", err)
+			return salidaMalUso
+		}
+	}
 
 	ctx := context.Background()
 	bd, err := repository.Conectar(ctx, direccion)
@@ -83,7 +91,7 @@ func ejecutar(argumentos []string, salida, errores io.Writer) int {
 	defer bd.Cerrar()
 
 	reloj := sembrador.NuevoRelojSimulado(hoy)
-	deps := sembrador.Construir(bd, repository.PoliticaDeVisibilidad{SoloAdaptables: soloAdaptables}, reloj)
+	deps := sembrador.Construir(bd, repository.PoliticaDeVisibilidad{SoloAdaptables: soloAdaptables}, misionesDeDiagnostico, reloj)
 	datos := sembrador.OpcionesPorDefecto(*semilla, hoy)
 	datos.Territorio = *territorio
 	resumen, err := sembrador.SembrarBruno(ctx, deps, datos)

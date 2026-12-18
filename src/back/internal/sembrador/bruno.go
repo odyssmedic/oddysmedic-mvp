@@ -101,9 +101,10 @@ type Dependencias struct {
 // reloj simulado en lugar del reloj real.
 //
 // Parámetros: bd, la conexión; visibilidad, la política de misiones visibles (la misma que usa la
-// API); reloj, el reloj simulado.
+// API); misionesDeDiagnostico, la duración del diagnóstico de inicio (DIAGNOSTICO_MISIONES);
+// reloj, el reloj simulado.
 // Devuelve las dependencias listas.
-func Construir(bd *repository.BaseDeDatos, visibilidad repository.PoliticaDeVisibilidad, reloj *RelojSimulado) Dependencias {
+func Construir(bd *repository.BaseDeDatos, visibilidad repository.PoliticaDeVisibilidad, misionesDeDiagnostico int, reloj *RelojSimulado) Dependencias {
 	estudiantes := repository.NuevoEstudiantePG(bd)
 	competencias := repository.NuevoCompetenciaPG(bd)
 	contenidoDelMotor := repository.NuevoMotorPG(bd, visibilidad)
@@ -112,9 +113,10 @@ func Construir(bd *repository.BaseDeDatos, visibilidad repository.PoliticaDeVisi
 	sesiones := repository.NuevoSesionPG(bd)
 	reinicio := repository.NuevoReinicioPG(bd)
 
-	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, reloj.Ahora)
+	motor := service.NuevoMotorService(bd, contenidoDelMotor, competencias, decisiones, sesiones, reloj.Ahora).
+		ConDiagnostico(misionesDeDiagnostico)
 	return Dependencias{
-		Sesiones:  service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones),
+		Sesiones:  service.NuevoSesionService(motor, contenidoVisible, sesiones, decisiones, estudiantes),
 		Catalogo:  service.NuevoCatalogoService(motor, contenidoVisible, competencias, estudiantes),
 		Demo:      service.NuevoDemoService(bd, estudiantes, reinicio),
 		Contenido: contenidoVisible,

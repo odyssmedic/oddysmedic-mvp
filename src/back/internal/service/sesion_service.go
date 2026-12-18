@@ -38,18 +38,19 @@ const (
 
 // SesionService atiende el recorrido de un alumno por una misión.
 type SesionService struct {
-	motor      *MotorService
-	contenido  repository.ContenidoRepository
-	sesiones   repository.SesionRepository
-	decisiones repository.DecisionRepository
+	motor       *MotorService
+	contenido   repository.ContenidoRepository
+	sesiones    repository.SesionRepository
+	decisiones  repository.DecisionRepository
+	estudiantes repository.EstudianteRepository
 }
 
 // NuevoSesionService construye el servicio de sesiones.
 //
 // Parámetros: motor, el tutor; contenido, sesiones y decisiones, los repositorios que lee.
 // Devuelve el servicio listo.
-func NuevoSesionService(motor *MotorService, contenido repository.ContenidoRepository, sesiones repository.SesionRepository, decisiones repository.DecisionRepository) *SesionService {
-	return &SesionService{motor: motor, contenido: contenido, sesiones: sesiones, decisiones: decisiones}
+func NuevoSesionService(motor *MotorService, contenido repository.ContenidoRepository, sesiones repository.SesionRepository, decisiones repository.DecisionRepository, estudiantes repository.EstudianteRepository) *SesionService {
+	return &SesionService{motor: motor, contenido: contenido, sesiones: sesiones, decisiones: decisiones, estudiantes: estudiantes}
 }
 
 // Iniciar crea la sesión de una misión y fija su plan de variantes.
@@ -100,7 +101,7 @@ func (s *SesionService) vista(ctx context.Context, sesion model.Sesion) (dto.Ses
 	}
 
 	ruta, actual := rutaDeLaSesion(paradas, intentos)
-	return dto.Sesion{
+	vista := dto.Sesion{
 		ID:     sesion.ID,
 		Estado: sesion.Estado,
 		Mision: misionDTO(mision, nil),
@@ -109,7 +110,29 @@ func (s *SesionService) vista(ctx context.Context, sesion model.Sesion) (dto.Ses
 		Paradas:             ruta,
 		ParadaActual:        actual,
 		Inicio:              sesion.Inicio,
-	}, nil
+	}
+	// El indicador del diagnóstico y el tutorial solo tienen sentido mientras se juega.
+	if sesion.Estado == model.SesionEnCurso {
+		if vista.Diagnostico, err = etapaDeDiagnostico(ctx, s.motor, sesion.EstudianteID); err != nil {
+			return dto.Sesion{}, err
+		}
+		if vista.TutorialPendiente, err = s.tutorialPendiente(ctx, sesion); err != nil {
+			return dto.Sesion{}, err
+		}
+	}
+	return vista, nil
+}
+
+// tutorialPendiente dice si en esta sesión hay que mostrar el tutorial: solo en la PRIMERA misión
+// del alumno y solo si todavía no lo vio u omitió (D-46).
+//
+// Parámetros: ctx; sesion. Errores: fallo de la base.
+func (s *SesionService) tutorialPendiente(ctx context.Context, sesion model.Sesion) (bool, error) {
+	estudiante, err := s.estudiantes.Obtener(ctx, sesion.EstudianteID)
+	if err != nil || estudiante.TutorialCompletado {
+		return false, err
+	}
+	return s.sesiones.EsLaPrimeraSesion(ctx, sesion.EstudianteID, sesion.ID)
 }
 
 // Parada devuelve una parada de la sesión: la pregunta, sus opciones y los datos del

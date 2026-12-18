@@ -32,6 +32,8 @@ type Transaccionador interface {
 type EstudianteRepository interface {
 	// Crear inserta un estudiante anónimo y lo devuelve con su id.
 	Crear(ctx context.Context) (model.Estudiante, error)
+	// MarcarTutorial guarda si el alumno ya vio u omitió el tutorial de la primera misión.
+	MarcarTutorial(ctx context.Context, id string, completado bool) error
 	// Existe dice si hay un estudiante con ese id.
 	Existe(ctx context.Context, id string) (bool, error)
 	// CrearConPerfil inserta un estudiante con nombre y correo. Con creadoEn vacío, la base pone
@@ -72,6 +74,8 @@ type MotorRepository interface {
 	// Variante devuelve d, n, k y las opciones de respuesta de una variante. Con
 	// bloquear = true reserva la fila hasta el final de la transacción.
 	Variante(ctx context.Context, varianteID string, bloquear bool) (model.VarianteDelMotor, error)
+	// MisionesCompletadas cuenta las misiones distintas (por código) que el alumno ya terminó.
+	MisionesCompletadas(ctx context.Context, estudianteID string) (int, error)
 	// GuardarCalibracion escribe los nuevos d y n de una variante.
 	GuardarCalibracion(ctx context.Context, varianteID string, dificultad float64, respuestas int) error
 	// CompetenciaPrincipal devuelve el código de la competencia principal de una pregunta,
@@ -141,6 +145,8 @@ type SesionRepository interface {
 	CompletarIntento(ctx context.Context, intento model.Intento) error
 	// IntentosDeSesion devuelve los intentos de una sesión en el orden de sus posiciones.
 	IntentosDeSesion(ctx context.Context, sesionID string) ([]model.Intento, error)
+	// EsLaPrimeraSesion dice si ninguna otra sesión del alumno empezó antes que esta.
+	EsLaPrimeraSesion(ctx context.Context, estudianteID, sesionID string) (bool, error)
 	// ExposicionesPrevias cuenta cuántas veces se le mostró antes al alumno la misma
 	// pregunta lógica (cualquier versión).
 	ExposicionesPrevias(ctx context.Context, estudianteID, preguntaID string) (int, error)

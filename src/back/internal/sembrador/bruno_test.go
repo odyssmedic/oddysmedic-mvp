@@ -19,6 +19,9 @@ import (
 // diagnóstica alta (el banco solo tiene 3 paradas de esa competencia visibles) y Manejo terapéutico bajo.
 const semillaDeLaDemo = 29
 
+// diagnosticoDeLaDemo es la duración del diagnóstico de inicio con la que se siembra a Bruno (DIAGNOSTICO_MISIONES).
+const diagnosticoDeLaDemo = 5
+
 // hoyDePrueba es la fecha de referencia fija de las pruebas (un viernes a media tarde).
 var hoyDePrueba = time.Date(2026, time.March, 20, 16, 0, 0, 0, time.Local)
 
@@ -34,7 +37,7 @@ func sembrarEnBaseNueva(t *testing.T, semilla int64) (*pruebas.Base, sembrador.R
 		t.Fatalf("cargar el banco: estado %q, error %v", importacion.Estado, err)
 	}
 	reloj := sembrador.NuevoRelojSimulado(hoyDePrueba)
-	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, reloj)
+	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, diagnosticoDeLaDemo, reloj)
 	resumen, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(semilla, hoyDePrueba))
 	if err != nil {
 		t.Fatalf("sembrar a Bruno: %v", err)
@@ -201,7 +204,7 @@ func TestSembrarBruno_EsDeterminista(t *testing.T) {
 // mensaje que dice cómo reiniciarlo (y no duplica nada).
 func TestSembrarBruno_NoSeSiembraDosVeces(t *testing.T) {
 	base, _ := sembrarEnBaseNueva(t, semillaDeLaDemo)
-	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, sembrador.NuevoRelojSimulado(hoyDePrueba))
+	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, diagnosticoDeLaDemo, sembrador.NuevoRelojSimulado(hoyDePrueba))
 	if _, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(semillaDeLaDemo, hoyDePrueba)); err == nil {
 		t.Fatal("sembrar a Bruno por segunda vez debía fallar")
 	}

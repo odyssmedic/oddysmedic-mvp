@@ -21,9 +21,11 @@ type Estudiante struct {
 	EtapaAcademica    *string // 1.º a 7.º año, Internado, Residente, Otro
 	// Nombre y Correo los llenan, por ahora, solo los perfiles de la demo; la Tarea 4 los usará
 	// para los alumnos reales. Son nil en un alumno anónimo.
-	Nombre   *string
-	Correo   *string
-	CreadoEn time.Time
+	Nombre *string
+	Correo *string
+	// TutorialCompletado: el alumno ya vio u omitió el tutorial de la primera misión (D-46).
+	TutorialCompletado bool
+	CreadoEn           time.Time
 }
 
 // Sesion es una exposición de un estudiante a una misión (a una revisión exacta de ella).
@@ -110,7 +112,7 @@ type DecisionAdaptativa struct {
 	ID                   string
 	EstudianteID         string
 	SesionOrigenID       *string // sesión que dio la evidencia para decidir
-	ReglaCodigo          string  // MOT-0001, MOT-0002 o MOT-0003
+	ReglaCodigo          string  // MOT-0001 … MOT-0005
 	MisionElegidaID      string
 	SesionDestinoID      *string  // sesión en la que se aplicó la decisión
 	ProbabilidadEstimada *float64 // P de acierto que el motor estimó para lo elegido

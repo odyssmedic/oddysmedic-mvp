@@ -22,6 +22,7 @@ import (
 const (
 	reglaAPIErrorRepetido = "error_repetido"
 	reglaAPICercana       = "cercana_a_tu_nivel"
+	reglaAPIDiagnostico   = "diagnostico"
 
 	decisionesEnElProgreso = 30
 	tipoSiguienteCaso      = "Siguiente misión"
@@ -58,6 +59,20 @@ func (s *CatalogoService) CrearEstudiante(ctx context.Context) (dto.Estudiante, 
 		return dto.Estudiante{}, err
 	}
 	return dto.Estudiante{ID: estudiante.ID}, nil
+}
+
+// CompletarTutorial marca como visto el tutorial de la primera misión.
+//
+// Parámetros: ctx; estudianteID. Errores: model.ErrNoEncontrado si el estudiante no existe.
+// Existe para que «Omitir» y «Terminar» del tutorial lo apaguen para siempre: la marca vive en el
+// estudiante (no en el navegador) y «Reiniciar este perfil» la quita (D-46).
+func (s *CatalogoService) CompletarTutorial(ctx context.Context, estudianteID string) error {
+	return s.estudiantes.MarcarTutorial(ctx, estudianteID, true)
+}
+
+// etapaDeDiagnostico arma el indicador «misión 2 de 5», o nil si el alumno ya salió del diagnóstico.
+func (s *CatalogoService) etapaDeDiagnostico(ctx context.Context, estudianteID string) (*dto.EtapaDeDiagnostico, error) {
+	return etapaDeDiagnostico(ctx, s.motor, estudianteID)
 }
 
 // ExisteEstudiante dice si un id corresponde a un estudiante.
@@ -198,6 +213,9 @@ func (s *CatalogoService) Mision(ctx context.Context, misionID, estudianteID str
 	}
 
 	detalle := dto.MisionDetalle{Mision: misionDTO(mision, recomendada), Competencias: []dto.Competencia{}}
+	if detalle.Diagnostico, err = s.etapaDeDiagnostico(ctx, estudianteID); err != nil {
+		return dto.MisionDetalle{}, err
+	}
 	vistas := map[string]bool{}
 	for _, parada := range paradas {
 		detalle.Paradas = append(detalle.Paradas, dto.ParadaDeRuta{Orden: parada.Orden, Titulo: parada.Titulo, Estado: paradaPendiente})
@@ -233,10 +251,18 @@ func (s *CatalogoService) SiguienteCaso(ctx context.Context, estudianteID string
 	if decision.ProbabilidadEstimada != nil {
 		respuesta.Probabilidad = enPorcentaje(*decision.ProbabilidadEstimada)
 	}
-	if decision.ReglaCodigo == model.ReglaErrorRepetido {
+	switch decision.ReglaCodigo {
+	case model.ReglaErrorRepetido:
 		respuesta.Regla = reglaAPIErrorRepetido
 		respuesta.Competencia, _ = decision.Detalle["competencia_codigo"].(string)
+	case model.ReglaDiagnostico:
+		respuesta.Regla = reglaAPIDiagnostico
 	}
+	etapa, err := s.etapaDeDiagnostico(ctx, estudianteID)
+	if err != nil {
+		return dto.SiguienteCaso{}, err
+	}
+	respuesta.Diagnostico = etapa
 	return respuesta, nil
 }
 

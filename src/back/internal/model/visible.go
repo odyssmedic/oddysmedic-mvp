@@ -72,6 +72,16 @@ type MisionVisible struct {
 	// Marcas son los resultados de esa sesión, una por parada: Correcta, Incorrecta, No sé u
 	// Omisión.
 	Marcas []string
+
+	// Continuacion es true si la misión CONTINÚA la historia de un caso: antes hay otra misión del
+	// mismo caso (ver repository.precedeA). Mostraría datos posteriores al diagnóstico.
+	Continuacion bool
+	// AnteriorID y AnteriorTitulo son la misión visible inmediatamente anterior de la historia
+	// (nil si no hay ninguna visible, aunque Continuacion sea true).
+	AnteriorID     *string
+	AnteriorTitulo *string
+	// AnteriorCompletada dice si el alumno ya completó alguna misión anterior de esta historia.
+	AnteriorCompletada bool
 }
 
 // ParadaDeMision es un paso de una misión con su título público.

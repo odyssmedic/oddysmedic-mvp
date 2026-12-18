@@ -184,12 +184,12 @@ func (r *CompetenciaPG) ListarDeEstudiante(ctx context.Context, estudianteID str
 }
 
 // columnasDeEstudiante son las columnas que lee leerEstudiante, en ese orden.
-const columnasDeEstudiante = `id, nombre, correo, creado_en`
+const columnasDeEstudiante = `id, nombre, correo, tutorial_completado, creado_en`
 
 // leerEstudiante copia una fila de estudiante en la estructura del dominio.
 func leerEstudiante(f fila) (model.Estudiante, error) {
 	var estudiante model.Estudiante
-	err := f.Scan(&estudiante.ID, &estudiante.Nombre, &estudiante.Correo, &estudiante.CreadoEn)
+	err := f.Scan(&estudiante.ID, &estudiante.Nombre, &estudiante.Correo, &estudiante.TutorialCompletado, &estudiante.CreadoEn)
 	return estudiante, err
 }
 
@@ -236,4 +236,20 @@ func (r *EstudiantePG) Obtener(ctx context.Context, id string) (model.Estudiante
 		return model.Estudiante{}, fmt.Errorf("obtener al estudiante %s: %w", id, traducirSinFilas(err))
 	}
 	return estudiante, nil
+}
+
+// MarcarTutorial guarda si el alumno ya vio u omitió el tutorial de la primera misión.
+//
+// Parámetros: ctx; id; completado. Errores: model.ErrNoEncontrado si el estudiante no existe.
+func (r *EstudiantePG) MarcarTutorial(ctx context.Context, id string, completado bool) error {
+	const sql = `UPDATE estudiante SET tutorial_completado = $2 WHERE id::text = $1`
+
+	etiqueta, err := r.bd.consultor(ctx).Exec(ctx, sql, id, completado)
+	if err != nil {
+		return fmt.Errorf("guardar el tutorial del estudiante %s: %w", id, err)
+	}
+	if etiqueta.RowsAffected() == 0 {
+		return fmt.Errorf("estudiante %s: %w", id, model.ErrNoEncontrado)
+	}
+	return nil
 }
