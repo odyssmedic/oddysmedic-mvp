@@ -58,8 +58,9 @@ VITE_API_URL=http://localhost:8088 corepack pnpm dev # contra la API
 
 ```bash
 # Backend (con Postgres levantado: docker compose up -d postgres)
+# Usa la base oddysmedic_test, que se crea sola: NUNCA toca la base de la demo (D-37).
 cd src/back
-TEST_DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable" go test ./...
+go test ./...
 
 # Front: tipos y build
 cd src/front
@@ -73,6 +74,13 @@ E2E_FRONT_URL=http://localhost:5173 corepack pnpm test:e2e --project=api
 ```
 
 La primera vez, Playwright necesita su navegador: `corepack pnpm exec playwright install chromium`.
+
+Los e2e del proyecto `api` juegan misiones de verdad en la base de la demo. Para dejarla limpia después
+(borra el progreso de los alumnos y devuelve cada variante a su dificultad inicial; pide confirmación):
+
+```bash
+./scripts/reiniciar_progreso.sh
+```
 
 ## Documentación
 
