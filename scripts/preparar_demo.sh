@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Deja la demo lista para presentar, en un solo comando.
+#
+#     ./scripts/preparar_demo.sh          pide confirmación antes de borrar el progreso
+#     ./scripts/preparar_demo.sh -si      sin preguntar (para correrlo desde otro script)
+#
+# Qué hace, en orden:
+#   1. Reinicia el progreso de TODOS los alumnos (con confirmación) y devuelve cada variante a su
+#      dificultad inicial. Ver scripts/reiniciar_progreso.sh.
+#   2. Vuelve a cargar el banco (docs/banco.xlsx) en la base. Es idempotente: no duplica nada.
+#   3. Siembra a Bruno (un alumno con ~14 misiones en las últimas 3 semanas, jugadas con la lógica
+#      REAL del motor y un reloj simulado) y deja el perfil «Alumno nuevo» vacío.
+#
+# IDEMPOTENTE: correrlo dos veces el mismo día da exactamente el mismo resultado (la historia de
+# Bruno sale de una semilla fija, y el paso 1 borra lo anterior antes de volver a sembrar).
+#
+# Requisitos: docker compose levantado (al menos Postgres: `docker compose up -d postgres`) y Go.
+# Variables opcionales: SEMILLA (por defecto 29), HOY (AAAA-MM-DD; por defecto hoy),
+# DATABASE_URL (por defecto la base de la demo).
+set -euo pipefail
+
+raiz="$(cd "$(dirname "$0")/.." && pwd)"
+puerto="${PUERTO_POSTGRES:-54330}"
+export DATABASE_URL="${DATABASE_URL:-postgres://oddys:oddys_local@localhost:${puerto}/oddysmedic?sslmode=disable}"
+
+# 0. ¿Hay base? Sin Postgres levantado, el resto fallaría con un mensaje confuso.
+if ! (exec 3<>"/dev/tcp/localhost/${puerto}") 2>/dev/null; then
+  echo "No hay Postgres en localhost:${puerto}. Levántalo con: docker compose up -d postgres" >&2
+  exit 1
+fi
+
+echo "== 1/3 Reiniciar el progreso =="
+"$raiz/scripts/reiniciar_progreso.sh" "$@"
+
+cd "$raiz/src/back"
+
+echo "== 2/3 Cargar el banco =="
+go run ./cmd/importer -archivo ../../docs/banco.xlsx -modo cargar -entorno demo | head -4
+
+echo "== 3/3 Sembrar a Bruno y dejar vacío al alumno nuevo =="
+argumentos=(-semilla "${SEMILLA:-29}")
+if [ -n "${HOY:-}" ]; then argumentos+=(-hoy "$HOY"); fi
+go run ./cmd/sembrar_bruno "${argumentos[@]}"
+
+echo
+echo "Listo. En la pantalla de entrada: «Entrar como Bruno» o «Empezar como alumno nuevo»."

@@ -12,7 +12,11 @@ test("con backend, navegar por todas las secciones no recarga la página", async
   await page.goto("/");
   const detector = await vigilarRecargas(page);
 
+  // La portada lleva a la pantalla de entrada; se entra como alumno nuevo.
   await page.getByRole("link", { name: "Empezar mi primera misión" }).click();
+  await expect(page).toHaveURL("/entrar");
+  await page.getByRole("button", { name: "Empezar como alumno nuevo" }).click();
+  await expect(page).toHaveURL("/inicio");
   await expect(page.getByText("Tu siguiente misión")).toBeVisible();
   const pestanas = page.getByRole("navigation", { name: "Navegación principal" });
 

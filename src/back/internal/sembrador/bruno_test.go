@@ -14,6 +14,11 @@ import (
 	"oddysmedic/internal/service"
 )
 
+// semillaDeLaDemo es la semilla con la que se siembra a Bruno en la demo (el valor por defecto de
+// cmd/sembrar_bruno). Se eligió entre 80 semillas porque da un perfil coherente: Formulación
+// diagnóstica alta (el banco solo tiene 3 paradas de esa competencia visibles) y Manejo terapéutico bajo.
+const semillaDeLaDemo = 29
+
 // hoyDePrueba es la fecha de referencia fija de las pruebas (un viernes a media tarde).
 var hoyDePrueba = time.Date(2026, time.March, 20, 16, 0, 0, 0, time.Local)
 
@@ -46,7 +51,7 @@ func sembrarEnBaseNueva(t *testing.T, semilla int64) (*pruebas.Base, sembrador.R
 //   - el perfil «Alumno nuevo» existe y está vacío;
 //   - las fechas de las decisiones del motor y de las calificaciones también son de la historia (no «ahora»).
 func TestSembrarBruno_HistoriaCreible(t *testing.T) {
-	base, resumen := sembrarEnBaseNueva(t, 2026)
+	base, resumen := sembrarEnBaseNueva(t, semillaDeLaDemo)
 	t.Log("\n" + resumen.Markdown())
 
 	if n := len(resumen.Misiones); n < 12 || n > 15 {
@@ -130,8 +135,15 @@ func TestSembrarBruno_HistoriaCreible(t *testing.T) {
 	if fuerte.Total < 3 || debil.Total < 3 {
 		t.Fatalf("pocas respuestas por competencia: %+v / %+v", fuerte, debil)
 	}
-	if p := float64(fuerte.Aciertos) / float64(fuerte.Total); p < 0.6 || p > 0.85 {
-		t.Errorf("Formulación diagnóstica: %.0f %% de aciertos; se esperaba ~70 %%", p*100)
+	// Solo hay 3 paradas de Formulación diagnóstica en misiones visibles: 3/3 es lo que da un nivel ~70 %.
+	if p := float64(fuerte.Aciertos) / float64(fuerte.Total); p < 0.6 {
+		t.Errorf("Formulación diagnóstica: %.0f %% de aciertos; debía ser su fortaleza (≥ 60 %%)", p*100)
+	}
+	if fuerte.Nivel < 60 || fuerte.Nivel > 80 {
+		t.Errorf("nivel de Formulación diagnóstica: %d %%; se esperaba ~70 %%", fuerte.Nivel)
+	}
+	if debil.Nivel > 35 {
+		t.Errorf("nivel de Manejo terapéutico: %d %%; debía ser su debilidad (≤ 35 %%)", debil.Nivel)
 	}
 	if p := float64(debil.Aciertos) / float64(debil.Total); p < 0.2 || p > 0.5 {
 		t.Errorf("Manejo terapéutico: %.0f %% de aciertos; se esperaba ~35 %%", p*100)
@@ -174,8 +186,8 @@ func TestSembrarBruno_HistoriaCreible(t *testing.T) {
 // distintas dan EXACTAMENTE el mismo Bruno (mismas misiones, respuestas, tiempos, fechas y θ).
 // Con otra semilla, el Bruno es distinto.
 func TestSembrarBruno_EsDeterminista(t *testing.T) {
-	_, a := sembrarEnBaseNueva(t, 2026)
-	_, b := sembrarEnBaseNueva(t, 2026)
+	_, a := sembrarEnBaseNueva(t, semillaDeLaDemo)
+	_, b := sembrarEnBaseNueva(t, semillaDeLaDemo)
 	if huellaDe(a) != huellaDe(b) {
 		t.Errorf("la misma semilla dio dos Brunos distintos:\n%s\n---\n%s", huellaDe(a), huellaDe(b))
 	}
@@ -188,9 +200,9 @@ func TestSembrarBruno_EsDeterminista(t *testing.T) {
 // TestSembrarBruno_NoSeSiembraDosVeces: si Bruno ya tiene progreso, sembrar de nuevo falla con un
 // mensaje que dice cómo reiniciarlo (y no duplica nada).
 func TestSembrarBruno_NoSeSiembraDosVeces(t *testing.T) {
-	base, _ := sembrarEnBaseNueva(t, 2026)
+	base, _ := sembrarEnBaseNueva(t, semillaDeLaDemo)
 	deps := sembrador.Construir(base.BD, repository.PoliticaDeVisibilidad{SoloAdaptables: true}, sembrador.NuevoRelojSimulado(hoyDePrueba))
-	if _, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(2026, hoyDePrueba)); err == nil {
+	if _, err := sembrador.SembrarBruno(context.Background(), deps, sembrador.OpcionesPorDefecto(semillaDeLaDemo, hoyDePrueba)); err == nil {
 		t.Fatal("sembrar a Bruno por segunda vez debía fallar")
 	}
 }

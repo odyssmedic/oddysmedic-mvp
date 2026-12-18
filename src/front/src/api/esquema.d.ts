@@ -21,6 +21,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/demo/perfiles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Los perfiles que ofrece la pantalla de entrada de la demo
+     * @description TEMPORAL hasta la Tarea 4. «Bruno» solo está disponible si se sembró (`scripts/preparar_demo.sh`); «nuevo» siempre.
+     */
+    get: operations["listarPerfilesDemo"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/demo/entrar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Entra como un perfil de la demo y devuelve su id de estudiante
+     * @description TEMPORAL hasta la Tarea 4. El id devuelto se envía después en `X-Estudiante-Id`. El perfil «nuevo» se crea si no existe; «bruno» devuelve 404 si aún no se sembró.
+     */
+    post: operations["entrarComoPerfilDemo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/demo/reiniciar": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Borra el progreso del perfil actual (solo el perfil «nuevo»)
+     * @description TEMPORAL hasta la Tarea 4. Borra únicamente el progreso del estudiante identificado (sesiones, respuestas, niveles, decisiones y calificaciones). No toca la calibración de las variantes, que es global. Con Bruno o un alumno anónimo responde 409.
+     */
+    post: operations["reiniciarPerfilDemo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/estudiantes": {
     parameters: {
       query?: never;
@@ -320,6 +380,30 @@ export interface components {
     Estudiante: {
       /** Format: uuid */
       id: string;
+    };
+    PerfilDemo: {
+      /** @enum {string} */
+      perfil: "bruno" | "nuevo";
+      nombre: string;
+      descripcion: string;
+      /** @description Falso si el perfil aún no existe en la base (Bruno sin sembrar). */
+      disponible: boolean;
+      reiniciable: boolean;
+    };
+    PerfilesDemo: {
+      perfiles: components["schemas"]["PerfilDemo"][];
+    };
+    EntrarDemo: {
+      /** @enum {string} */
+      perfil: "bruno" | "nuevo";
+    };
+    EntradaDemo: {
+      /** Format: uuid */
+      estudiante_id: string;
+      /** @enum {string} */
+      perfil: "bruno" | "nuevo";
+      nombre: string;
+      reiniciable: boolean;
     };
     /** @enum {string} */
     EstadoDeNavegacion: "Disponible" | "Próximamente";
@@ -765,6 +849,71 @@ export interface operations {
           "application/json": components["schemas"]["Salud"];
         };
       };
+    };
+  };
+  listarPerfilesDemo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Los perfiles, con su disponibilidad */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PerfilesDemo"];
+        };
+      };
+    };
+  };
+  entrarComoPerfilDemo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EntrarDemo"];
+      };
+    };
+    responses: {
+      /** @description Con quién se entró */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["EntradaDemo"];
+        };
+      };
+      404: components["responses"]["NoEncontrado"];
+    };
+  };
+  reiniciarPerfilDemo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Progreso borrado */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["SinEstudiante"];
+      409: components["responses"]["Conflicto"];
     };
   };
   crearEstudiante: {

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { CompassLogo, CompassRose, Portrait } from "../components/comunes";
 import type { PerfilDeRetrato } from "../components/portraits";
 import { heartbeatPath } from "../components/icons";
+import { useFuente } from "../datos/contexto";
 
 const heroDonePath = "M74 380C150 380 130 250 250 250";
 
@@ -90,6 +91,7 @@ function SpecialtyCard({
   patient: PerfilDeRetrato;
   active?: boolean;
 }) {
+  const fuente = useFuente();
   const content = (
     <>
       <Portrait paciente={patient} />
@@ -101,7 +103,7 @@ function SpecialtyCard({
   );
   // Solo la especialidad disponible lleva a algún sitio; las demás dicen «Muy pronto».
   return active ? (
-    <Link className="specialty-card active" to="/inicio">
+    <Link className="specialty-card active" to={fuente.entrada ? "/entrar" : "/inicio"}>
       {content}
     </Link>
   ) : (
@@ -110,8 +112,14 @@ function SpecialtyCard({
 }
 
 function ButtonLink({ children, secondary = false }: { children: ReactNode; secondary?: boolean }) {
+  // Con backend se entra por la pantalla de perfiles de la demo (TEMPORAL hasta la Tarea 4); sin
+  // backend (la demo de Vercel) se va directo al inicio.
+  const fuente = useFuente();
   return (
-    <Link className={`button-link ${secondary ? "secondary" : ""}`} to="/inicio">
+    <Link
+      className={`button-link ${secondary ? "secondary" : ""}`}
+      to={fuente.entrada ? "/entrar" : "/inicio"}
+    >
       {children}
     </Link>
   );
@@ -166,9 +174,21 @@ export function LandingPage() {
           <div className="specialty-grid">
             {/* Antes decía «26 casos», escrito a mano. La cifra real está dentro, en Explorar. */}
             <SpecialtyCard title="Endocrinología" description="Disponible" patient={ELENA} active />
-            <SpecialtyCard title="Cardiología" description="Muy pronto" patient={PACIENTES_PROXIMOS[0]} />
-            <SpecialtyCard title="Neurología" description="Muy pronto" patient={PACIENTES_PROXIMOS[1]} />
-            <SpecialtyCard title="Emergencias" description="Muy pronto" patient={PACIENTES_PROXIMOS[2]} />
+            <SpecialtyCard
+              title="Cardiología"
+              description="Muy pronto"
+              patient={PACIENTES_PROXIMOS[0]}
+            />
+            <SpecialtyCard
+              title="Neurología"
+              description="Muy pronto"
+              patient={PACIENTES_PROXIMOS[1]}
+            />
+            <SpecialtyCard
+              title="Emergencias"
+              description="Muy pronto"
+              patient={PACIENTES_PROXIMOS[2]}
+            />
           </div>
         </div>
       </section>

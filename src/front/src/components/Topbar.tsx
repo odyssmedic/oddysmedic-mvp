@@ -11,20 +11,31 @@ import { CompassLogo, Portrait } from "./comunes";
 import type { PerfilDeRetrato } from "./portraits";
 import { useReinicio } from "./reinicio";
 
-/** El retrato del alumno invitado: no es un paciente, pero se dibuja con la misma función. */
-const RETRATO_DEL_ALUMNO: PerfilDeRetrato = {
-  alias: "Bruno",
-  sexo: "Masculino",
-  edad: 28,
-  unidad_edad: "Años",
-};
+/**
+ * El retrato del alumno: no es un paciente, pero se dibuja con la misma función. Bruno es un joven;
+ * cualquier otro nombre (el alumno nuevo, un invitado) no tiene sexo ni edad definidos.
+ */
+function retratoDelAlumno(nombre: string): PerfilDeRetrato {
+  return nombre === "Bruno"
+    ? { alias: "Bruno", sexo: "Masculino", edad: 28, unidad_edad: "Años" }
+    : { alias: nombre };
+}
 
-/** Quién es el alumno, para mostrarlo en la barra. TODO(auth): saldrá de la sesión. */
+/**
+ * Quién es el alumno, para mostrarlo en la barra.
+ * TODO(auth): saldrá de la sesión. Hoy sale del perfil con el que se entró (datos/identidad.ts).
+ */
 export function useAlumno() {
   const fuente = useFuente();
-  return fuente.demo
-    ? { nombre: "Bruno", detalle: "5.º año" }
-    : { nombre: "Tú", detalle: "Invitado" };
+  if (fuente.demo) return { nombre: "Bruno", detalle: "5.º año" };
+  const perfil = fuente.entrada?.actual();
+  if (perfil) {
+    return {
+      nombre: perfil.nombre,
+      detalle: perfil.reiniciable ? "Perfil vacío" : "Alumno de la demo",
+    };
+  }
+  return { nombre: "Tú", detalle: "Invitado" };
 }
 
 /**
@@ -33,7 +44,12 @@ export function useAlumno() {
  */
 function AccountMenu({ compact = false }: { compact?: boolean }) {
   const alumno = useAlumno();
+  const fuente = useFuente();
   const onReiniciar = useReinicio();
+  // Con backend solo se puede reiniciar el perfil vacío; reiniciar a Bruno borraría su historia.
+  const puedeReiniciar = fuente.demo
+    ? Boolean(onReiniciar)
+    : Boolean(fuente.entrada?.actual()?.reiniciable);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +91,7 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         ref={triggerRef}
         type="button"
       >
-        <Portrait paciente={RETRATO_DEL_ALUMNO} />
+        <Portrait paciente={retratoDelAlumno(alumno.nombre)} />
         {!compact && (
           <span className="account-name">
             <strong>{alumno.nombre}</strong>
@@ -90,7 +106,7 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         <Link onClick={() => setOpen(false)} to="/progreso">
           Mi progreso
         </Link>
-        {onReiniciar && (
+        {onReiniciar && puedeReiniciar && (
           <button
             onClick={() => {
               setOpen(false);
@@ -98,10 +114,16 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
             }}
             type="button"
           >
-            Reiniciar demo
+            {fuente.demo ? "Reiniciar demo" : "Reiniciar este perfil"}
           </button>
         )}
-        <Link to="/">Salir</Link>
+        {fuente.entrada ? (
+          <Link onClick={() => setOpen(false)} to="/entrar">
+            Cambiar de perfil
+          </Link>
+        ) : (
+          <Link to="/">Salir</Link>
+        )}
       </div>
     </div>
   );

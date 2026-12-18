@@ -10,7 +10,7 @@
 //
 // Uso (normalmente a través de scripts/preparar_demo.sh):
 //
-//	sembrar_bruno                          semilla 2026, hoy como fecha de referencia
+//	sembrar_bruno                          semilla 29, hoy como fecha de referencia
 //	sembrar_bruno -semilla 7 -hoy 2026-03-20 -informe docs/verificacion/evidencia/bruno.md
 //
 // Falla si Bruno ya tiene progreso (reinícialo antes con scripts/reiniciar_progreso.sh). La base se
@@ -36,7 +36,7 @@ const (
 	salidaCorrecta    = 0
 	salidaConFallos   = 1
 	salidaMalUso      = 2
-	semillaPorDefecto = 2026
+	semillaPorDefecto = 29
 	formatoDeFecha    = "2006-01-02"
 )
 

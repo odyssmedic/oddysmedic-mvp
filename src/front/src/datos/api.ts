@@ -3,88 +3,60 @@
 // Responsabilidad: traducir cada método de FuenteDeDatos a su endpoint. No calcula nada: el motor,
 // la corrección y las cifras del progreso las decide el servidor. El navegador solo muestra.
 import { crearCliente, desenvolver, ErrorDeApi, type Cliente } from "../api/cliente";
-import type { FuenteDeDatos, SolicitudDeImportacion } from "./fuente";
-
-/** Clave de localStorage donde se recuerda el id del alumno anónimo. */
-const CLAVE_ESTUDIANTE = "oddys-estudiante-id";
-
-/**
- * Guarda y recupera el id del alumno.
- *
- * TODO(auth): mientras no haya inicio de sesión, cada navegador crea un alumno anónimo la
- * primera vez y lo recuerda en localStorage. Con autenticación, este objeto desaparece: el
- * servidor sabrá quién es el alumno por su sesión.
- */
-class IdentidadLocal {
-  private enCurso: Promise<string> | null = null;
-
-  constructor(private readonly crear: () => Promise<string>) {}
-
-  /** El id guardado, o null. localStorage puede no existir (modo privado): se tolera. */
-  leer(): string | null {
-    try {
-      return localStorage.getItem(CLAVE_ESTUDIANTE);
-    } catch {
-      return null;
-    }
-  }
-
-  /** Devuelve el id guardado o crea uno. Si varias pantallas lo piden a la vez, se crea uno solo. */
-  async asegurar(): Promise<string> {
-    const guardado = this.leer();
-    if (guardado) return guardado;
-    this.enCurso ??= this.crear().then((id) => {
-      try {
-        localStorage.setItem(CLAVE_ESTUDIANTE, id);
-      } catch {
-        // Sin almacenamiento el id vale solo para esta pestaña.
-      }
-      return id;
-    });
-    return this.enCurso;
-  }
-
-  /** Olvida el id (por ejemplo, si la base se reinició y el alumno ya no existe). */
-  olvidar() {
-    this.enCurso = null;
-    try {
-      localStorage.removeItem(CLAVE_ESTUDIANTE);
-    } catch {
-      // nada que borrar
-    }
-  }
-}
+import type { FuenteDeDatos, OpcionesDeEntrada, SolicitudDeImportacion } from "./fuente";
+import { identidad, type PerfilDeEntrada } from "./identidad";
 
 export class ApiDataSource implements FuenteDeDatos {
   readonly tipo = "api" as const;
   private readonly cliente: Cliente;
-  private readonly identidad: IdentidadLocal;
-  private idEnMemoria: string | null = null;
 
   /** @param urlBase dirección del backend (VITE_API_URL). */
   constructor(urlBase: string) {
-    this.cliente = crearCliente(urlBase, () => this.idEnMemoria ?? this.identidad.leer());
-    this.identidad = new IdentidadLocal(async () => {
-      const creado = await desenvolver(this.cliente.POST("/api/estudiantes"));
-      return creado.id;
-    });
+    // El id del alumno lo guarda el módulo de identidad (temporal hasta la Tarea 4).
+    this.cliente = crearCliente(urlBase, () => identidad.estudianteId());
   }
+
+  /**
+   * Los perfiles de la demo (pantalla de entrada). TEMPORAL hasta la Tarea 4: con el login real,
+   * esto se reemplaza por la sesión y `entrada` desaparece de la interfaz.
+   */
+  readonly entrada: OpcionesDeEntrada = {
+    perfiles: () => desenvolver(this.cliente.GET("/api/demo/perfiles")),
+    entrar: async (perfil) => {
+      const entrada = await desenvolver(
+        this.cliente.POST("/api/demo/entrar", { body: { perfil } }),
+      );
+      identidad.guardar(entrada.estudiante_id, {
+        perfil: entrada.perfil,
+        nombre: entrada.nombre,
+        reiniciable: entrada.reiniciable,
+      });
+      return entrada;
+    },
+    reiniciar: async () => {
+      await this.comoAlumno(() => desenvolver(this.cliente.POST("/api/demo/reiniciar")));
+    },
+    hayAlumno: () => identidad.estudianteId() !== null,
+    actual: (): PerfilDeEntrada | null => identidad.perfil(),
+    salir: () => identidad.olvidar(),
+  };
 
   /**
    * Ejecuta una petición que necesita identificar al alumno.
    *
-   * Si el servidor dice que el alumno no existe (por ejemplo, porque se borró la base), se crea
-   * uno nuevo y se reintenta una vez.
+   * Sin alumno (no se ha entrado) o si el servidor ya no lo conoce (por ejemplo, porque se reinició
+   * la base), se olvida la identidad y se avisa a la aplicación, que vuelve a la pantalla de entrada.
    */
   private async comoAlumno<T>(peticion: () => Promise<T>): Promise<T> {
-    this.idEnMemoria = await this.identidad.asegurar();
+    if (!identidad.estudianteId()) {
+      identidad.avisarQueSePerdio();
+      throw new ErrorDeApi(401, "sin_estudiante", "Elige un perfil para entrar.");
+    }
     try {
       return await peticion();
     } catch (error) {
       if (error instanceof ErrorDeApi && error.codigo === "estudiante_desconocido") {
-        this.identidad.olvidar();
-        this.idEnMemoria = await this.identidad.asegurar();
-        return peticion();
+        identidad.avisarQueSePerdio();
       }
       throw error;
     }

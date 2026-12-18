@@ -2,6 +2,7 @@
 // siguiente caso. Cada prueba usa un navegador nuevo, así que es un alumno nuevo.
 import { expect, test, type Page } from "@playwright/test";
 import { vigilarRecargas } from "../sinRecarga";
+import { nuevoAlumno } from "./apoyo";
 
 // El caso de Elena: 3 paradas y corrección «Tras confirmar». La primera opción es la correcta.
 const MISION = "Consulta por cansancio";
@@ -11,7 +12,12 @@ async function responderConLaPrimeraOpcion(page: Page) {
   await page.getByRole("button", { name: "Responder" }).click();
 }
 
-test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async ({ page }) => {
+test("alumno: inicio, misión, tres paradas, resultado y siguiente caso", async ({
+  page,
+  request,
+}) => {
+  // Un alumno nuevo solo para esta prueba (el perfil «nuevo» de la demo se comparte).
+  await nuevoAlumno(page, request);
   await page.goto("/inicio");
 
   // Inicio: el motor ya recomienda un caso.

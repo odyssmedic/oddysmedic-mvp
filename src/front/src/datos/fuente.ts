@@ -17,6 +17,9 @@ export type Mundos = Esquemas["Mundos"];
 export type Territorios = Esquemas["Territorios"];
 export type Misiones = Esquemas["Misiones"];
 export type Mision = Esquemas["Mision"];
+export type PerfilesDemo = Esquemas["PerfilesDemo"];
+export type PerfilDemo = Esquemas["PerfilDemo"];
+export type EntradaDemo = Esquemas["EntradaDemo"];
 export type Paciente = Esquemas["Paciente"];
 export type MisionDetalle = Esquemas["MisionDetalle"];
 export type Sesion = Esquemas["Sesion"];
@@ -56,6 +59,25 @@ export type OpcionesDeDemo = {
   reiniciar: () => void;
 };
 
+/**
+ * La entrada por perfiles de la demo: «Entrar como Bruno» o «Empezar como alumno nuevo».
+ * TEMPORAL hasta la Tarea 4 (inicio de sesión real). Solo la tiene ApiDataSource.
+ */
+export type OpcionesDeEntrada = {
+  /** Los perfiles que ofrece la pantalla de entrada, con su disponibilidad. */
+  perfiles: () => Promise<PerfilesDemo>;
+  /** Entra como un perfil: el servidor devuelve su estudiante y queda recordado. */
+  entrar: (perfil: "bruno" | "nuevo") => Promise<EntradaDemo>;
+  /** Borra el progreso del perfil actual (solo el perfil nuevo). */
+  reiniciar: () => Promise<void>;
+  /** ¿Hay un estudiante identificado (de un perfil de la demo o anónimo)? */
+  hayAlumno: () => boolean;
+  /** Con quién se entró (un perfil de la demo), o null si no se entró por un perfil. */
+  actual: () => import("./identidad").PerfilDeEntrada | null;
+  /** Olvida el perfil actual (vuelve a la pantalla de entrada). */
+  salir: () => void;
+};
+
 /** Todo lo que el front puede pedir. Cada método equivale a un endpoint de la API. */
 export interface FuenteDeDatos {
   /** "api" o "demo": solo para mostrar avisos (por ejemplo, en la pantalla de administración). */
@@ -83,6 +105,9 @@ export interface FuenteDeDatos {
   importar(solicitud: SolicitudDeImportacion): Promise<Importacion>;
   importaciones(): Promise<Importaciones>;
 
-  /** Solo existe en el modo demostración. */
+  /** Solo existe en el modo demostración sin backend. */
   readonly demo?: OpcionesDeDemo;
+
+  /** Solo existe con backend: la pantalla de entrada por perfiles (TEMPORAL hasta la Tarea 4). */
+  readonly entrada?: OpcionesDeEntrada;
 }

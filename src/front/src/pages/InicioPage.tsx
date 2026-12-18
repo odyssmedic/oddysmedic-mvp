@@ -16,6 +16,7 @@ import {
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga, Vacio } from "../components/EstadoDeCarga";
 import { ArrowRightIcon, ClockIcon } from "../components/icons";
+import { useReinicio } from "../components/reinicio";
 import { LoggedTopbar, useAlumno } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
 import type { Progreso, SiguienteCaso } from "../datos/fuente";
@@ -197,6 +198,8 @@ function RecentCase({
 export function StudentHome() {
   const fuente = useFuente();
   const alumno = useAlumno();
+  const reiniciar = useReinicio();
+  const puedeReiniciar = Boolean(fuente.entrada?.actual()?.reiniciable);
   const siguiente = useConsulta(() => fuente.siguienteCaso(), [fuente]);
   const progreso = useConsulta(() => fuente.progreso(), [fuente]);
 
@@ -214,8 +217,22 @@ export function StudentHome() {
       />
       <main className="student-main">
         <div className="home-greeting">
-          <h1>{fuente.demo ? `Hola, ${alumno.nombre}` : "Hola"}</h1>
-          <p>Sigue donde lo dejaste.</p>
+          <h1>{fuente.demo || fuente.entrada ? `Hola, ${alumno.nombre}` : "Hola"}</h1>
+          <p>
+            {puedeReiniciar
+              ? "Perfil vacío: tus respuestas arrancan el motor desde cero."
+              : "Sigue donde lo dejaste."}
+          </p>
+          {/* Solo el perfil vacío de la demo: borra SU progreso y vuelve a empezar. */}
+          {puedeReiniciar && reiniciar && (
+            <button
+              className="button-link secondary reiniciar-perfil"
+              onClick={reiniciar}
+              type="button"
+            >
+              Reiniciar este perfil
+            </button>
+          )}
         </div>
         {siguiente.estado === "error" && siguiente.error.estado === 404 ? (
           <Vacio>

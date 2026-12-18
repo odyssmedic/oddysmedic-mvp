@@ -5289,3 +5289,115 @@ button.button-link:disabled {
 @media (max-width: 420px) {
   .case-stamp { width: 84px; height: 84px; margin: 40px 0 0 -8px; }
 }
+
+/* Corrección en pantallas chicas: «Por qué no» pasa DEBAJO del texto de la opción. Al lado, le
+   quitaba ancho al texto (las opciones C y D quedaban de 4 o 5 líneas muy angostas). */
+@media (max-width: 520px) {
+  .answer-wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .why-not button {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin: -2px 16px 12px 62px;
+  }
+}
+
+/* ---------- Entrada a la demo («/entrar»): dos perfiles en vez de login (TEMPORAL hasta la Tarea 4) ---------- */
+.entrada-page {
+  min-height: 100vh;
+  background: var(--paper);
+}
+.entrada-cabecera {
+  display: flex;
+  align-items: center;
+  height: 72px;
+  padding: 0 32px;
+  border-bottom: 1px solid #e3e1f0;
+  background: white;
+}
+.entrada-contenido {
+  width: min(960px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 56px 0 96px;
+}
+.entrada-contenido h1 {
+  margin: 0 0 12px;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.entrada-lead {
+  max-width: 560px;
+  margin: 0 0 32px;
+  color: #5d5b7a;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.entrada-opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entrada-opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 32px;
+}
+.entrada-opcion .portrait {
+  width: 96px;
+  margin-bottom: 8px;
+}
+.entrada-opcion h2 {
+  margin: 0;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.entrada-opcion p {
+  margin: 0;
+  color: #5d5b7a;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.entrada-boton {
+  align-self: stretch;
+  margin-top: 16px;
+  cursor: pointer;
+}
+.entrada-boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.entrada-aviso {
+  font-size: 14px;
+}
+.reiniciar-perfil {
+  margin-top: 12px;
+  cursor: pointer;
+}
+@media (max-width: 720px) {
+  .entrada-contenido {
+    width: calc(100% - 32px);
+    padding-top: 32px;
+  }
+  .entrada-contenido h1 {
+    font-size: 30px;
+  }
+  .entrada-opciones {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entrada-opcion {
+    padding: 24px;
+  }
+}
