@@ -23,6 +23,19 @@ export function formatShortDate(at: number) {
   return fechaCorta.format(at).replace(".", "");
 }
 
+const fechaYHora = new Intl.DateTimeFormat("es", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+/** «18 dic, 21:36». */
+export function formatFechaYHora(at: number) {
+  return fechaYHora.format(at).replace(/\./g, "");
+}
+
 /** «hoy», «ayer», «hace 2 días»; pasadas cuatro semanas, la fecha. */
 export function formatRelativeDay(at: number, now = Date.now()) {
   const inicioDe = (tiempo: number) => new Date(tiempo).setHours(0, 0, 0, 0);
@@ -67,11 +80,7 @@ export function edadDePaciente(edad?: number, unidad?: string) {
  * «Elena, 68 años». Si la edad no está definida, solo el nombre («Hugo»). Es el texto con que
  * TODAS las tarjetas nombran al paciente.
  */
-export function pacienteConEdad(paciente: {
-  alias: string;
-  edad?: number;
-  unidad_edad?: string;
-}) {
+export function pacienteConEdad(paciente: { alias: string; edad?: number; unidad_edad?: string }) {
   const nombre = nombreDePaciente(paciente.alias);
   const edad = edadDePaciente(paciente.edad, paciente.unidad_edad);
   return edad ? `${nombre}, ${edad}` : nombre;

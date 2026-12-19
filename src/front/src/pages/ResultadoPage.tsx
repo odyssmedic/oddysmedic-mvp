@@ -3,25 +3,24 @@
 // Responsabilidad: presentación. Las cuentas, la corrección de cada parada y el antes → después
 // de cada competencia llegan calculados de la fuente. Aquí se dibujan, se pide la siguiente misión
 // y se ofrece la calificación de 1 a 5.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { CalificacionCaso } from "../components/CalificacionCaso";
 import type { PerfilDeRetrato } from "../components/portraits";
-import { OutcomeDonut, TimeBars } from "../components/charts";
+import { OutcomeDonut } from "../components/charts";
 import {
   CompassLogo,
   CompetencyStatus,
   Portrait,
-  ResultIcon,
   StopMark,
   estadoDeMarca,
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
 import { PerlaClinica } from "../components/experiencia";
-import { ArrowRightIcon, CompetencyIcon } from "../components/icons";
+import { ArrowRightIcon, ChevronIcon, CompetencyIcon } from "../components/icons";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Competencia, Resultado, SiguienteCaso } from "../datos/fuente";
+import type { Competencia, ParadaResuelta, Resultado, SiguienteCaso } from "../datos/fuente";
 import { useConsulta } from "../hooks/useConsulta";
 import { formatDuration, pacienteConEdad } from "../utilidades/formato";
 import { rutaDelTerritorioDe } from "./ExplorarPages";
@@ -155,14 +154,138 @@ function NextCaseAside({ siguiente }: { siguiente: SiguienteCaso }) {
   );
 }
 
+/** Segundos → «7 min» o «45 s» para el «≈ esperado»: sin segundos sueltos cuando hay minutos. */
+function aproximado(segundos: number) {
+  return segundos >= 90 ? `${Math.round(segundos / 60)} min` : formatDuration(segundos);
+}
+
+/**
+ * Cuánto tardó el alumno frente a lo estimado, en una frase: total, «más rápido / más lento / dentro
+ * de lo esperado» (con un margen de ±20 %) y la parada en la que más se detuvo.
+ */
+function TiempoDeLaMision({ resultado }: { resultado: Resultado }) {
+  const { tiempo_total_s: total, tiempo_estimado_s: estimado } = resultado.resumen;
+  const proporcion = estimado > 0 ? total / estimado : 1;
+  const veredicto =
+    proporcion < 0.8
+      ? "más rápido de lo esperado"
+      : proporcion > 1.2
+        ? "más lento de lo esperado"
+        : "dentro de lo esperado";
+  const masLenta = resultado.paradas.reduce<ParadaResuelta | null>(
+    (mayor, parada) =>
+      parada.correccion.tiempo_s > (mayor?.correccion.tiempo_s ?? 0) ? parada : mayor,
+    null,
+  );
+  return (
+    <section className="result-time card">
+      <h2>Tiempo</h2>
+      <p className="time-total">
+        <strong>{formatDuration(total)}</strong>
+        {estimado > 0 && (
+          <span>
+            {veredicto} (≈ {aproximado(estimado)})
+          </span>
+        )}
+      </p>
+      {masLenta && (
+        <p className="time-slowest">
+          Donde más te detuviste: <strong>{masLenta.titulo}</strong> (
+          {formatDuration(masLenta.correccion.tiempo_s)})
+        </p>
+      )}
+    </section>
+  );
+}
+
+const claseDeMarca = (marca?: string) =>
+  marca === "Correcta" ? "correct" : marca === "Incorrecta" ? "wrong" : "neutral";
+
+/**
+ * «Qué pasó en cada parada» como una línea de tiempo vertical de tarjetas. La parada de refuerzo
+ * (pregunta tipo examen) lleva una tarjeta distinta, con su etiqueta y su enunciado en texto normal.
+ */
+function LineaDeTiempoDeParadas({ paradas }: { paradas: ParadaResuelta[] }) {
+  return (
+    <section className="stops-summary-card card">
+      <h2>Qué pasó en cada parada</h2>
+      <ol className="stops-timeline">
+        {paradas.map((parada) => (
+          <TarjetaDeParada key={parada.orden} parada={parada} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function TarjetaDeParada({ parada }: { parada: ParadaResuelta }) {
+  const [abierta, setAbierta] = useState(false);
+  const panel = useId();
+  const marca = parada.correccion.resultado;
+  const correcta = parada.correccion.opciones.find(({ es_correcta }) => es_correcta);
+  const elegida = parada.correccion.opciones.find(({ elegida: e }) => e);
+  const esRefuerzo = parada.tipo === "Refuerzo";
+  return (
+    <li className={`stop-card ${claseDeMarca(marca)}${esRefuerzo ? " exam" : ""}`}>
+      <span aria-hidden="true" className="stop-card-dot" />
+      <article>
+        <header className="stop-card-head">
+          <h3>{parada.titulo}</h3>
+          {esRefuerzo && <span className="stop-card-tag">Tipo examen</span>}
+          <span className="stop-card-result">
+            {marca === "Correcta" ? "Acierto" : marca === "Incorrecta" ? "Error" : "No sé"}
+          </span>
+          <time dateTime={`PT${parada.correccion.tiempo_s}S`}>
+            {formatDuration(parada.correccion.tiempo_s)}
+          </time>
+        </header>
+        {esRefuerzo && <p className="stop-card-question">{parada.enunciado}</p>}
+        <dl className="stop-card-answers">
+          <div>
+            <dt>Tu respuesta</dt>
+            <dd>{parada.respuesta_texto}</dd>
+          </div>
+          {correcta && marca !== "Correcta" && (
+            <div>
+              <dt>Correcta</dt>
+              <dd>{correcta.texto}</dd>
+            </div>
+          )}
+          {elegida?.error_probable && (
+            <div>
+              <dt>Error probable</dt>
+              <dd>{elegida.error_probable}</dd>
+            </div>
+          )}
+        </dl>
+        <button
+          aria-controls={panel}
+          aria-expanded={abierta}
+          className="stop-card-toggle"
+          onClick={() => setAbierta((v) => !v)}
+          type="button"
+        >
+          Ver explicación
+          <ChevronIcon />
+        </button>
+        {abierta && (
+          <div className="stop-card-explanation" id={panel}>
+            <p>{parada.correccion.explicacion}</p>
+            {parada.correccion.para_recordar && (
+              <p className="stop-card-remember">Para recordar: {parada.correccion.para_recordar}</p>
+            )}
+          </div>
+        )}
+      </article>
+    </li>
+  );
+}
+
 function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
   const fuente = useFuente();
   const closing = useCierreNuevo(resultado.sesion_id);
   const siguiente = useConsulta(() => fuente.siguienteCaso(), [fuente, resultado.sesion_id]);
   const { resumen } = resultado;
-  const estimadoPorParada = resumen.total
-    ? Math.round(resumen.tiempo_estimado_s / resumen.total)
-    : 0;
   // La sesión es real (no un caso del historial de ejemplo) si tiene preguntas que mostrar.
   const calificable = resultado.paradas.some(({ enunciado }) => enunciado);
   // El refuerzo (preguntas tipo examen) se cuenta aparte: el resumen del caso no lo incluye.
@@ -173,25 +296,25 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
 
   return (
     <>
+      {/* La ruta ocupa su propia fila, centrada respecto del contenido de la página. */}
+      <div className="result-route">
+        <div
+          className="completed-route"
+          style={{ "--paradas": resultado.paradas.length } as CSSProperties}
+        >
+          <div className="completed-route-line" />
+          {resultado.paradas.map((parada) => (
+            <div className="completed-stop" key={parada.orden}>
+              <span className={`completed-dot ${estadoDeMarca(parada.correccion.resultado)}`}>
+                <StopMark marca={parada.correccion.resultado ?? "Omisión"} />
+              </span>
+              <span>{parada.titulo}</span>
+            </div>
+          ))}
+        </div>
+      </div>
       <header className={`result-head ${closing ? "is-closing" : ""}`}>
         <div className="result-head-copy">
-          <div className="result-route">
-            <div
-              className="completed-route"
-              style={{ "--paradas": resultado.paradas.length } as CSSProperties}
-            >
-              <div className="completed-route-line" />
-              {resultado.paradas.map((parada) => (
-                <div className="completed-stop" key={parada.orden}>
-                  <span className={`completed-dot ${estadoDeMarca(parada.correccion.resultado)}`}>
-                    <StopMark marca={parada.correccion.resultado ?? "Omisión"} />
-                  </span>
-                  <span>{parada.titulo}</span>
-                </div>
-              ))}
-            </div>
-            <span className="route-tail" />
-          </div>
           <h1>Terminaste la misión «{resultado.mision.titulo_publico}»</h1>
           <p className="result-summary">
             {pacienteConEdad(resultado.mision.paciente)}. Acertaste {resumen.correctas} de{" "}
@@ -222,23 +345,7 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
                 wrong={resumen.incorrectas}
               />
             </section>
-            <section className="result-time card">
-              <h2>Tiempo</h2>
-              <p className="time-total">
-                <strong>{formatDuration(resumen.tiempo_total_s)}</strong>
-                <span>frente a unos {formatDuration(resumen.tiempo_estimado_s)} estimados</span>
-              </p>
-              <TimeBars
-                estimate={estimadoPorParada}
-                estimateText={`~${formatDuration(estimadoPorParada)} estimados`}
-                items={resultado.paradas.map((parada) => ({
-                  label: parada.titulo,
-                  variante: parada.tipo === "Refuerzo" ? ("refuerzo" as const) : undefined,
-                  seconds: parada.correccion.tiempo_s,
-                  text: formatDuration(parada.correccion.tiempo_s),
-                }))}
-              />
-            </section>
+            <TiempoDeLaMision resultado={resultado} />
           </div>
           {resultado.competencias.length > 0 && (
             <section className="result-competencies card">
@@ -261,40 +368,7 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
               ))}
             </section>
           )}
-          <section className="stops-summary-card card">
-            <h2>Qué pasó en cada parada</h2>
-            {resultado.paradas.map((parada) => {
-              const marca = parada.correccion.resultado;
-              const correcta = parada.correccion.opciones.find(({ es_correcta }) => es_correcta);
-              return (
-                <div className="stop-summary-row" key={parada.orden}>
-                  <div>
-                    <strong>
-                      {parada.tipo === "Refuerzo"
-                        ? `Refuerzo · ${parada.enunciado}`
-                        : parada.titulo}
-                    </strong>
-                    <span>{parada.respuesta_texto}</span>
-                    {correcta && marca !== "Correcta" && (
-                      <span className="stop-summary-correct">Correcta: {correcta.texto}</span>
-                    )}
-                  </div>
-                  <span
-                    className={`summary-result ${marca === "Correcta" ? "correct" : marca === "Incorrecta" ? "wrong" : "neutral"}`}
-                  >
-                    {marca === "Correcta" || marca === "Incorrecta" ? (
-                      <ResultIcon correct={marca === "Correcta"} />
-                    ) : (
-                      <StopMark marca={marca ?? "Omisión"} />
-                    )}
-                  </span>
-                  <time dateTime={`PT${parada.correccion.tiempo_s}S`}>
-                    {formatDuration(parada.correccion.tiempo_s)}
-                  </time>
-                </div>
-              );
-            })}
-          </section>
+          <LineaDeTiempoDeParadas paradas={resultado.paradas} />
           {calificable && (
             <CalificacionCaso inicial={resultado.feedback} sesionId={resultado.sesion_id} />
           )}

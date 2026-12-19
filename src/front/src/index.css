@@ -6328,3 +6328,370 @@ body.tutorial-activo .play-main {
     padding: 0 6px;
   }
 }
+
+/* ---- Pulido del resultado ---- */
+/* La ruta, en su propia fila y centrada respecto del contenido. */
+.result-route {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 36px;
+}
+.result-main {
+  padding-top: 56px;
+}
+.route-tail {
+  display: none;
+}
+/* Tiempo: una frase en lugar del gráfico de barras (los tiempos por parada están en la línea de tiempo). */
+.result-time .time-total {
+  display: grid;
+  gap: 4px;
+}
+.time-slowest {
+  margin: 14px 0 0;
+  color: #5d5b7a;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.time-slowest strong {
+  color: #1a1840;
+}
+
+/* «Qué pasó en cada parada»: línea de tiempo vertical de tarjetas. */
+.stops-timeline {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.stops-timeline::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 9px;
+  width: 2px;
+  background: #e3e1f0;
+}
+.stop-card {
+  position: relative;
+  padding-left: 34px;
+}
+.stop-card-dot {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 4px solid white;
+  border-radius: 50%;
+  background: #c9c6e3;
+  box-shadow: 0 0 0 1.5px #e3e1f0;
+}
+.stop-card.correct .stop-card-dot {
+  background: #43d6be;
+}
+.stop-card.wrong .stop-card-dot {
+  background: #c93c31;
+}
+.stop-card > article {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid #e3e1f0;
+  border-radius: 14px;
+  background: white;
+}
+.stop-card.exam > article {
+  border-style: dashed;
+  border-color: #b8a8e6;
+  background: #faf8ff;
+}
+.stop-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.stop-card-head h3 {
+  margin: 0;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.stop-card-tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #ece6fb;
+  color: #5b3fb0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.stop-card-result {
+  color: #5d5b7a;
+  font-size: 14px;
+  font-weight: 700;
+}
+.stop-card.correct .stop-card-result {
+  color: #127c69;
+}
+.stop-card.wrong .stop-card-result {
+  color: #c2392f;
+}
+.stop-card-head time {
+  margin-left: auto;
+  color: #5d5b7a;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.stop-card-question {
+  margin: 0;
+  color: #1a1840;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.stop-card-answers {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.stop-card-answers > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+}
+.stop-card-answers dt {
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.stop-card-answers dd {
+  margin: 0;
+  color: #1a1840;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.stop-card-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2e2a78;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.stop-card-toggle .icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 160ms var(--ease-out);
+}
+.stop-card-toggle[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.stop-card-explanation {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f4f3fb;
+}
+.stop-card-explanation p {
+  margin: 0;
+  color: #1a1840;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.stop-card-remember {
+  color: #5d5b7a !important;
+}
+@media (max-width: 520px) {
+  .stop-card-answers > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stop-card-toggle .icon {
+    transition: none;
+  }
+}
+
+/* ---- Pulido del progreso ---- */
+/* Mapa: un nodo «Por descubrir» mide lo mismo que uno con paciente; muestra una silueta y un «?». */
+.territory-stop.pending .territory-dot {
+  width: 52px;
+  height: 52px;
+}
+.silueta-paciente {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 3px solid #c9c6e3;
+  border-radius: 50%;
+  background: #eceaf8;
+}
+.silueta-paciente svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #d4d1ec;
+}
+.silueta-paciente b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #5d5b7a;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+}
+/* Solo el siguiente nodo late, con un pulso suave. */
+.territory-stop.current .territory-dot::before {
+  animation: nodo-pulso 2.6s ease-in-out infinite;
+}
+@keyframes nodo-pulso {
+  50% {
+    opacity: 0.45;
+    transform: scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .territory-stop.current .territory-dot::before {
+    animation: none;
+  }
+}
+@media (max-width: 620px) {
+  .territory-stop.pending .territory-dot {
+    width: 36px;
+    height: 36px;
+  }
+  .silueta-paciente b {
+    font-size: 15px;
+  }
+}
+
+.ver-mas {
+  min-height: 40px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border: 1.5px solid #2e2a78;
+  border-radius: 12px;
+  background: white;
+  color: #2e2a78;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ver-mas:hover {
+  background: #f4f3fb;
+}
+
+/* Decisiones del sistema: fecha y hora, y repeticiones agrupadas. */
+.timeline-kind time {
+  margin-left: 10px;
+  color: #5d5b7a;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.timeline-repeat {
+  margin: 4px 0 0;
+  color: #2e2a78;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Competencias: tarjetas por estado. */
+.competency-groups {
+  display: grid;
+  gap: 28px;
+}
+.competency-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.competency-group h3 span {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: #ece9f8;
+  color: #5d5b7a;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+}
+.competency-group[aria-label="Refuerzo sugerido"] h3 span {
+  background: #fdeceb;
+  color: #c2392f;
+}
+.competency-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.competency-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #e3e1f0;
+  border-radius: 14px;
+  background: white;
+}
+.competency-group[aria-label="Refuerzo sugerido"] .competency-card {
+  border-color: #efc3bf;
+  background: #fff9f8;
+}
+.competency-card .ring-small {
+  flex: none;
+}
+.competency-card-body {
+  min-width: 0;
+}
+.competency-card-body h4 {
+  margin: 0 0 4px;
+  color: #1a1840;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.competency-card-body p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  color: #5d5b7a;
+  font-size: 14px;
+}
+.competency-card-body .calculation-row {
+  margin-top: 8px;
+}
+/* La tarjeta «Tiempo» (ahora solo una frase) no se estira hasta la altura del gráfico de «Cómo te fue». */
+.result-overview {
+  align-items: start;
+}

@@ -19,13 +19,28 @@ import { ChevronIcon, CompassIcon, CompetencyIcon, InfoIcon, TrendIcon } from ".
 import { useReinicio } from "../components/reinicio";
 import { LoggedTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
-import type { Competencia, Paciente, Progreso, SiguienteCaso } from "../datos/fuente";
+import type {
+  Competencia,
+  DecisionDelSistema,
+  Paciente,
+  Progreso,
+  SiguienteCaso,
+} from "../datos/fuente";
 import { useConsulta } from "../hooks/useConsulta";
-import { formatDuration, formatTheta, nombreDePaciente, plural } from "../utilidades/formato";
+import { agruparDecisiones } from "../utilidades/decisiones";
+import {
+  formatDuration,
+  formatFechaYHora,
+  formatTheta,
+  nombreDePaciente,
+  plural,
+} from "../utilidades/formato";
 
 /** Nivel de partida de toda competencia, antes de la primera respuesta: σ(0) = 50 %. */
 const NIVEL_INICIAL = 50;
-const DECISIONES_VISIBLES = 10;
+/** Decisiones del sistema y errores que se muestran antes de «Ver todas» / «Ver más». */
+const DECISIONES_VISIBLES = 5;
+const ERRORES_VISIBLES = 5;
 const ringDelays = [0, 50, 90, 120];
 
 type StopState = "done" | "current" | "pending";
@@ -44,6 +59,19 @@ const stopStateLabels: Record<StopState, string> = {
   current: "misión actual",
   pending: "pendiente",
 };
+
+/** Un paciente aún sin descubrir: la silueta de una persona con un «?». Del mismo tamaño que un retrato. */
+function SiluetaPorDescubrir() {
+  return (
+    <span aria-hidden="true" className="silueta-paciente">
+      <svg focusable="false" viewBox="0 0 60 60">
+        <circle cx="30" cy="22" r="11" />
+        <path d="M8 60c0-14 9-22 22-22s22 8 22 22Z" />
+      </svg>
+      <b>?</b>
+    </span>
+  );
+}
 
 function wavePath(stops: Array<{ x: number; y: number }>) {
   return stops
@@ -133,13 +161,7 @@ function TerritoryMap({
           >
             {stop.state === "current" && <Heartbeat />}
             <span className="territory-dot">
-              {stop.paciente ? (
-                <Portrait paciente={stop.paciente} />
-              ) : (
-                <span aria-hidden="true" className="initial">
-                  ?
-                </span>
-              )}
+              {stop.paciente ? <Portrait paciente={stop.paciente} /> : <SiluetaPorDescubrir />}
               {stop.state === "done" && (
                 <svg className="territory-check" viewBox="0 0 20 20" aria-hidden="true">
                   <path
@@ -254,6 +276,90 @@ function LevelEvolution({ progreso }: { progreso: Progreso }) {
   );
 }
 
+/** Los 5 errores principales; el resto, tras «Ver más». */
+function ListaDeErrores({ errores }: { errores: Progreso["errores"] }) {
+  const [todos, setTodos] = useState(false);
+  const visibles = todos ? errores : errores.slice(0, ERRORES_VISIBLES);
+  return (
+    <>
+      <ul className="error-list">
+        {visibles.map((error) => (
+          <ErrorCard error={error} key={error.codigo} />
+        ))}
+      </ul>
+      {errores.length > ERRORES_VISIBLES && (
+        <button
+          aria-expanded={todos}
+          className="ver-mas"
+          onClick={() => setTodos((v) => !v)}
+          type="button"
+        >
+          {todos ? "Ver menos" : `Ver más (${errores.length - ERRORES_VISIBLES})`}
+        </button>
+      )}
+    </>
+  );
+}
+
+type Decision = DecisionDelSistema;
+
+/** «Decisiones del sistema»: línea de tiempo con fecha y hora; las últimas 5 y «Ver todas». */
+function DecisionesDelSistema({ decisiones }: { decisiones: Decision[] }) {
+  const [todas, setTodas] = useState(false);
+  const grupos = agruparDecisiones(decisiones);
+  const visibles = todas ? grupos : grupos.slice(0, DECISIONES_VISIBLES);
+  return (
+    <section className="metric-section system-voice">
+      <header>
+        <CompassIcon />
+        <h2>Decisiones del sistema</h2>
+      </header>
+      {grupos.length === 0 ? (
+        <p className="metric-empty">El sistema aún no ha tomado decisiones.</p>
+      ) : (
+        <>
+          <ol className="system-timeline">
+            {visibles.map(({ decision, veces }, index) => (
+              <li key={`${decision.fecha}-${decision.eleccion}-${index}`}>
+                <span aria-hidden="true" className="timeline-node" />
+                <div className="timeline-copy">
+                  <span className="timeline-kind">
+                    {decision.tipo}
+                    <time dateTime={decision.fecha}>
+                      {formatFechaYHora(Date.parse(decision.fecha))}
+                    </time>
+                  </span>
+                  <p className="timeline-choice">{decision.eleccion}</p>
+                  <p className="timeline-reason">Porque {decision.motivo}.</p>
+                  {veces > 1 && <p className="timeline-repeat">Se repitió ×{veces}</p>}
+                </div>
+                {decision.probabilidad !== undefined && (
+                  <span className="chance-chip">
+                    <span aria-hidden="true">P {decision.probabilidad} %</span>
+                    <span className="sr-only">
+                      Probabilidad de acierto estimada: {decision.probabilidad} %
+                    </span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+          {grupos.length > DECISIONES_VISIBLES && (
+            <button
+              aria-expanded={todas}
+              className="ver-mas"
+              onClick={() => setTodas((v) => !v)}
+              type="button"
+            >
+              {todas ? "Ver menos" : `Ver todas (${grupos.length})`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function ErrorCard({ error }: { error: Progreso["errores"][number] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -311,7 +417,6 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
   const share = (count: number) => (total ? count / total : 0);
   const avance = progreso.avance[0];
   const estimado = resumen.tiempo_estimado_medio_s || 1;
-  const visibleLog = progreso.decisiones.slice(0, DECISIONES_VISIBLES);
   const indicators = [
     {
       label: "Aciertos",
@@ -413,43 +518,7 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
               </p>
             )}
           </section>
-          <section className="metric-section system-voice">
-            <header>
-              <CompassIcon />
-              <h2>Decisiones del sistema</h2>
-            </header>
-            {visibleLog.length === 0 ? (
-              <p className="metric-empty">El sistema aún no ha tomado decisiones.</p>
-            ) : (
-              <>
-                <ol className="system-timeline">
-                  {visibleLog.map((decision, index) => (
-                    <li key={`${decision.tipo}-${decision.eleccion}-${index}`}>
-                      <span aria-hidden="true" className="timeline-node" />
-                      <div className="timeline-copy">
-                        <span className="timeline-kind">{decision.tipo}</span>
-                        <p className="timeline-choice">{decision.eleccion}</p>
-                        <p className="timeline-reason">Porque {decision.motivo}.</p>
-                      </div>
-                      {decision.probabilidad !== undefined && (
-                        <span className="chance-chip">
-                          <span aria-hidden="true">P {decision.probabilidad} %</span>
-                          <span className="sr-only">
-                            Probabilidad de acierto estimada: {decision.probabilidad} %
-                          </span>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-                {progreso.decisiones.length > visibleLog.length && (
-                  <p className="metric-empty">
-                    Mostramos las últimas {visibleLog.length} de {progreso.decisiones.length}.
-                  </p>
-                )}
-              </>
-            )}
-          </section>
+          <DecisionesDelSistema decisiones={progreso.decisiones} />
         </div>
 
         <section className="metric-section">
@@ -457,11 +526,7 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
           {progreso.errores.length === 0 ? (
             <p className="metric-empty">Todavía no hay respuestas incorrectas que agrupar.</p>
           ) : (
-            <ul className="error-list">
-              {progreso.errores.map((error) => (
-                <ErrorCard error={error} key={error.codigo} />
-              ))}
-            </ul>
+            <ListaDeErrores errores={progreso.errores} />
           )}
         </section>
       </div>
@@ -469,7 +534,59 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
   );
 }
 
-function ProgressRow({
+/** Orden de los grupos de competencias; «Adecuado» va antes de las que aún no tienen evidencia. */
+const ORDEN_DE_ESTADOS = [
+  "Refuerzo sugerido",
+  "En progreso",
+  "Adecuado",
+  "Sin evidencia suficiente",
+];
+
+/**
+ * Las competencias en tarjetas agrupadas por estado (primero las que necesitan refuerzo) y, dentro de
+ * cada grupo, de menor a mayor nivel (las que aún no tienen nivel, por número de respuestas).
+ */
+function CompetenciasPorEstado({
+  progreso,
+  showCalculation,
+}: {
+  progreso: Progreso;
+  showCalculation: boolean;
+}) {
+  const grupos = ORDEN_DE_ESTADOS.map((estado) => ({
+    estado,
+    competencias: progreso.competencias
+      .filter((competencia) => competencia.estado === estado)
+      .sort((a, b) =>
+        a.tiene_evidencia && b.tiene_evidencia
+          ? a.nivel - b.nivel
+          : b.respuestas - a.respuestas || a.nombre.localeCompare(b.nombre, "es"),
+      ),
+  })).filter(({ competencias }) => competencias.length > 0);
+  return (
+    <div className="competency-groups">
+      {grupos.map(({ estado, competencias }) => (
+        <section aria-label={estado} className="competency-group" key={estado}>
+          <h3>
+            {estado} <span>{competencias.length}</span>
+          </h3>
+          <ul className="competency-cards">
+            {competencias.map((competencia) => (
+              <TarjetaDeCompetencia
+                competency={competencia}
+                key={competencia.codigo}
+                previous={puntosDe(progreso, competencia.codigo).at(-2)?.level}
+                showCalculation={showCalculation}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function TarjetaDeCompetencia({
   competency,
   previous,
   showCalculation,
@@ -487,32 +604,22 @@ function ProgressRow({
         ? "Igual que la respuesta anterior"
         : `${change > 0 ? "Sube" : "Baja"} ${Math.abs(change)} ${Math.abs(change) === 1 ? "punto" : "puntos"} respecto a la respuesta anterior`;
   return (
-    <>
-      <tr className="progress-row">
-        <th className="progress-row-name" scope="row">
-          {competency.nombre}
-        </th>
-        <td className="progress-row-level">
-          <span className="ring-small">
-            <StatRing
-              segments={
-                competency.tiene_evidencia
-                  ? [{ fraction: competency.nivel / 100, color: "#43d6be" }]
-                  : []
-              }
-            >
-              <strong>{competency.tiene_evidencia ? competency.nivel : "—"}</strong>
-            </StatRing>
-          </span>
-          <span className="sr-only">
-            {competency.tiene_evidencia ? `${competency.nivel} %` : "Sin dato"}
-          </span>
-        </td>
-        <td className="progress-row-status">
-          <CompetencyStatus competency={competency} />
-        </td>
-        <td className="progress-row-count">{answersLabel(competency.respuestas)}</td>
-        <td className="progress-row-trend">
+    <li className="competency-card">
+      <span className="ring-small">
+        <StatRing
+          segments={
+            competency.tiene_evidencia
+              ? [{ fraction: competency.nivel / 100, color: "#43d6be" }]
+              : []
+          }
+        >
+          <strong>{competency.tiene_evidencia ? competency.nivel : "—"}</strong>
+        </StatRing>
+      </span>
+      <div className="competency-card-body">
+        <h4>{competency.nombre}</h4>
+        <p>
+          {answersLabel(competency.respuestas)}
           {direction ? (
             <span className={`trend ${direction}`}>
               <TrendIcon direction={direction} />
@@ -527,29 +634,25 @@ function ProgressRow({
               <span className="sr-only">{changeText}</span>
             </span>
           )}
-        </td>
-      </tr>
-      {showCalculation && (
-        <tr className="calculation-tr">
-          <td colSpan={5}>
-            <dl className="calculation-row">
-              <div>
-                <dt>θ</dt>
-                <dd>{formatTheta(competency.theta)}</dd>
-              </div>
-              <div>
-                <dt>n</dt>
-                <dd>{competency.respuestas}</dd>
-              </div>
-              <div>
-                <dt>σ(θ)</dt>
-                <dd>{competency.nivel} %</dd>
-              </div>
-            </dl>
-          </td>
-        </tr>
-      )}
-    </>
+        </p>
+        {showCalculation && (
+          <dl className="calculation-row">
+            <div>
+              <dt>θ</dt>
+              <dd>{formatTheta(competency.theta)}</dd>
+            </div>
+            <div>
+              <dt>n</dt>
+              <dd>{competency.respuestas}</dd>
+            </div>
+            <div>
+              <dt>σ(θ)</dt>
+              <dd>{competency.nivel} %</dd>
+            </div>
+          </dl>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -585,31 +688,7 @@ function ContenidoDelProgreso({
             </span>
           </p>
         )}
-        <table className="progress-table">
-          <caption className="sr-only">Nivel, estado y tendencia por competencia</caption>
-          <thead>
-            <tr>
-              <th scope="col">Competencia</th>
-              <th scope="col">Nivel</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Respuestas</th>
-              <th scope="col">Tendencia</th>
-            </tr>
-          </thead>
-          <tbody>
-            {progreso.competencias.map((competencia) => {
-              const puntos = puntosDe(progreso, competencia.codigo);
-              return (
-                <ProgressRow
-                  competency={competencia}
-                  key={competencia.codigo}
-                  previous={puntos.at(-2)?.level}
-                  showCalculation={showCalculation}
-                />
-              );
-            })}
-          </tbody>
-        </table>
+        <CompetenciasPorEstado progreso={progreso} showCalculation={showCalculation} />
       </section>
       <div className="progress-foot">
         <p>
