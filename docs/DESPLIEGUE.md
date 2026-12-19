@@ -8,7 +8,7 @@ Al final tendrás la misma demo que en tu PC (con Bruno y «Alumno nuevo»):
 | API (Go) | Render, Docker, región Virginia | Free |
 | Base de datos (PostgreSQL 16) | Render, región Virginia | Free |
 
-Sigue los pasos en orden. Necesitas: tu cuenta de GitHub con acceso a la organización **OddysMedic**, una cuenta
+Sigue los pasos en orden. Necesitas: tu cuenta de GitHub con acceso a la organización **odyssmedic**, una cuenta
 en [Render](https://render.com) y otra en [Vercel](https://vercel.com), y en tu PC: Git Bash y Go 1.27.
 
 > **Antes de empezar, dos cosas que conviene saber**
@@ -18,23 +18,23 @@ en [Render](https://render.com) y otra en [Vercel](https://vercel.com), y en tu 
 
 ## 0. El repo en GitHub
 
-El repositorio es `OddysMedic/oddysmedic-mvp` (privado). Cada push a `main` corre los checks
+El repositorio es [`odyssmedic/oddysmedic-mvp`](https://github.com/odyssmedic/oddysmedic-mvp). Cada push a `main` corre los checks
 (`.github/workflows/ci.yml`): pestaña **Actions** del repo. Render solo publica un commit si pasan.
 
 ## 1. Dar acceso a Render a la organización
 
 1. Entra a [dashboard.render.com](https://dashboard.render.com) con tu GitHub.
 2. **New → Blueprint** → **Connect GitHub** (o «Configure account»).
-3. GitHub te pregunta dónde instalar la app de Render: elige **OddysMedic** y dale acceso al repo
+3. GitHub te pregunta dónde instalar la app de Render: elige **odyssmedic** y dale acceso al repo
    `oddysmedic-mvp` (basta con ese). Si no eres dueño de la organización, un dueño tiene que aprobarlo.
-   Se revisa o se quita en GitHub → OddysMedic → **Settings → GitHub Apps**.
+   Se revisa o se quita en GitHub → odyssmedic → **Settings → GitHub Apps**.
 
 Para Vercel solo hace falta si eliges conectar el repo (opciones B o C del paso 5): se instala igual desde
 [github.com/apps/vercel](https://github.com/apps/vercel).
 
 ## 2. Crear la API y la base en Render
 
-1. **New → Blueprint** → elige `OddysMedic/oddysmedic-mvp`. Render lee `render.yaml`.
+1. **New → Blueprint** → elige `odyssmedic/oddysmedic-mvp`. Render lee `render.yaml`.
 2. Te pide dos valores:
    - `CORS_ORIGENES`: por ahora escribe `http://localhost:5173` (lo cambias en el paso 6).
    - `CORS_PATRON_PREVIEW`: déjalo vacío.
@@ -82,7 +82,7 @@ npx vercel@latest --prod
 
 ### Opción B — conectar el repo (requiere plan Pro, unos 20 USD por usuario al mes)
 
-Vercel → **Add New → Project** → importa `OddysMedic/oddysmedic-mvp` → **Root Directory: `src/front`** →
+Vercel → **Add New → Project** → importa `odyssmedic/oddysmedic-mvp` → **Root Directory: `src/front`** →
 variables de entorno `VITE_API_URL` (URL de la API) y `ENABLE_EXPERIMENTAL_COREPACK=1` → **Deploy**.
 
 ### Opción C — hacer público el repo
