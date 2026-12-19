@@ -93,9 +93,10 @@ student flow and navigation run against that content. Format only the files you 
 
 ## Despliegue
 
-The demo is a static site on Vercel, connected to the GitHub repository (deploys on every push to `main`).
-`vercel.json` holds the configuration; every route is rewritten to `/index.html` except `/assets/`. No
-`VITE_API_URL` is set there, so Vercel serves the demo source. The `?data=` tools are gated by
+A static site on Vercel (`vercel.json`: every route except `/assets/` is rewritten to `/index.html`; long cache
+only for assets). With `VITE_API_URL` set (see `.env.production.example` and `../../docs/DESPLIEGUE.md`) it talks to
+the API on Render; without it, it serves the demo source. The free API sleeps: `src/api/despertar.ts` waits for
+`/api/salud` before the first request and `components/AvisoDeServidor.tsx` shows the notice. The `?data=` tools are gated by
 `import.meta.env.DEV` and are not in the build. Fonts come from Google Fonts at runtime.
 
 ## Styling

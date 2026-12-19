@@ -111,6 +111,13 @@ Los e2e del proyecto `api` juegan misiones de verdad en la base de la demo. Para
 ./scripts/reiniciar_progreso.sh
 ```
 
+## Publicar en internet
+
+API y base en Render (`render.yaml`), front en Vercel. Guía paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+En GitHub, cada push y pull request a `main` corre `.github/workflows/ci.yml` (back: formato, `go vet` y
+`go test` con PostgreSQL; front: tipos y build). Los e2e **no** corren en CI todavía: necesitan toda la pila.
+
 ## Documentación
 
 | Archivo | Para qué |
@@ -119,6 +126,7 @@ Los e2e del proyecto `api` juegan misiones de verdad en la base de la demo. Para
 | `docs/DECISIONES.md` | cada decisión tomada, con el porqué y las alternativas |
 | `docs/GUIA_BACKEND.md` | el backend explicado para quien viene de Java/Spring |
 | `docs/openapi.yaml` | el contrato de la API (el front genera sus tipos desde aquí) |
+| `docs/DESPLIEGUE.md` | publicar la demo en Render y Vercel, límites del plan gratis y respaldo |
 | `docs/DICCIONARIO_PREGUNTAS_EXAMEN.md` | columnas y reglas del Excel de preguntas tipo examen |
 | `docs/verificacion/` | reportes por tarea (`REPORTE_T1`…`REPORTE_T3`) y sus capturas |
 | `docs/*.pdf`, `docs/*.docx`, `docs/banco.xlsx` | fuentes de verdad: DER v2, pseudocódigo del motor, banco del equipo médico |

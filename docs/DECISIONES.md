@@ -655,3 +655,16 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
   mundos y territorios con una o dos islas usan un lienzo más bajo y las islas más grandes y juntas.
 - **Progreso:** los errores repetidos se leen como errores (fondo rojizo, ×N en rojo) y «Decisiones del sistema» pasa a la
   columna izquierda, bajo «Tu seguridad», para no dejar un hueco junto a la lista de errores.
+
+### D-54 · Despliegue: API y base en Render, front en Vercel (planes gratis)
+
+- **API:** escucha en `PORT` (la pone Render; si no, `PUERTO` u 8080). `CORS_ORIGENES` (lista) y
+  `CORS_PATRON_PREVIEW` (un «*» en la primera parte del dominio, con texto fijo: `https://*.vercel.app` se rechaza); sin
+  variables, solo localhost. Antes la variable se llamaba `ORIGENES_CORS`. Las migraciones se aplican al arrancar (el
+  plan free no tiene `preDeployCommand`).
+- **Blueprint:** `render.yaml`; despliega solo si el CI pasa (`autoDeployTrigger: checksPass`).
+- **Arranque en frío:** el front comprueba `/api/salud` antes de la primera petición (y tras 10 minutos sin
+  respuestas), avisa «Despertando el servidor…» y reintenta hasta 90 s. Las demás peticiones esperan ahí, así que
+  nunca se repite un POST.
+- **Administración abierta:** por decisión del equipo, el enlace público no protege `/admin` todavía.
+- **CI:** el front usa pnpm (no npm). Los e2e quedan fuera (necesitan toda la pila).
