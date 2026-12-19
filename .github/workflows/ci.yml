@@ -1,0 +1,82 @@
+# Integración continua. Se ejecuta en cada push y pull request a main.
+#
+# Render solo despliega un commit de main si ESTOS checks pasan (autoDeployTrigger: checksPass en
+# render.yaml), así que no cambies los nombres de los jobs sin revisar que Render sigue esperándolos.
+#
+# Las pruebas de extremo a extremo (Playwright, src/front/e2e) NO corren aquí todavía: necesitan la
+# pila completa (API, base con los dos bancos, Bruno sembrado y el front). Se corren a mano; ver README.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  back:
+    name: Back (formato, vet y pruebas con PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: oddys
+          # Contraseña de una base desechable que solo existe durante este job.
+          POSTGRES_PASSWORD: solo_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oddys"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      # Las pruebas crean esta base y la migran ellas mismas (nunca usan otra que no acabe en _test).
+      TEST_DATABASE_URL: postgres://oddys:solo_ci@localhost:5432/oddysmedic_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: src/back
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/back/go.mod
+          cache-dependency-path: src/back/go.sum
+      - name: Formato (gofmt)
+        run: |
+          sin_formato="$(gofmt -l .)"
+          if [ -n "$sin_formato" ]; then
+            echo "Archivos sin formatear (usa gofmt -w):"; echo "$sin_formato"; exit 1
+          fi
+      - name: Análisis (go vet)
+        run: go vet ./...
+      - name: Pruebas
+        run: go test ./...
+
+  front:
+    name: Front (tipos y build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/front
+    steps:
+      - uses: actions/checkout@v4
+      # El proyecto usa pnpm (pnpm-lock.yaml); la versión sale de «packageManager» en package.json.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: src/front/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: src/front/pnpm-lock.yaml
+      - name: Instalar dependencias (versiones exactas del lock)
+        run: pnpm install --frozen-lockfile
+      - name: Tipos (tsc --noEmit)
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
