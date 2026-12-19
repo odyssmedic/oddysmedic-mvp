@@ -1,0 +1,54 @@
+# Blueprint de Render: describe la API y la base de datos para crearlas de una vez
+# (Render → New → Blueprint). Guía paso a paso: docs/DESPLIEGUE.md.
+#
+# No hay secretos aquí: la conexión a la base la pone Render y CORS_ORIGENES se escribe en el panel.
+# El front NO está aquí: se publica en Vercel.
+
+databases:
+  # PostgreSQL 16. Plan gratis: 1 GB, sin respaldos automáticos y VENCE a los 30 días (14 de gracia).
+  - name: oddysmedic-db
+    plan: free
+    region: virginia
+    postgresMajorVersion: "16"
+    databaseName: oddysmedic
+    # Sin «ipAllowList»: acepta conexiones externas (con usuario y clave), que hacen falta para correr
+    # scripts/preparar_demo.sh desde tu PC.
+
+services:
+  - type: web
+    name: oddysmedic-api
+    runtime: docker
+    plan: free # se apaga tras 15 minutos sin visitas; tarda cerca de un minuto en volver
+    region: virginia # la misma de la base: así usan la red privada
+    # Con rootDir, dockerfilePath y dockerContext son relativos a él.
+    rootDir: src/back
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/salud
+    # Solo despliega un commit si los checks de GitHub (.github/workflows/ci.yml) pasan.
+    autoDeployTrigger: checksPass
+    # Redesplegar solo cuando cambia el back o este archivo (rutas relativas a la raíz del repo).
+    # El Dockerfile de la API está dentro de src/back, así que ya queda incluido.
+    buildFilter:
+      paths:
+        - src/back/**
+        - render.yaml
+    envVars:
+      # URL interna de la base (red privada de Render). La API escucha en PORT, que Render define.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oddysmedic-db
+          property: connectionString
+      - key: ENTORNO
+        value: demo
+      - key: SOLO_MISIONES_ADAPTABLES
+        value: "true"
+      - key: DIAGNOSTICO_MISIONES
+        value: "5"
+      # Direcciones del front autorizadas, separadas por comas (la URL final de Vercel).
+      # sync: false = Render la pide en el panel y no vuelve a tocarla.
+      - key: CORS_ORIGENES
+        sync: false
+      # Opcional: previews de Vercel del proyecto, p. ej. https://oddysmedic-mvp-*-tu-equipo.vercel.app
+      - key: CORS_PATRON_PREVIEW
+        sync: false
