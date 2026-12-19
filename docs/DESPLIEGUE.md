@@ -73,7 +73,6 @@ DATABASE_URL="postgresql://USUARIO:CLAVE@dpg-XXXX-a.virginia-postgres.render.com
    | Nombre | Valor |
    | --- | --- |
    | `VITE_API_URL` | la URL de la API del paso 3, sin `/` al final |
-   | `ENABLE_EXPERIMENTAL_COREPACK` | `1` |
 
 4. **Deploy**. Desde entonces, cada push a `main` publica el front solo.
 
@@ -84,7 +83,6 @@ ese punto), súbelo desde tu PC, dentro de `src/front`:
 npx vercel@latest login
 npx vercel@latest link
 npx vercel@latest env add VITE_API_URL production
-npx vercel@latest env add ENABLE_EXPERIMENTAL_COREPACK production
 npx vercel@latest --prod
 ```
 
