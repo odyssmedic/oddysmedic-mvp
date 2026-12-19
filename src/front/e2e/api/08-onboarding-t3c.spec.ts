@@ -116,19 +116,28 @@ for (const ancho of [1280, 375]) {
       const halo = page.locator(".tutorial-halo");
       if (await halo.count()) {
         pasosConHalo++;
-        // La tarjeta nunca se superpone al elemento señalado (el halo lo rodea).
-        const h = (await halo.boundingBox())!;
-        const t = (await tarjeta.boundingBox())!;
-        const seTocan =
-          t.x < h.x + h.width &&
-          t.x + t.width > h.x &&
-          t.y < h.y + h.height &&
-          t.y + t.height > h.y;
-        expect(seTocan, `paso ${actual}: la tarjeta tapa el elemento señalado`).toBe(false);
-        // El elemento señalado está dentro de la ventana.
+        // La tarjeta nunca se superpone al elemento señalado (el halo lo rodea). El scroll hacia el
+        // elemento es suave: se espera a que termine antes de medir.
         const ventana = page.viewportSize()!;
-        expect(h.y).toBeGreaterThanOrEqual(0);
-        expect(h.y + h.height).toBeLessThanOrEqual(ventana.height);
+        await expect
+          .poll(
+            async () => {
+              const h = (await halo.boundingBox())!;
+              const t = (await tarjeta.boundingBox())!;
+              const seTocan =
+                t.x < h.x + h.width &&
+                t.x + t.width > h.x &&
+                t.y < h.y + h.height &&
+                t.y + t.height > h.y;
+              const dentro = h.y >= 0 && h.y + h.height <= ventana.height;
+              return !seTocan && dentro;
+            },
+            {
+              message: `paso ${actual}: la tarjeta tapa el elemento señalado o este queda fuera de la ventana`,
+              timeout: 4000,
+            },
+          )
+          .toBe(true);
       } else {
         await expect(page.locator(".tutorial-velo")).toBeVisible();
       }

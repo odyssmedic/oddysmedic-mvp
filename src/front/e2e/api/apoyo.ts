@@ -4,7 +4,7 @@
 // en la base. En vez de recorrer la interfaz para obtenerlos, estas funciones llaman a la API
 // directamente (como lo haría el front) y después le dan el alumno al navegador a través de
 // localStorage, que es donde ApiDataSource lo recuerda.
-import type { APIRequestContext, Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Dirección de la API (la misma que se compiló en el front). */
 export const URL_API = process.env.E2E_API_URL ?? "http://localhost:8088";
@@ -332,9 +332,13 @@ export async function misionConRefuerzo(request: APIRequestContext): Promise<Mis
  * la había visto, no hace nada.
  */
 export async function saltarBienvenida(page: Page): Promise<void> {
-  await page.waitForURL(/\/(inicio|bienvenida)$/);
-  if (page.url().endsWith("/bienvenida")) {
-    await page.getByRole("button", { name: "Saltar" }).click();
-    await page.waitForURL(/\/inicio$/);
+  // /inicio es una parada intermedia: pregunta al servidor y, si hace falta, desvía a /bienvenida. Se
+  // espera a ver uno de los dos resultados finales (el botón «Saltar» o el saludo del inicio).
+  const saltar = page.getByRole("button", { name: "Saltar", exact: true });
+  const saludo = page.getByRole("heading", { name: /^Hola/ });
+  await expect(saltar.or(saludo).first()).toBeVisible();
+  if (await saltar.isVisible()) {
+    await saltar.click();
+    await expect(saludo).toBeVisible();
   }
 }

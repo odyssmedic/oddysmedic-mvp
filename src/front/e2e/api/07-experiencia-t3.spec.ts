@@ -97,7 +97,7 @@ test("el tutorial sale en la primera misión, se puede saltar y no vuelve", asyn
   await page.goto(`/mision/${primera.mision.id}`);
   await page.getByRole("button", { name: "Empezar misión" }).click();
   await expect(page).toHaveURL(/\/sesion\/[0-9a-f-]+$/);
-  const tutorial = page.getByRole("dialog", { name: "Tutorial de la primera misión" });
+  const tutorial = page.getByRole("dialog");
   await expect(tutorial).toBeVisible();
   await expect(tutorial.getByText(/Paso 1 de \d/)).toBeVisible();
   await tutorial.getByRole("button", { name: "Siguiente" }).click();
@@ -108,7 +108,7 @@ test("el tutorial sale en la primera misión, se puede saltar y no vuelve", asyn
   await expect(tutorial).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Tutorial de la primera misión" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Una segunda misión tampoco lo muestra.
   await jugarMision(request, estudiante, primera.mision.id, 0);
@@ -117,7 +117,7 @@ test("el tutorial sale en la primera misión, se puede saltar y no vuelve", asyn
   await page.getByRole("button", { name: "Empezar misión" }).click();
   await expect(page).toHaveURL(/\/sesion\/[0-9a-f-]+$/);
   await expect(page.locator(".question-area")).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Tutorial de la primera misión" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("la perla «tras error» solo aparece después de responder; y el resultado trae la perla clínica", async ({
