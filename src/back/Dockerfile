@@ -14,8 +14,9 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+# -ldflags="-s -w" quita símbolos de depuración: la imagen pesa bastante menos.
 # CGO_ENABLED=0 produce binarios estáticos, que corren en Alpine sin librerías adicionales.
-RUN CGO_ENABLED=0 go build -trimpath -o /salida/ ./cmd/api ./cmd/importer
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /salida/ ./cmd/api ./cmd/importer
 
 FROM alpine:3.22
 # ca-certificates: para conexiones TLS a una base remota. wget: lo usa el healthcheck.

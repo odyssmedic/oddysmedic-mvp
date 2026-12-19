@@ -49,12 +49,13 @@ everything through; every `/api/admin` route goes through it, and a test checks 
 # from MVP/: Postgres on localhost:54330
 docker compose up -d postgres
 export DATABASE_URL="postgres://oddys:oddys_local@localhost:54330/oddysmedic?sslmode=disable"
-go run ./cmd/api                                                   # migrates on start, listens on PUERTO (8080)
+go run ./cmd/api                                                   # migrates on start, listens on PORT or PUERTO (8080)
 go run ./cmd/importer -archivo ../../docs/banco.xlsx               # validate
 go run ./cmd/importer -archivo ../../docs/banco.xlsx -modo cargar  # load (-entorno demo|prod)
 ```
 
-Environment: `DATABASE_URL`, `PUERTO`, `ENTORNO` (demo | prod), `ORIGENES_CORS`, `MIGRAR_AL_INICIAR`,
+Environment: `DATABASE_URL`, `PORT` (set by the host; wins) or `PUERTO`, `ENTORNO` (demo | prod), `CORS_ORIGENES`,
+`CORS_PATRON_PREVIEW`, `MIGRAR_AL_INICIAR`,
 `TAMANO_MAXIMO_EXCEL_MB` (`internal/config/config.go`).
 
 ## Test

@@ -28,6 +28,8 @@ type Dependencias struct {
 	ExisteEstudiante middleware.VerificadorDeEstudiante
 	// OrigenesCORS son las direcciones del front autorizadas.
 	OrigenesCORS []string
+	// PatronesCORS son las direcciones con «*» (preview de Vercel) también autorizadas.
+	PatronesCORS []string
 }
 
 // ruta es una entrada de la tabla de rutas.
@@ -102,7 +104,7 @@ func Nuevo(deps Dependencias) http.Handler {
 
 	// Capas generales, de fuera hacia dentro: primero se protege de fallos, luego se registra
 	// la petición y por último se resuelve CORS.
-	return middleware.Encadenar(rutas, middleware.Recuperar, middleware.Registrar, middleware.CORS(deps.OrigenesCORS))
+	return middleware.Encadenar(rutas, middleware.Recuperar, middleware.Registrar, middleware.CORS(deps.OrigenesCORS, deps.PatronesCORS...))
 }
 
 // RutasDeAdministracion devuelve las rutas bajo /api/admin.

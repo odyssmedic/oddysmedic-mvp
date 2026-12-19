@@ -38,7 +38,7 @@ services:
       # demo: se puede cargar todo el banco. prod: solo lo validado y que no sea de demostración.
       ENTORNO: ${ENTORNO:-demo}
       # Direcciones del front autorizadas a llamar a la API desde el navegador (CORS).
-      ORIGENES_CORS: http://localhost:${PUERTO_FRONT:-5173},http://127.0.0.1:${PUERTO_FRONT:-5173}
+      CORS_ORIGENES: http://localhost:${PUERTO_FRONT:-5173},http://127.0.0.1:${PUERTO_FRONT:-5173}
       MIGRAR_AL_INICIAR: "true"
       # Solo se ofrecen las misiones adaptables (con alguna casilla de 2+ variantes). Vacío = por defecto
       # (activada en demo, desactivada en prod). Las misiones ocultas siguen cargadas en la base.

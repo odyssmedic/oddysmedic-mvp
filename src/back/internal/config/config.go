@@ -11,28 +11,33 @@ package config
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 )
 
 // Valores por defecto. Están aquí con nombre para que no haya números ni textos sueltos.
 const (
-	puertoPorDefecto       = "8080"
-	entornoPorDefecto      = EntornoDemo
-	origenCORSPorDefecto   = "http://localhost:5173"
-	megasExcelPorDefecto   = 20
-	bytesPorMega           = 1 << 20 // 1 048 576: desplazar 1 veinte bits a la izquierda es 2^20
-	migrarPorDefecto       = true
-	variableBaseDeDatos    = "DATABASE_URL"
-	variablePuerto         = "PUERTO"
-	variableEntorno        = "ENTORNO"
-	variableOrigenesCORS   = "ORIGENES_CORS"
-	variableMigrar         = "MIGRAR_AL_INICIAR"
-	variableMegasExcel     = "TAMANO_MAXIMO_EXCEL_MB"
-	variableSoloAdaptables = "SOLO_MISIONES_ADAPTABLES"
-	variableDiagnostico    = "DIAGNOSTICO_MISIONES"
-	diagnosticoPorDefecto  = 5
-	separadorDeOrigenes    = ","
+	puertoPorDefecto  = "8080"
+	entornoPorDefecto = EntornoDemo
+	// Sin CORS_ORIGENES solo se autoriza el front local (nunca «*»).
+	origenCORSPorDefecto = "http://localhost:5173,http://127.0.0.1:5173"
+	megasExcelPorDefecto = 20
+	bytesPorMega         = 1 << 20 // 1 048 576: desplazar 1 veinte bits a la izquierda es 2^20
+	migrarPorDefecto     = true
+	variableBaseDeDatos  = "DATABASE_URL"
+	variablePuerto       = "PUERTO"
+	// PORT la define la plataforma (Render); manda sobre PUERTO.
+	variablePuertoDePlataforma = "PORT"
+	variableEntorno            = "ENTORNO"
+	variableOrigenesCORS       = "CORS_ORIGENES"
+	variablePatronesCORS       = "CORS_PATRON_PREVIEW"
+	variableMigrar             = "MIGRAR_AL_INICIAR"
+	variableMegasExcel         = "TAMANO_MAXIMO_EXCEL_MB"
+	variableSoloAdaptables     = "SOLO_MISIONES_ADAPTABLES"
+	variableDiagnostico        = "DIAGNOSTICO_MISIONES"
+	diagnosticoPorDefecto      = 5
+	separadorDeOrigenes        = ","
 )
 
 // Entornos válidos. Deciden qué contenido se puede cargar (regla 6 del importador):
@@ -52,6 +57,9 @@ type Config struct {
 	Entorno string
 	// OrigenesCORS son las direcciones del front que pueden llamar a la API desde un navegador.
 	OrigenesCORS []string
+	// PatronesCORS autorizan además direcciones que cambian en cada despliegue (las «preview» de
+	// Vercel): un «*» en la primera parte del dominio, p. ej. https://oddysmedic-mvp-*-equipo.vercel.app.
+	PatronesCORS []string
 	// MigrarAlIniciar indica si la API aplica las migraciones pendientes al arrancar.
 	MigrarAlIniciar bool
 	// BytesMaximosExcel es el tamaño máximo del .xlsx que acepta la pantalla de carga.
@@ -75,9 +83,10 @@ type Config struct {
 func Cargar() (Config, error) {
 	cfg := Config{
 		URLBaseDeDatos: os.Getenv(variableBaseDeDatos),
-		Puerto:         valorO(variablePuerto, puertoPorDefecto),
+		Puerto:         valorO(variablePuertoDePlataforma, valorO(variablePuerto, puertoPorDefecto)),
 		Entorno:        valorO(variableEntorno, entornoPorDefecto),
-		OrigenesCORS:   separarLista(valorO(variableOrigenesCORS, origenCORSPorDefecto)),
+		OrigenesCORS:   normalizarOrigenes(separarLista(valorO(variableOrigenesCORS, origenCORSPorDefecto))),
+		PatronesCORS:   normalizarOrigenes(separarLista(os.Getenv(variablePatronesCORS))),
 	}
 
 	if cfg.URLBaseDeDatos == "" {
@@ -85,6 +94,13 @@ func Cargar() (Config, error) {
 	}
 	if err := ValidarEntorno(cfg.Entorno); err != nil {
 		return Config{}, fmt.Errorf("variable %s: %w", variableEntorno, err)
+	}
+	for _, patron := range cfg.PatronesCORS {
+		if !patronDeOrigenValido.MatchString(patron) {
+			return Config{}, fmt.Errorf("variable %s: el patrón %q no es válido: usa la forma https://nombre-*.vercel.app "+
+				"(un «*» solo en la primera parte del dominio y con texto fijo, para no autorizar cualquier sitio)",
+				variablePatronesCORS, patron)
+		}
 	}
 
 	migrar, err := booleanoO(variableMigrar, migrarPorDefecto)
@@ -113,6 +129,19 @@ func Cargar() (Config, error) {
 	cfg.MisionesDeDiagnostico = diagnostico
 
 	return cfg, nil
+}
+
+// patronDeOrigenValido exige «https://», un «*» solo en la primera parte del dominio y algo de texto
+// fijo en ella: «https://*.vercel.app» autorizaría cualquier proyecto de Vercel y se rechaza.
+var patronDeOrigenValido = regexp.MustCompile(`^https://([a-z0-9-]+\*[a-z0-9*-]*|\*[a-z0-9*-]*[a-z0-9][a-z0-9*-]*)(\.[a-z0-9-]+)+$`)
+
+// normalizarOrigenes quita la barra final y pasa a minúsculas: el navegador envía el origen así
+// (https://app.vercel.app), y al copiar la dirección es fácil pegarla con «/» al final.
+func normalizarOrigenes(origenes []string) []string {
+	for i, origen := range origenes {
+		origenes[i] = strings.ToLower(strings.TrimRight(origen, "/"))
+	}
+	return origenes
 }
 
 // ValidarEntorno comprueba que un entorno sea uno de los dos permitidos.

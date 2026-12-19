@@ -17,6 +17,8 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 
 	"oddysmedic/internal/dto"
@@ -104,22 +106,48 @@ func Registrar(siguiente http.Handler) http.Handler {
 	})
 }
 
+// patronAExpresion convierte un patrón de origen con «*» en una expresión regular anclada: el «*»
+// solo vale por letras, números y guiones (nunca por un punto, así no salta a otro dominio).
+func patronAExpresion(patron string) *regexp.Regexp {
+	partes := strings.Split(patron, "*")
+	for i, parte := range partes {
+		partes[i] = regexp.QuoteMeta(parte)
+	}
+	return regexp.MustCompile("^" + strings.Join(partes, "[a-z0-9-]*") + "$")
+}
+
 // CORS permite que el front, que vive en otra dirección, llame a la API desde el navegador.
 //
-// Parámetro: origenes, las direcciones autorizadas (http://localhost:5173...).
+// Parámetros: origenes, las direcciones autorizadas exactas (http://localhost:5173...); patrones,
+// direcciones con «*» para las que cambian en cada despliegue (las preview de Vercel).
 // Devuelve el middleware.
 // Existe porque el navegador bloquea las llamadas entre orígenes distintos salvo que el
 // servidor las autorice con estas cabeceras. Solo se autoriza a los orígenes de la lista:
 // nunca se responde con «*».
-func CORS(origenes []string) Middleware {
+func CORS(origenes []string, patrones ...string) Middleware {
 	autorizados := map[string]bool{}
 	for _, origen := range origenes {
 		autorizados[origen] = true
 	}
+	expresiones := make([]*regexp.Regexp, 0, len(patrones))
+	for _, patron := range patrones {
+		expresiones = append(expresiones, patronAExpresion(patron))
+	}
+	autorizado := func(origen string) bool {
+		if autorizados[origen] {
+			return true
+		}
+		for _, expresion := range expresiones {
+			if expresion.MatchString(origen) {
+				return true
+			}
+		}
+		return false
+	}
 	return func(siguiente http.Handler) http.Handler {
 		return http.HandlerFunc(func(respuesta http.ResponseWriter, peticion *http.Request) {
 			origen := peticion.Header.Get("Origin")
-			if autorizados[origen] {
+			if autorizado(origen) {
 				cabeceras := respuesta.Header()
 				cabeceras.Set("Access-Control-Allow-Origin", origen)
 				cabeceras.Set("Access-Control-Allow-Headers", cabecerasPermitidas)

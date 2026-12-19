@@ -70,5 +70,6 @@ func construirAplicacion(cfg config.Config, bd *repository.BaseDeDatos) http.Han
 		Salud:            controller.NuevoSaludController(bd.Responde, cfg.Entorno),
 		ExisteEstudiante: catalogo.ExisteEstudiante,
 		OrigenesCORS:     cfg.OrigenesCORS,
+		PatronesCORS:     cfg.PatronesCORS,
 	})
 }

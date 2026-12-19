@@ -171,8 +171,9 @@ go run ./cmd/importer -archivo ../../docs/banco.xlsx -modo cargar     # cargar
 go run ./cmd/importer -archivo ../../docs/banco.xlsx -entorno prod    # validar para producción
 ```
 
-Para correr la API fuera de Docker: `DATABASE_URL=… go run ./cmd/api` (escucha en `PUERTO`, 8080 por
-defecto). Variables: `DATABASE_URL`, `PUERTO`, `ENTORNO` (demo | prod), `ORIGENES_CORS`,
+Para correr la API fuera de Docker: `DATABASE_URL=… go run ./cmd/api` (escucha en `PORT` —la que pone
+Render— o en `PUERTO`, 8080 por defecto). Variables: `DATABASE_URL`, `PUERTO`, `ENTORNO` (demo | prod),
+`CORS_ORIGENES`, `CORS_PATRON_PREVIEW` (ver `docs/DESPLIEGUE.md`),
 `MIGRAR_AL_INICIAR`, `TAMANO_MAXIMO_EXCEL_MB` (ver `internal/config/config.go`).
 
 ## 6. Cómo correr las pruebas
