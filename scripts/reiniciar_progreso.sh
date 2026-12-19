@@ -15,9 +15,14 @@
 # Otra base: DATABASE_URL=postgres://usuario:clave@servidor:puerto/base ./scripts/reiniciar_progreso.sh
 set -euo pipefail
 
-cd "$(dirname "$0")/../src/back"
+raiz="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=comun.sh
+source "$raiz/scripts/comun.sh"
+cd "$raiz/src/back"
 
 # Por defecto, la base de desarrollo que levanta docker-compose.yml (no la de pruebas).
-export DATABASE_URL="${DATABASE_URL:-postgres://oddys:oddys_local@localhost:${PUERTO_POSTGRES:-54330}/oddysmedic?sslmode=disable}"
+DATABASE_URL="${DATABASE_URL:-postgres://oddys:oddys_local@localhost:${PUERTO_POSTGRES:-54330}/oddysmedic?sslmode=disable}"
+# Si la base es remota (Render), se exige TLS.
+export DATABASE_URL="$(normalizar_url "$DATABASE_URL")"
 
 exec go run ./cmd/reiniciar "$@"

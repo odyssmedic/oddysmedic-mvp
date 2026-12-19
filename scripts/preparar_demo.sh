@@ -15,19 +15,35 @@
 # IDEMPOTENTE: correrlo dos veces el mismo día da exactamente el mismo resultado (la historia de
 # Bruno sale de una semilla fija, y el paso 1 borra lo anterior antes de volver a sembrar).
 #
-# Requisitos: docker compose levantado (al menos Postgres: `docker compose up -d postgres`) y Go.
+# Requisitos: Go y la base levantada (la local: `docker compose up -d postgres`).
 # Variables opcionales: SEMILLA (por defecto 37), HOY (AAAA-MM-DD; por defecto hoy),
-# DATABASE_URL (por defecto la base de la demo).
+# DATABASE_URL (por defecto la base local de la demo).
+#
+# Contra la base de Render (o cualquier otra), con la «External Database URL» entre comillas:
+#     DATABASE_URL="postgresql://usuario:clave@dpg-xxxx-a.virginia-postgres.render.com/oddysmedic" \
+#       ./scripts/preparar_demo.sh
+# Por internet tarda varios minutos. Ver docs/DESPLIEGUE.md.
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=comun.sh
+source "$raiz/scripts/comun.sh"
 puerto="${PUERTO_POSTGRES:-54330}"
-export DATABASE_URL="${DATABASE_URL:-postgres://oddys:oddys_local@localhost:${puerto}/oddysmedic?sslmode=disable}"
+DATABASE_URL="${DATABASE_URL:-postgres://oddys:oddys_local@localhost:${puerto}/oddysmedic?sslmode=disable}"
+export DATABASE_URL="$(normalizar_url "$DATABASE_URL")"
+servidor="$(host_de "$DATABASE_URL")"
 
-# 0. ¿Hay base? Sin Postgres levantado, el resto fallaría con un mensaje confuso.
-if ! (exec 3<>"/dev/tcp/localhost/${puerto}") 2>/dev/null; then
-  echo "No hay Postgres en localhost:${puerto}. Levántalo con: docker compose up -d postgres" >&2
+# 0. ¿Hay base? Sin Postgres accesible, el resto fallaría con un mensaje confuso.
+if ! timeout 15 bash -c "exec 3<>/dev/tcp/${servidor}/$(puerto_de "$DATABASE_URL")" 2>/dev/null; then
+  if es_local "$servidor"; then
+    echo "No hay Postgres en ${servidor}:$(puerto_de "$DATABASE_URL"). Levántalo con: docker compose up -d postgres" >&2
+  else
+    echo "No se pudo conectar a ${servidor}. Revisa la External Database URL y tu conexión." >&2
+  fi
   exit 1
+fi
+if ! es_local "$servidor"; then
+  echo "OJO: vas a preparar la demo en una base REMOTA (${servidor}). Tarda varios minutos."
 fi
 
 echo "== 1/3 Reiniciar el progreso =="

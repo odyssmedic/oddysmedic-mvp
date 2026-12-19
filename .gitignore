@@ -1,6 +1,15 @@
 # Copias de respaldo y temporales
 respaldo/
+# Secretos y configuración local: cualquier .env, salvo los ejemplos.
 .env
+.env.*
+!.env.example
+!.env.production.example
+# Compilados y binarios
+dist/
+bin/
+*.exe
+*.test
 *.log
 node_modules/
 test-results/
