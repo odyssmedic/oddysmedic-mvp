@@ -12,6 +12,7 @@
 // pantallas y los datos (3 100 líneas); ver docs/PLAN.md.
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
+import { AvisoDeServidor } from "./components/AvisoDeServidor";
 import { ContextoDeReinicio } from "./components/reinicio";
 import { useFuente } from "./datos/contexto";
 import { EVENTO_IDENTIDAD_PERDIDA } from "./datos/identidad";
@@ -107,6 +108,10 @@ export default function App() {
   return (
     <ContextoDeReinicio.Provider value={reiniciar}>
       <RouteEffects />
+      {/* Solo con backend: avisa mientras el servidor gratis despierta. */}
+      {import.meta.env.VITE_API_URL && (
+        <AvisoDeServidor urlDeLaApi={import.meta.env.VITE_API_URL} />
+      )}
       {/* Un fundido corto al cambiar de pantalla (la clave es la ruta: dentro de /sesion/:id, pasar de
           parada no vuelve a animar). */}
       <div className="transicion-de-pantalla" key={`${vuelta}:${ubicacion.pathname}`}>

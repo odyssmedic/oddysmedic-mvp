@@ -7,6 +7,7 @@
 // openapi-fetch es un `fetch` que conoce el esquema: `cliente.GET("/api/mundos")` sabe qué
 // devuelve, y `cliente.GET("/api/misiones/{id}", { params: { path: { id } } })` exige el id.
 import createClient from "openapi-fetch";
+import { crearDespertador, type Despertador } from "./despertar";
 import type { components, paths } from "./esquema";
 
 /** Todos los esquemas de la API, por nombre: `Esquemas["Mision"]`. */
@@ -42,17 +43,41 @@ export class ErrorDeApi extends Error {
  *   para poner la cabecera.
  * @returns el cliente de openapi-fetch.
  */
-export function crearCliente(urlBase: string, estudiante: () => string | null) {
+export function crearCliente(
+  urlBase: string,
+  estudiante: () => string | null,
+  despertador: Despertador = despertadorDe(urlBase),
+) {
   const cliente = createClient<paths>({ baseUrl: urlBase.replace(/\/$/, "") });
   // Un «middleware» de openapi-fetch: corre antes de cada petición.
   cliente.use({
-    onRequest({ request }) {
+    async onRequest({ request }) {
+      // Si el servidor está dormido (plan gratis), se espera a que despierte antes de enviar.
+      await despertador.asegurar();
       const id = estudiante();
       if (id) request.headers.set(CABECERA_ESTUDIANTE, id);
       return request;
     },
+    onResponse({ response }) {
+      if (response.status < 500) despertador.registrarRespuesta();
+    },
   });
   return cliente;
+}
+
+/** El despertador de cada dirección de API: la pantalla escucha el mismo que usa el cliente. */
+const despertadores = new Map<string, Despertador>();
+
+export function despertadorDe(urlBase: string): Despertador {
+  const base = urlBase.replace(/\/$/, "");
+  let despertador = despertadores.get(base);
+  if (!despertador) {
+    despertador = crearDespertador({
+      comprobar: (señal) => fetch(`${base}/api/salud`, { signal: señal, cache: "no-store" }),
+    });
+    despertadores.set(base, despertador);
+  }
+  return despertador;
 }
 
 export type Cliente = ReturnType<typeof crearCliente>;

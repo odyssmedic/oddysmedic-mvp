@@ -77,6 +77,8 @@ test("en ejecución: cada pantalla usa la API real y no la demo", async ({ page,
 
 test("con la API caída: error claro y ningún dato falso", async ({ page, request }) => {
   const alumno = await prepararAlumno(page, request);
+  // El front insiste hasta 90 s antes de dar el error (arranque en frío): se adelanta el reloj.
+  await page.clock.install();
   // Se corta TODA petición a la API: el servidor «se cayó».
   await page.route(`${URL_API}/**`, (ruta) => ruta.abort("connectionrefused"));
 
@@ -84,7 +86,16 @@ test("con la API caída: error claro y ningún dato falso", async ({ page, reque
     if (nombre === "landing" || nombre === "admin-carga") continue; // estática / sin datos al abrir
     await page.goto(ruta);
     const alerta = page.getByRole("alert").first();
-    await expect(alerta, `${nombre}: no muestra un error`).toBeVisible({ timeout: 30_000 });
+    // Los rechazos de red llegan en tiempo real: se adelanta el reloj por pasos hasta ver el error.
+    await expect
+      .poll(
+        async () => {
+          await page.clock.runFor(10_000);
+          return alerta.isVisible();
+        },
+        { message: `${nombre}: no muestra un error`, timeout: 30_000, intervals: [50] },
+      )
+      .toBe(true);
     await expect(alerta).toContainText("No pudimos conectar con el servidor");
     // Nada del contenido de demostración (el caso de Elena del mock) ni de la base.
     const cuerpo = (await page.locator("body").innerText()).toLowerCase();
