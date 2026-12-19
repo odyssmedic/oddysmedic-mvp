@@ -388,30 +388,69 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
       </section>
 
       <div className="metric-pair">
-        <section className="metric-section">
-          <h2>Tu seguridad frente a tus aciertos</h2>
-          {progreso.confianza.every(({ total: n }) => n === 0) ? (
-            <p className="metric-empty">
-              Aparecerá cuando respondas y marques cuánta seguridad tienes.
-            </p>
-          ) : (
-            <ConfidenceChart
-              average={total ? correctRate : null}
-              rows={progreso.confianza.map(({ nivel, total: count, correctas }) => ({
-                level: nivel,
-                count,
-                right: correctas,
-                rate: count ? Math.round((correctas / count) * 100) : null,
-              }))}
-            />
-          )}
-          {resumen.muy_seguro_y_erro > 0 && (
-            <p className="overconfidence-note">
-              <strong>{plural(resumen.muy_seguro_y_erro, "vez", "veces")}</strong> estabas muy
-              seguro y no era la correcta. Vale la pena revisar esas decisiones.
-            </p>
-          )}
-        </section>
+        <div className="metric-col">
+          <section className="metric-section">
+            <h2>Tu seguridad frente a tus aciertos</h2>
+            {progreso.confianza.every(({ total: n }) => n === 0) ? (
+              <p className="metric-empty">
+                Aparecerá cuando respondas y marques cuánta seguridad tienes.
+              </p>
+            ) : (
+              <ConfidenceChart
+                average={total ? correctRate : null}
+                rows={progreso.confianza.map(({ nivel, total: count, correctas }) => ({
+                  level: nivel,
+                  count,
+                  right: correctas,
+                  rate: count ? Math.round((correctas / count) * 100) : null,
+                }))}
+              />
+            )}
+            {resumen.muy_seguro_y_erro > 0 && (
+              <p className="overconfidence-note">
+                <strong>{plural(resumen.muy_seguro_y_erro, "vez", "veces")}</strong> estabas muy
+                seguro y no era la correcta. Vale la pena revisar esas decisiones.
+              </p>
+            )}
+          </section>
+          <section className="metric-section system-voice">
+            <header>
+              <CompassIcon />
+              <h2>Decisiones del sistema</h2>
+            </header>
+            {visibleLog.length === 0 ? (
+              <p className="metric-empty">El sistema aún no ha tomado decisiones.</p>
+            ) : (
+              <>
+                <ol className="system-timeline">
+                  {visibleLog.map((decision, index) => (
+                    <li key={`${decision.tipo}-${decision.eleccion}-${index}`}>
+                      <span aria-hidden="true" className="timeline-node" />
+                      <div className="timeline-copy">
+                        <span className="timeline-kind">{decision.tipo}</span>
+                        <p className="timeline-choice">{decision.eleccion}</p>
+                        <p className="timeline-reason">Porque {decision.motivo}.</p>
+                      </div>
+                      {decision.probabilidad !== undefined && (
+                        <span className="chance-chip">
+                          <span aria-hidden="true">P {decision.probabilidad} %</span>
+                          <span className="sr-only">
+                            Probabilidad de acierto estimada: {decision.probabilidad} %
+                          </span>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                {progreso.decisiones.length > visibleLog.length && (
+                  <p className="metric-empty">
+                    Mostramos las últimas {visibleLog.length} de {progreso.decisiones.length}.
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
 
         <section className="metric-section">
           <h2>Errores que más se repiten</h2>
@@ -426,44 +465,6 @@ function ProgressMetrics({ progreso }: { progreso: Progreso }) {
           )}
         </section>
       </div>
-
-      <section className="metric-section system-voice">
-        <header>
-          <CompassIcon />
-          <h2>Decisiones del sistema</h2>
-        </header>
-        {visibleLog.length === 0 ? (
-          <p className="metric-empty">El sistema aún no ha tomado decisiones.</p>
-        ) : (
-          <>
-            <ol className="system-timeline">
-              {visibleLog.map((decision, index) => (
-                <li key={`${decision.tipo}-${decision.eleccion}-${index}`}>
-                  <span aria-hidden="true" className="timeline-node" />
-                  <div className="timeline-copy">
-                    <span className="timeline-kind">{decision.tipo}</span>
-                    <p className="timeline-choice">{decision.eleccion}</p>
-                    <p className="timeline-reason">Porque {decision.motivo}.</p>
-                  </div>
-                  {decision.probabilidad !== undefined && (
-                    <span className="chance-chip">
-                      <span aria-hidden="true">P {decision.probabilidad} %</span>
-                      <span className="sr-only">
-                        Probabilidad de acierto estimada: {decision.probabilidad} %
-                      </span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {progreso.decisiones.length > visibleLog.length && (
-              <p className="metric-empty">
-                Mostramos las últimas {visibleLog.length} de {progreso.decisiones.length}.
-              </p>
-            )}
-          </>
-        )}
-      </section>
     </div>
   );
 }

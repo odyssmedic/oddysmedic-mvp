@@ -28,7 +28,7 @@ import {
   StopMark,
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
-import { PerlaClinica, TutorialDeMision } from "../components/experiencia";
+import { ModalDeRefuerzo, PerlaClinica, TutorialDeMision } from "../components/experiencia";
 import { ArrowRightIcon, ClockIcon, EyeIcon } from "../components/icons";
 import { FocusTopbar } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
@@ -127,12 +127,10 @@ function PlayRoute({
   ruta,
   actual,
   avance,
-  timer,
 }: {
   ruta: ParadaDeRuta[];
   actual: number;
   avance: Avance;
-  timer: ReactNode;
 }) {
   const total = ruta.length;
   // Las paradas de refuerzo (preguntas tipo examen) siguen a las del caso y se cuentan aparte.
@@ -173,7 +171,6 @@ function PlayRoute({
             ? `Refuerzo ${actual - deCaso} de ${total - deCaso}`
             : `Parada ${actual} de ${deCaso}`}
         </strong>
-        {timer}
       </div>
     </div>
   );
@@ -406,6 +403,14 @@ function ParadaEnJuego({
   // La primera vez que se ve un refuerzo se explica qué es; «Entendido» (o responder) lo marca (D-50).
   const [explicado, setExplicado] = useState(false);
   const explicar = esRefuerzo && Boolean(parada.explicar_refuerzo) && !explicado;
+  // Al llegar a una parada de refuerzo sin responder, una pantalla intermedia la anuncia (y la
+  // primera vez explica qué es). «Ver la pregunta» la cierra y entonces aparece la pregunta.
+  const [introVista, setIntroVista] = useState(false);
+  const mostrarIntro = esRefuerzo && !parada.respondida && !introVista;
+  function cerrarIntro() {
+    setIntroVista(true);
+    if (explicar) marcarExplicado();
+  }
   function marcarExplicado() {
     setExplicado(true);
     void fuente.refuerzoExplicado().catch(() => undefined);
@@ -453,7 +458,7 @@ function ParadaEnJuego({
 
   function handleShortcuts(event: KeyboardEvent<HTMLElement>) {
     // Con el tutorial abierto los atajos no actúan (los eventos del portal también suben por aquí).
-    if (tutorial || answered || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
+    if (tutorial || mostrarIntro || answered || event.altKey || event.ctrlKey || event.metaKey || event.repeat)
       return;
     const target = event.target as HTMLElement;
     const optionIndex = Number(event.key) - 1;
@@ -537,18 +542,6 @@ function ParadaEnJuego({
             </div>
           )}
         </div>
-        {/* La explicación de la primera vez va DEBAJO de la pregunta: no es lo primero que se lee. */}
-        {explicar && (
-          <div className="refuerzo-explica" role="note">
-            <p>
-              Es una pregunta de refuerzo: no forma parte del caso. Practicas lo que más te costó en
-              esta misión.
-            </p>
-            <button onClick={marcarExplicado} type="button">
-              Entendido
-            </button>
-          </div>
-        )}
         <div
           aria-labelledby={answered ? undefined : "question-title"}
           role={answered ? undefined : "radiogroup"}
@@ -714,6 +707,9 @@ function ParadaEnJuego({
           </>
         )}
         {tutorial && !answered && <TutorialDeMision alTerminar={alTerminarTutorial} />}
+        {mostrarIntro && (
+          <ModalDeRefuerzo alContinuar={cerrarIntro} explicar={explicar} origen={parada.origen} />
+        )}
       </section>
       {!esRefuerzo && (
         <KnowledgePanel key={parada.orden} paciente={sesion.mision.paciente} parada={parada} />
@@ -757,18 +753,7 @@ function MisionEnJuego({ sesion }: { sesion: Sesion }) {
 
   return (
     <>
-      <PlayRoute
-        actual={orden}
-        avance={avance}
-        ruta={ruta}
-        timer={
-          <PlayTimer
-            desde={Date.parse(sesion.inicio)}
-            estimado={sesion.mision.tiempo_estimado_s}
-            running={!terminada}
-          />
-        }
-      />
+      <PlayRoute actual={orden} avance={avance} ruta={ruta} />
       <Consulta consulta={parada} textoCargando="Preparando la parada…">
         {(datos) => (
           <ParadaEnJuego
@@ -782,6 +767,14 @@ function MisionEnJuego({ sesion }: { sesion: Sesion }) {
           />
         )}
       </Consulta>
+      {/* El cronómetro va abajo, fuera de la ruta: arriba solo queda lo esencial. */}
+      <div className="play-timer-pie">
+        <PlayTimer
+          desde={Date.parse(sesion.inicio)}
+          estimado={sesion.mision.tiempo_estimado_s}
+          running={!terminada}
+        />
+      </div>
     </>
   );
 }

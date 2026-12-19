@@ -56,7 +56,15 @@ const DISPOSICION: Array<Pick<IslaDato, "pos" | "ancho" | "entrada">> = [
   { pos: { x: 22, y: 24 }, ancho: 16, entrada: 180 },
 ];
 
-function lugar(indice: number) {
+// Con una o dos islas (hoy: Medicina Interna y Emergencias; Endocrinología y su vecino) el mapa usa un
+// lienzo más bajo y las islas más grandes y juntas, para no dejar medio mapa vacío.
+const DISPOSICION_PEQUENA: Array<Pick<IslaDato, "pos" | "ancho" | "entrada">> = [
+  { pos: { x: 58, y: 46 }, ancho: 32, entrada: 0 },
+  { pos: { x: 24, y: 58 }, ancho: 22, entrada: 60 },
+];
+
+function lugar(indice: number, total: number) {
+  if (total <= DISPOSICION_PEQUENA.length) return DISPOSICION_PEQUENA[indice];
   const base = DISPOSICION[indice % DISPOSICION.length];
   const vuelta = Math.floor(indice / DISPOSICION.length);
   return { ...base, pos: { x: base.pos.x, y: Math.min(85, base.pos.y + vuelta * 8) } };
@@ -89,7 +97,7 @@ function iconoDeTerritorio(icono?: string): IslaIcono {
 
 /** Islas del mapa de mundos. */
 export function islasDeMundos(datos: Mundos): IslaDato[] {
-  return datos.mundos.map((mundo, indice) => {
+  return datos.mundos.map((mundo, indice, todos) => {
     const disponible = mundo.estado === "Disponible";
     return {
       id: mundo.codigo,
@@ -98,14 +106,14 @@ export function islasDeMundos(datos: Mundos): IslaDato[] {
       icono: iconoDeMundo(mundo.nombre),
       detalle: `${plural(mundo.territorios, "territorio", "territorios")} · ${plural(mundo.misiones, "misión", "misiones")}`,
       ruta: disponible ? rutaDeMundo(mundo.codigo) : undefined,
-      ...lugar(indice),
+      ...lugar(indice, todos.length),
     };
   });
 }
 
 /** Islas del mapa de territorios de un mundo. */
 export function islasDeTerritorios(datos: Territorios): IslaDato[] {
-  return datos.territorios.map((territorio, indice) => {
+  return datos.territorios.map((territorio, indice, todos) => {
     const disponible = territorio.estado === "Disponible";
     return {
       id: territorio.codigo,
@@ -114,7 +122,7 @@ export function islasDeTerritorios(datos: Territorios): IslaDato[] {
       icono: iconoDeTerritorio(territorio.icono),
       detalle: plural(territorio.misiones, "misión", "misiones"),
       ruta: disponible ? rutaDeTerritorio(datos.mundo.codigo, territorio.codigo) : undefined,
-      ...lugar(indice),
+      ...lugar(indice, todos.length),
     };
   });
 }

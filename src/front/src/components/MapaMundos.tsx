@@ -8,6 +8,9 @@ import { CompassMark, heartbeatPath } from "./icons";
 // El SVG de las rutas usa estas medidas como viewBox, y el lienzo HTML tiene la misma proporción,
 // así que un % de las islas es el mismo punto que en las rutas.
 const LIENZO = { w: 1000, h: 440 };
+// Con una o dos islas, el lienzo normal quedaría casi vacío: se usa uno más bajo (ver `lugar` en datos/islas.ts).
+const LIENZO_COMPACTO = { w: 1000, h: 380 };
+type Lienzo = typeof LIENZO;
 const TEXTO_TIP = "Disponible pronto";
 const DURACION_TIP = 2200;
 
@@ -37,12 +40,12 @@ const tonos = {
 
 type Punto = { x: number; y: number };
 
-function centroDe(isla: IslaDato): Punto {
-  return { x: (isla.pos.x / 100) * LIENZO.w, y: (isla.pos.y / 100) * LIENZO.h };
+function centroDe(isla: IslaDato, lienzo: Lienzo): Punto {
+  return { x: (isla.pos.x / 100) * lienzo.w, y: (isla.pos.y / 100) * lienzo.h };
 }
 
-function anchoDe(isla: IslaDato) {
-  return (isla.ancho / 100) * LIENZO.w;
+function anchoDe(isla: IslaDato, lienzo: Lienzo) {
+  return (isla.ancho / 100) * lienzo.w;
 }
 
 // Distancia del centro al borde del rombo en la dirección (ux, uy). Hacia abajo cuentan también las caras laterales.
@@ -58,7 +61,7 @@ type RutaCalculada = {
   latido?: { x: number; y: number; angulo: number; escala: number };
 };
 
-function calcularRutas(islas: IslaDato[]): RutaCalculada[] {
+function calcularRutas(islas: IslaDato[], lienzo: Lienzo): RutaCalculada[] {
   const porId = new Map(islas.map((isla) => [isla.id, isla]));
   const huecoExtra = 7;
   const calculadas: RutaCalculada[] = [];
@@ -66,13 +69,13 @@ function calcularRutas(islas: IslaDato[]): RutaCalculada[] {
     const iA = porId.get(ruta.de);
     const iB = porId.get(ruta.a);
     if (!iA || !iB) return;
-    const A = centroDe(iA);
-    const B = centroDe(iB);
+    const A = centroDe(iA, lienzo);
+    const B = centroDe(iB, lienzo);
     const largoTotal = Math.hypot(B.x - A.x, B.y - A.y);
     const ux = (B.x - A.x) / largoTotal;
     const uy = (B.y - A.y) / largoTotal;
-    const tA = distanciaAlBorde(anchoDe(iA), ux, uy) + huecoExtra;
-    const tB = distanciaAlBorde(anchoDe(iB), -ux, -uy) + huecoExtra;
+    const tA = distanciaAlBorde(anchoDe(iA, lienzo), ux, uy) + huecoExtra;
+    const tB = distanciaAlBorde(anchoDe(iB, lienzo), -ux, -uy) + huecoExtra;
     const s = { x: A.x + ux * tA, y: A.y + uy * tA };
     const e = { x: B.x - ux * tB, y: B.y - uy * tB };
     const largo = Math.hypot(e.x - s.x, e.y - s.y);
@@ -403,8 +406,9 @@ function MapaIslas({
   const temporizador = useRef<number | undefined>(undefined);
   // Si la pestaña está oculta al montarse, el movimiento ya habría pasado cuando se vea: estado final.
   const [sinEntrada] = useState(() => typeof document !== "undefined" && document.hidden);
-  const { w, h } = LIENZO;
-  const rutas = calcularRutas(islas);
+  const lienzo = islas.length <= 2 ? LIENZO_COMPACTO : LIENZO;
+  const { w, h } = lienzo;
+  const rutas = calcularRutas(islas, lienzo);
 
   useEffect(() => () => window.clearTimeout(temporizador.current), []);
 

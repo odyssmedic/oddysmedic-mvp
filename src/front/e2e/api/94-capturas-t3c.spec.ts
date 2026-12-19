@@ -103,6 +103,8 @@ test("capturas T3C", async ({ page, request }) => {
       await tarjeta.getByRole("button", { name: "Siguiente" }).click();
     }
     await tarjeta.getByRole("button", { name: "Empezar" }).click();
+    await expect(page.locator(".play-timer-pie")).toBeVisible();
+    await captura("sesion-cronometro-abajo", ancho, true);
 
     // 4. Parada de refuerzo con su origen y la explicación de la primera vez.
     const alumno = await nuevoAlumnoEnPagina(page, request, {});
@@ -126,6 +128,9 @@ test("capturas T3C", async ({ page, request }) => {
         await page.getByRole("button", { name: `Ir a la parada ${orden + 1}` }).click();
     }
     await page.getByRole("button", { name: "Ir al refuerzo" }).click();
+    await expect(page.getByRole("dialog", { name: "Pregunta de refuerzo" })).toBeVisible();
+    await captura("refuerzo-modal", ancho);
+    await page.getByRole("button", { name: "Ver la pregunta" }).click();
     await expect(page.locator(".refuerzo-origen")).toBeVisible();
     await captura("refuerzo-origen", ancho, true);
     // Responder el refuerzo y ver el resultado (ruta centrada, barra del refuerzo de otro color).
@@ -134,6 +139,25 @@ test("capturas T3C", async ({ page, request }) => {
     await page.getByRole("link", { name: "Ver resultado" }).click();
     await expect(page.getByRole("heading", { name: /Terminaste la misión/ })).toBeVisible();
     await captura("resultado-con-refuerzo", ancho, true);
+
+    // Explorar: mapas más compactos y el filtro de misiones (hechas / por hacer).
+    await page.goto("/explorar");
+    await expect(page.locator(".mundos")).toBeVisible();
+    await captura("explorar-mundos", ancho, true);
+    await page.goto("/explorar/MUN-MI");
+    await expect(page.locator(".mundos")).toBeVisible();
+    await captura("explorar-territorios", ancho, true);
+    await page.goto("/explorar/MUN-MI/TER-ENDO");
+    await expect(page.locator(".mission-filter")).toBeVisible();
+    await page.getByRole("button", { name: /^Hechas/ }).click();
+    await captura("explorar-filtro-hechas", ancho);
+    await page.getByRole("button", { name: /^Por hacer/ }).click();
+    await captura("explorar-filtro-por-hacer", ancho);
+
+    // Progreso: errores resaltados y sin hueco.
+    await page.goto("/progreso");
+    await expect(page.getByRole("heading", { name: "Errores que más se repiten" })).toBeVisible();
+    await captura("progreso", ancho, true);
   }
   expect(desbordes, "ninguna captura debe tener scroll horizontal").toEqual([]);
 });

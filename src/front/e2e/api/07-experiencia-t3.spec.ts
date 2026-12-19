@@ -173,6 +173,7 @@ test("al fallar se agrega un refuerzo tipo examen; al acertar todo no", async ({
   // Tras la última parada del caso: no hay «Ver resultado», sino el refuerzo.
   await expect(page.getByRole("link", { name: "Ver resultado" })).toHaveCount(0);
   await page.getByRole("button", { name: "Ir al refuerzo" }).click();
+  await page.getByRole("button", { name: "Ver la pregunta" }).click();
   await expect(page.getByText("Refuerzo · pregunta tipo examen")).toBeVisible();
   await expect(page.getByText(/^Refuerzo 1 de \d$/)).toBeVisible();
   // Sin paciente ni datos: el panel «Lo que sabes de…» no aparece.

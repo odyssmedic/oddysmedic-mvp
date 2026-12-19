@@ -614,8 +614,8 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
 
 ### D-50 · Explicar el refuerzo la primera vez, una sola vez (T3C)
 
-- **Qué:** la primera parada de refuerzo que ve un alumno trae `explicar_refuerzo = true` y la interfaz muestra una
-  nota breve («no forma parte del caso…») con «Entendido». `estudiante.refuerzo_explicado` (migración 000010); `POST
+- **Qué:** la primera parada de refuerzo que ve un alumno trae `explicar_refuerzo = true` y la pantalla intermedia
+  que anuncia el refuerzo (ver D-53) añade «No forma parte del caso: sirve para practicar y ajustar tu nivel». `estudiante.refuerzo_explicado` (migración 000010); `POST
   /api/refuerzo/explicado` (204), que la interfaz llama al pulsar «Entendido» o al responder. «Reiniciar este perfil»
   la reactiva; Bruno nace con ella vista.
 
@@ -643,3 +643,15 @@ El backend sigue el pseudocódigo. Esto es lo que cambia respecto del motor del 
 - La carga muestra **siluetas grises quietas** (sin brillo en bucle) en lugar de un texto suelto; el texto
   «Cargando…» sigue en el DOM para lectores de pantalla.
 - `prefers-reduced-motion`: solo un fundido de opacidad. Nada en bucle ni decorativo.
+
+### D-53 · El refuerzo se anuncia con una pantalla intermedia; el cronómetro va al pie (T3C)
+
+- **Qué:** al llegar a una parada de refuerzo sin responder, una ventana modal («Pregunta de refuerzo») dice que es
+  «una última pregunta, tipo examen, sobre lo que más te costó», la primera vez explica que no forma parte del caso
+  y muestra el origen; «Ver la pregunta» la cierra y aparece la pregunta. Mientras está abierta la aplicación queda
+  inerte (como en el tutorial). Sustituye a la nota que antes iba dentro de la pantalla de la pregunta.
+- **Cronómetro:** sale de la ruta de paradas (arriba solo queda «Parada 2 de 5») y va al pie, a la derecha.
+- **Explorar:** filtro «Todas · Por hacer · Hechas» (con el número de cada grupo) en la lista de misiones; los mapas de
+  mundos y territorios con una o dos islas usan un lienzo más bajo y las islas más grandes y juntas.
+- **Progreso:** los errores repetidos se leen como errores (fondo rojizo, ×N en rojo) y «Decisiones del sistema» pasa a la
+  columna izquierda, bajo «Tu seguridad», para no dejar un hueco junto a la lista de errores.

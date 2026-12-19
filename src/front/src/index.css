@@ -6052,36 +6052,6 @@ body.tutorial-activo .play-main {
   color: #1a1840;
   font-weight: 700;
 }
-.refuerzo-explica {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border: 1px solid #e3e1f0;
-  border-radius: 12px;
-  background: #f1f0fa;
-}
-.refuerzo-explica p {
-  flex: 1 1 260px;
-  margin: 0;
-  color: #1a1840;
-  font-size: 15px;
-  line-height: 1.4;
-}
-.refuerzo-explica button {
-  min-height: 40px;
-  padding: 0 18px;
-  border: 1px solid #2e2a78;
-  border-radius: 10px;
-  background: white;
-  color: #2e2a78;
-  font-family: "Atkinson Hyperlegible", sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 /* ---- Tarea 3C: ajustes tras revisar las pantallas ---- */
 /* Inicio: el saludo a la izquierda; el indicador y el reinicio a la derecha, a la altura del saludo. */
@@ -6216,17 +6186,145 @@ body.tutorial-activo .play-main {
 .refuerzo-cabecera .refuerzo-origen {
   margin: 0;
 }
-.refuerzo-explica {
-  margin: 4px 0 14px;
-  padding: 8px 12px;
-  border-radius: 10px;
+
+/* ---- Refuerzo: pantalla intermedia y cronómetro al pie ---- */
+.refuerzo-modal-capa {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(26, 24, 64, 0.62);
+  animation: opacity-reveal 180ms ease both;
 }
-.refuerzo-explica p {
-  font-size: 14px;
+.refuerzo-modal {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  width: min(460px, 100%);
+  padding: 26px 26px 24px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 24px 60px rgba(26, 24, 64, 0.35);
+  animation: pantalla-entra 220ms var(--ease-out) both;
+}
+.refuerzo-modal h2 {
+  margin: 0;
+  color: #1a1840;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.refuerzo-modal p {
+  margin: 0;
+  color: #1a1840;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.refuerzo-modal-etiqueta {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #f1f0fa;
+  color: #2e2a78 !important;
+  font-size: 14px !important;
+  font-weight: 700;
+}
+.refuerzo-modal .refuerzo-modal-aparte,
+.refuerzo-modal .refuerzo-modal-origen {
   color: #5d5b7a;
-}
-.refuerzo-explica button {
-  min-height: 36px;
-  padding: 0 14px;
   font-size: 15px;
+}
+.refuerzo-modal-origen span {
+  margin-right: 4px;
+  color: #1a1840;
+  font-weight: 700;
+}
+.refuerzo-modal .tutorial-next {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .refuerzo-modal {
+    animation: opacity-reveal 150ms ease both;
+  }
+}
+.play-timer-pie {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+/* ---- Explorar: filtro de misiones ---- */
+.mission-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid #e3e1f0;
+  border-radius: 14px;
+  background: white;
+}
+.mission-filter button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #5d5b7a;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mission-filter button span {
+  margin-left: 4px;
+  color: #8c8aa6;
+  font-variant-numeric: tabular-nums;
+}
+.mission-filter button.active {
+  background: #2e2a78;
+  color: white;
+}
+.mission-filter button.active span {
+  color: #d5d4e4;
+}
+
+/* ---- Progreso: la columna izquierda aloja también las decisiones del sistema (sin hueco) y los
+        errores se leen como errores ---- */
+.metric-col {
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+}
+.metric-col .system-voice {
+  margin: 0;
+}
+.error-card {
+  border-color: #f0cfcb;
+  background: #fff7f6;
+}
+.error-card h3 {
+  color: #1a1840;
+}
+.error-card .error-count {
+  color: #c2392f;
+}
+.error-card.repeated {
+  border-color: #e39a93;
+  background: #fdeceb;
+}
+.error-card.repeated h3 {
+  color: #a82b22;
+}
+@media (max-width: 520px) {
+  .mission-filter {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .mission-filter button {
+    padding: 0 6px;
+  }
 }

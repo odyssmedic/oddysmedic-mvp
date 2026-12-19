@@ -37,20 +37,23 @@ Hechos:
 - **Ficha de la misión:** la ruta se reparte en tantas columnas como paradas, todas centradas (antes estaba hecha para 3);
   «Qué vas a practicar» gana presencia (título, tarjetas más grandes y una frase guía).
 
+## Segunda ronda de ajustes (respuestas del 18/12)
+
+- **«Barra de paradas» → era la ruta de la ficha de la misión**, no la de la sesión: estaba hecha para 3 paradas, así que
+  con 4 o 5 las últimas quedaban fuera de la línea. Ya se reparte en tantas columnas como paradas (verificado con 4). La
+  ruta de la sesión sí abarca todas las paradas (verde = respondida, gris = pendiente).
+- **Pantalla intermedia del refuerzo** (modal «Pregunta de refuerzo» → «Ver la pregunta»), D-53.
+- **Cronómetro al pie**, a la derecha (la flecha de tu nota).
+- **Explorar:** mapas más compactos (sin espacio vacío) y **filtro Todas / Por hacer / Hechas**.
+- **Progreso:** errores resaltados en rojo y sin hueco (las «Decisiones del sistema» pasaron a la columna izquierda).
+- **Bienvenida:** queda pendiente hasta que tengas el diseño.
+
 Pendientes (hace falta tu criterio o un rediseño mayor; no los toqué):
 
-- **Pantalla de bienvenida «no me gusta»**, con la idea de diseñarla en Lovable: dime qué buscas (tono, ilustración) o dame
-  el diseño y lo implemento.
-- **Barra de paradas de la sesión** («solo barra hasta el 3, pero 4 y 5 están fuera»): no logré identificar el defecto con
-  la foto; si me dices en qué ancho/estado se ve, lo corrijo.
-- **Alternativa del refuerzo:** una pantalla intermedia «¡Pregunta de refuerzo!» antes de mostrar la pregunta (ahora hay
-  una nota compacta debajo).
-- **«Qué pasó en cada parada» y «Competencias» (progreso)** «muy formato lista»; **Progreso:** nodos «Por descubrir» más
-  grandes y animados, «Errores que más se repiten» con color/resaltado, hueco en blanco bajo «Tu seguridad», ocultar o
-  convertir en línea de tiempo «Decisiones del sistema».
-- **Explorar:** demasiado espacio libre en «Tus mundos» y en territorios; **filtro** de misiones hechas / no hechas.
-- Anotaciones que no pude leer: «aquí viene que…» junto al cronómetro de la sesión y el círculo «nuevo» sobre la tarjeta
-  «Tu siguiente misión».
+- **«Qué pasó en cada parada» (resultado) y la tabla de «Competencias» (progreso)** «muy formato lista».
+- **Progreso:** nodos «Por descubrir» más grandes y animados; «Decisiones del sistema» como línea de tiempo oculta/plegable.
+- **Resultado:** la ruta quedó más ancha pero sigue alineada a la izquierda del encabezado, no centrada.
+- Anotaciones que no pude leer: el círculo «nuevo» sobre la tarjeta «Tu siguiente misión» del inicio.
 
 ## Pruebas
 
@@ -65,7 +68,9 @@ Pendientes (hace falta tu criterio o un rediseño mayor; no los toqué):
 ## Capturas (375 / 768 / 1280) — `docs/verificacion/capturas_t3c/`
 
 `bienvenida-1..3`, `tutorial-paso1..7` (cada paso con su halo; el 6 es el aviso del refuerzo y el 7 el mensaje final),
-`refuerzo-origen`, `skeleton-carga`, `inicio-nuevo`, `ficha-mision`, `resultado-con-refuerzo` y el video
+`refuerzo-modal`, `refuerzo-origen`, `skeleton-carga`, `inicio-nuevo`, `ficha-mision`, `resultado-con-refuerzo`,
+`sesion-cronometro-abajo`, `explorar-mundos`, `explorar-territorios`, `explorar-filtro-hechas`, `explorar-filtro-por-hacer`,
+`progreso` y el video
 `tutorial-1280.webm` (tutorial completo a 1280 px). El video es `.webm` (no GIF): se abre en cualquier navegador.
 
 ## Notas

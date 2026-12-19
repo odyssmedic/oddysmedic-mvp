@@ -2,7 +2,7 @@
 //
 // Requisito: la demo preparada (`scripts/preparar_demo.sh`), con el banco de casos y el de examen.
 import { expect, test, type Page } from "@playwright/test";
-import { api, misionConRefuerzo, misiones, nuevoAlumno } from "./apoyo";
+import { api, jugarMision, misionConRefuerzo, misiones, nuevoAlumno } from "./apoyo";
 
 type SiguienteCaso = { mision: { id: string } };
 
@@ -215,17 +215,23 @@ test("el refuerzo muestra su origen y se explica una sola vez", async ({ page, r
   }
   await page.getByRole("button", { name: "Ir al refuerzo" }).click();
 
-  // De dónde viene la pregunta (es de ejemplo: «Práctica basada en el caso de <paciente>»).
+  // Antes de la pregunta, una pantalla intermedia anuncia el refuerzo; la primera vez explica qué es y
+  // dice de dónde viene la pregunta (es de ejemplo: «Práctica basada en el caso de <paciente>»).
+  const modal = page.getByRole("dialog", { name: "Pregunta de refuerzo" });
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText("No forma parte del caso");
+  await expect(modal).toContainText("Práctica basada en el caso de");
+  // Mientras está abierta no se puede responder (la aplicación queda inerte).
+  await expect(page.locator("#root")).toHaveAttribute("inert", "");
+  await modal.getByRole("button", { name: "Ver la pregunta" }).click();
+  await expect(modal).toHaveCount(0);
   await expect(page.locator(".refuerzo-origen")).toContainText("Práctica basada en el caso de");
-  // La primera vez se explica qué es.
-  const explicacion = page.getByRole("note");
-  await expect(explicacion).toContainText("pregunta de refuerzo");
-  await explicacion.getByRole("button", { name: "Entendido" }).click();
-  await expect(explicacion).toHaveCount(0);
-  // Se guardó en el estudiante: tras recargar no vuelve a salir, y el origen sigue.
+  // Se guardó en el estudiante: tras recargar el modal vuelve a anunciar el refuerzo, pero ya sin la explicación.
   await page.reload();
+  await expect(modal).toBeVisible();
+  await expect(modal).not.toContainText("No forma parte del caso");
+  await modal.getByRole("button", { name: "Ver la pregunta" }).click();
   await expect(page.locator(".refuerzo-origen")).toBeVisible();
-  await expect(page.getByRole("note")).toHaveCount(0);
 });
 
 test("al pasar de un paso a otro el foco y la tarjeta se deslizan (y con reduced-motion, no)", async ({
@@ -250,4 +256,35 @@ test("al pasar de un paso a otro el foco y la tarjeta se deslizan (y con reduced
   const sin = await transicion();
   expect(sin.halo).toBe("none");
   expect(sin.tarjeta).toBe("none");
+});
+
+test("en explorar, el filtro separa las misiones hechas de las que faltan", async ({
+  page,
+  request,
+}) => {
+  const estudiante = await nuevoAlumno(page, request);
+  const lista = await misiones(request, estudiante);
+  await jugarMision(request, estudiante, lista[0].id, 0);
+  await page.goto("/explorar/MUN-MI/TER-ENDO");
+
+  const tarjetas = page.locator(".mission-list > li");
+  await expect(tarjetas).toHaveCount(lista.length);
+  await page.getByRole("button", { name: /^Hechas/ }).click();
+  await expect(tarjetas).toHaveCount(1);
+  await expect(tarjetas.first()).toContainText(lista[0].titulo_publico);
+  await page.getByRole("button", { name: /^Por hacer/ }).click();
+  await expect(tarjetas).toHaveCount(lista.length - 1);
+  await expect(page.getByText(lista[0].titulo_publico, { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Todas/ }).click();
+  await expect(tarjetas).toHaveCount(lista.length);
+});
+
+test("el cronómetro de la sesión va al pie, no en la ruta de arriba", async ({ page, request }) => {
+  const estudiante = await nuevoAlumno(page, request);
+  await abrirPrimeraMision(page, estudiante, request);
+  await expect(page.locator(".play-timer-pie [role='timer']")).toBeVisible();
+  await expect(page.locator(".play-route [role='timer']")).toHaveCount(0);
+  const cronometro = (await page.locator(".play-timer-pie").boundingBox())!;
+  const ruta = (await page.locator(".play-route").boundingBox())!;
+  expect(cronometro.y).toBeGreaterThan(ruta.y + ruta.height);
 });

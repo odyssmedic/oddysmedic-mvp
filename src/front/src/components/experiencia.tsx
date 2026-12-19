@@ -83,6 +83,60 @@ export function PerlaClinica({
   );
 }
 
+/**
+ * Pantalla intermedia que anuncia una parada de refuerzo antes de mostrar su pregunta. La primera vez
+ * que un alumno ve un refuerzo, explica qué es; después solo lo anuncia. Como el tutorial, deja la
+ * aplicación inerte mientras está abierta.
+ *
+ * Parámetros: alContinuar («Ver la pregunta»); explicar (primera vez); origen (de dónde viene la
+ * pregunta, si se sabe).
+ */
+export function ModalDeRefuerzo({
+  alContinuar,
+  explicar,
+  origen,
+}: {
+  alContinuar: () => void;
+  explicar: boolean;
+  origen?: string;
+}) {
+  const botonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const raiz = document.getElementById("root");
+    raiz?.setAttribute("inert", "");
+    botonRef.current?.focus();
+    return () => raiz?.removeAttribute("inert");
+  }, []);
+  return createPortal(
+    <div className="refuerzo-modal-capa">
+      <section
+        aria-labelledby="refuerzo-modal-titulo"
+        aria-modal="true"
+        className="refuerzo-modal"
+        role="dialog"
+      >
+        <p className="refuerzo-modal-etiqueta">Refuerzo</p>
+        <h2 id="refuerzo-modal-titulo">Pregunta de refuerzo</h2>
+        <p>Una última pregunta, tipo examen, sobre lo que más te costó en este caso.</p>
+        {explicar && (
+          <p className="refuerzo-modal-aparte">
+            No forma parte del caso: sirve para practicar y ajustar tu nivel.
+          </p>
+        )}
+        {origen && (
+          <p className="refuerzo-modal-origen">
+            <span>Origen</span> {origen}
+          </p>
+        )}
+        <button className="tutorial-next" onClick={alContinuar} ref={botonRef} type="button">
+          Ver la pregunta
+        </button>
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
 /** Un paso del tutorial: a qué parte de la pantalla real señala (si señala alguna) y qué dice. */
 type PasoDeTutorial = {
   selector?: string;

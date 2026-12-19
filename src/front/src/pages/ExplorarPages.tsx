@@ -3,6 +3,7 @@
 // Responsabilidad: presentación. Cada pantalla pide sus datos a la fuente con useConsulta y
 // dibuja los estados de carga, error y vacío. Las misiones se muestran con su título público:
 // nunca el tema ni el diagnóstico (contrato de visibilidad).
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { MapaMundos } from "../components/MapaMundos";
 import {
@@ -187,6 +188,73 @@ export function MissionCard({ mission }: { mission: Mision }) {
   );
 }
 
+type FiltroDeMisiones = "todas" | "por-hacer" | "hechas";
+
+/**
+ * Selector «Todas · Por hacer · Hechas» de la lista de misiones, con el número de cada grupo. Las
+ * hechas quedan al final de la lista; con el filtro se ven (o se ocultan) sin tener que bajar.
+ */
+function FiltroDeLaLista({
+  actual,
+  cuentas,
+  alCambiar,
+}: {
+  actual: FiltroDeMisiones;
+  cuentas: Record<FiltroDeMisiones, number>;
+  alCambiar: (filtro: FiltroDeMisiones) => void;
+}) {
+  const opciones: Array<[FiltroDeMisiones, string]> = [
+    ["todas", "Todas"],
+    ["por-hacer", "Por hacer"],
+    ["hechas", "Hechas"],
+  ];
+  return (
+    <div aria-label="Filtrar misiones" className="mission-filter" role="group">
+      {opciones.map(([valor, texto]) => (
+        <button
+          aria-pressed={actual === valor}
+          className={actual === valor ? "active" : ""}
+          key={valor}
+          onClick={() => alCambiar(valor)}
+          type="button"
+        >
+          {texto} <span>{cuentas[valor]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** La lista de misiones de un territorio con su filtro. */
+function ListaDeMisiones({ misiones }: { misiones: Mision[] }) {
+  const [filtro, setFiltro] = useState<FiltroDeMisiones>("todas");
+  const hechas = misiones.filter(({ estado }) => estado === "Completada");
+  const porHacer = misiones.filter(({ estado }) => estado !== "Completada");
+  const visibles = { todas: misiones, "por-hacer": porHacer, hechas }[filtro];
+  return (
+    <>
+      <FiltroDeLaLista
+        actual={filtro}
+        alCambiar={setFiltro}
+        cuentas={{ todas: misiones.length, "por-hacer": porHacer.length, hechas: hechas.length }}
+      />
+      {visibles.length === 0 ? (
+        <Vacio>
+          {filtro === "hechas"
+            ? "Todavía no completaste ninguna misión."
+            : "¡Completaste todas las misiones de este territorio!"}
+        </Vacio>
+      ) : (
+        <ul className="mission-list">
+          {visibles.map((mision) => (
+            <MissionCard key={mision.id} mission={mision} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /** Tercer nivel: las misiones de un territorio. */
 export function MissionsPage() {
   const fuente = useFuente();
@@ -218,11 +286,7 @@ export function MissionsPage() {
                 {datos.misiones.length === 0 ? (
                   <Vacio>Este territorio todavía no tiene misiones.</Vacio>
                 ) : (
-                  <ul className="mission-list">
-                    {datos.misiones.map((mision) => (
-                      <MissionCard key={mision.id} mission={mision} />
-                    ))}
-                  </ul>
+                  <ListaDeMisiones misiones={datos.misiones} />
                 )}
               </section>
             </>
