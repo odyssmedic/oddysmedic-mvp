@@ -13,8 +13,8 @@ en [Render](https://render.com) y otra en [Vercel](https://vercel.com), y en tu 
 
 > **Antes de empezar, dos cosas que conviene saber**
 > - La base gratis de Render **vence a los 30 días** (hay 14 de gracia) y luego se borra. Ver el paso 8.
-> - **Vercel gratis no puede conectar un repositorio privado de una organización.** Por eso el paso 5 sube el
->   front desde tu PC (opción A). Las otras opciones están allí.
+> - El repositorio es **público** (así Vercel gratis puede conectarlo): el banco de casos y los documentos de
+>   `docs/` se ven desde fuera. No subas nunca claves ni `.env`.
 
 ## 0. El repo en GitHub
 
@@ -29,8 +29,8 @@ El repositorio es [`odyssmedic/oddysmedic-mvp`](https://github.com/odyssmedic/od
    `oddysmedic-mvp` (basta con ese). Si no eres dueño de la organización, un dueño tiene que aprobarlo.
    Se revisa o se quita en GitHub → odyssmedic → **Settings → GitHub Apps**.
 
-Para Vercel solo hace falta si eliges conectar el repo (opciones B o C del paso 5): se instala igual desde
-[github.com/apps/vercel](https://github.com/apps/vercel).
+Para Vercel se hace igual en [github.com/apps/vercel](https://github.com/apps/vercel) (o te lo pide al importar el
+repo en el paso 5).
 
 ## 2. Crear la API y la base en Render
 
@@ -38,6 +38,7 @@ Para Vercel solo hace falta si eliges conectar el repo (opciones B o C del paso 
 2. Te pide dos valores:
    - `CORS_ORIGENES`: por ahora escribe `http://localhost:5173` (lo cambias en el paso 6).
    - `CORS_PATRON_PREVIEW`: déjalo vacío.
+   Render solo permite **una base gratis** por espacio de trabajo: si ya tienes otra, bórrala o usa otro espacio.
 3. **Apply**. Crea la base `oddysmedic-db` y el servicio `oddysmedic-api`. La primera vez tarda unos minutos.
    La API crea las tablas sola al arrancar.
 
@@ -65,29 +66,27 @@ DATABASE_URL="postgresql://USUARIO:CLAVE@dpg-XXXX-a.virginia-postgres.render.com
 
 ## 5. Publicar el front en Vercel
 
-### Opción A (recomendada: gratis y el repo sigue privado) — subirlo desde tu PC
+1. Vercel → **Add New → Project** → importa `odyssmedic/oddysmedic-mvp`.
+2. **Root Directory:** `src/front` (botón *Edit*). El resto lo lee de `vercel.json`.
+3. **Environment Variables:**
+
+   | Nombre | Valor |
+   | --- | --- |
+   | `VITE_API_URL` | la URL de la API del paso 3, sin `/` al final |
+   | `ENABLE_EXPERIMENTAL_COREPACK` | `1` |
+
+4. **Deploy**. Desde entonces, cada push a `main` publica el front solo.
+
+**Si Vercel no deja importar un repo de una organización en el plan gratis** (su documentación no es clara en
+ese punto), súbelo desde tu PC, dentro de `src/front`:
 
 ```bash
-cd src/front
 npx vercel@latest login
-npx vercel@latest link                        # crea el proyecto, p. ej. «oddysmedic»
-npx vercel@latest env add VITE_API_URL production              # pega la URL de la API (sin / al final)
-npx vercel@latest env add ENABLE_EXPERIMENTAL_COREPACK production   # escribe 1
+npx vercel@latest link
+npx vercel@latest env add VITE_API_URL production
+npx vercel@latest env add ENABLE_EXPERIMENTAL_COREPACK production
 npx vercel@latest --prod
 ```
-
-- Se ejecuta **dentro de `src/front`**, así que no hay que configurar «Root Directory».
-- Al terminar muestra la URL pública. Para publicar cambios del front: `npx vercel@latest --prod` otra vez.
-- No se publica solo con cada push. Si eso importa, usa la opción B o C.
-
-### Opción B — conectar el repo (requiere plan Pro, unos 20 USD por usuario al mes)
-
-Vercel → **Add New → Project** → importa `odyssmedic/oddysmedic-mvp` → **Root Directory: `src/front`** →
-variables de entorno `VITE_API_URL` (URL de la API) y `ENABLE_EXPERIMENTAL_COREPACK=1` → **Deploy**.
-
-### Opción C — hacer público el repo
-
-Como la B pero en plan gratis. Ojo: quedarían visibles el banco de casos y los documentos de `docs/`.
 
 > Si no defines `VITE_API_URL`, el sitio **funciona pero con datos de demostración, sin servidor**. La variable se
 > incrusta al compilar: si la cambias, hay que volver a publicar.
