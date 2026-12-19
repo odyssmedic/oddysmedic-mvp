@@ -3,7 +3,7 @@
 // Responsabilidad: presentación. Las cuentas, la corrección de cada parada y el antes → después
 // de cada competencia llegan calculados de la fuente. Aquí se dibujan, se pide la siguiente misión
 // y se ofrece la calificación de 1 a 5.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { CalificacionCaso } from "../components/CalificacionCaso";
 import type { PerfilDeRetrato } from "../components/portraits";
@@ -79,11 +79,17 @@ function LevelChange({ before, after }: { before: Competencia; after: Competenci
       <p className="level-change-name">{after.nombre}</p>
       {after.tiene_evidencia ? (
         <>
-          <span className="before">
-            {before.tiene_evidencia ? `${before.nivel} %` : "—"}
-            <span className="sr-only">Antes</span>
-          </span>
-          <ArrowRightIcon />
+          {before.tiene_evidencia ? (
+            <>
+              <span className="before">
+                {before.nivel} %<span className="sr-only">Antes</span>
+              </span>
+              <ArrowRightIcon />
+            </>
+          ) : (
+            // Sin nivel anterior no hay «antes → después»: se dice que es el primero.
+            <span className="level-first">Primer nivel</span>
+          )}
           <strong className="after">
             {after.nivel} %<span className="sr-only">Después</span>
           </strong>
@@ -170,7 +176,10 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
       <header className={`result-head ${closing ? "is-closing" : ""}`}>
         <div className="result-head-copy">
           <div className="result-route">
-            <div className="completed-route">
+            <div
+              className="completed-route"
+              style={{ "--paradas": resultado.paradas.length } as CSSProperties}
+            >
               <div className="completed-route-line" />
               {resultado.paradas.map((parada) => (
                 <div className="completed-stop" key={parada.orden}>
@@ -224,6 +233,7 @@ function ResultadoDelCaso({ resultado }: { resultado: Resultado }) {
                 estimateText={`~${formatDuration(estimadoPorParada)} estimados`}
                 items={resultado.paradas.map((parada) => ({
                   label: parada.titulo,
+                  variante: parada.tipo === "Refuerzo" ? ("refuerzo" as const) : undefined,
                   seconds: parada.correccion.tiempo_s,
                   text: formatDuration(parada.correccion.tiempo_s),
                 }))}

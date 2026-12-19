@@ -180,8 +180,8 @@ test("el halo pulsa 3 veces y luego queda fijo; con reduced-motion queda fijo si
   const estudiante = await nuevoAlumno(page, request, { tutorial: true });
   const animacionDelHalo = () =>
     page.evaluate(() => {
-      const halo = document.querySelector(".tutorial-halo");
-      const estilo = halo ? getComputedStyle(halo, "::after") : null;
+      const pulso = document.querySelector(".tutorial-halo-pulso");
+      const estilo = pulso ? getComputedStyle(pulso) : null;
       return estilo
         ? { nombre: estilo.animationName, veces: estilo.animationIterationCount }
         : null;
@@ -226,4 +226,28 @@ test("el refuerzo muestra su origen y se explica una sola vez", async ({ page, r
   await page.reload();
   await expect(page.locator(".refuerzo-origen")).toBeVisible();
   await expect(page.getByRole("note")).toHaveCount(0);
+});
+
+test("al pasar de un paso a otro el foco y la tarjeta se deslizan (y con reduced-motion, no)", async ({
+  page,
+  request,
+}) => {
+  const estudiante = await nuevoAlumno(page, request, { tutorial: true });
+  await abrirPrimeraMision(page, estudiante, request);
+  const tarjeta = page.getByRole("dialog");
+  await expect(tarjeta).toBeVisible();
+  const transicion = () =>
+    page.evaluate(() => ({
+      halo: getComputedStyle(document.querySelector(".tutorial-halo")!).transitionProperty,
+      tarjeta: getComputedStyle(document.querySelector(".tutorial-card")!).transitionProperty,
+    }));
+  await tarjeta.getByRole("button", { name: "Siguiente" }).click();
+  const con = await transicion();
+  expect(con.halo).toContain("top");
+  expect(con.tarjeta).toContain("top");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sin = await transicion();
+  expect(sin.halo).toBe("none");
+  expect(sin.tarjeta).toBe("none");
 });

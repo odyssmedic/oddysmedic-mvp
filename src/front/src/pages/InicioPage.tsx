@@ -16,7 +16,7 @@ import {
 } from "../components/comunes";
 import { Consulta, ErrorDeCarga, Vacio } from "../components/EstadoDeCarga";
 import { AvisoDeContinuacion, IndicadorDeDiagnostico } from "../components/experiencia";
-import { ArrowRightIcon, ClockIcon } from "../components/icons";
+import { ArrowRightIcon, ClockIcon, RestartIcon } from "../components/icons";
 import { useReinicio } from "../components/reinicio";
 import { LoggedTopbar, useAlumno } from "../components/Topbar";
 import { useFuente } from "../datos/contexto";
@@ -238,25 +238,27 @@ export function StudentHome() {
       />
       <main className="student-main">
         <div className="home-greeting">
-          <h1>{fuente.demo || fuente.entrada ? `Hola, ${alumno.nombre}` : "Hola"}</h1>
-          <p>
-            {puedeReiniciar
-              ? "Perfil vacío: tus respuestas arrancan el motor desde cero."
-              : "Sigue donde lo dejaste."}
-          </p>
-          {siguiente.estado === "listo" && siguiente.datos.diagnostico && (
-            <IndicadorDeDiagnostico etapa={siguiente.datos.diagnostico} />
-          )}
-          {/* Solo el perfil vacío de la demo: borra SU progreso y vuelve a empezar. */}
-          {puedeReiniciar && reiniciar && (
-            <button
-              className="button-link secondary reiniciar-perfil"
-              onClick={reiniciar}
-              type="button"
-            >
-              Reiniciar este perfil
-            </button>
-          )}
+          <div className="home-greeting-texto">
+            <h1>{fuente.demo || fuente.entrada ? `Hola, ${alumno.nombre}` : "Hola"}</h1>
+            <p>
+              {puedeReiniciar
+                ? "Perfil vacío: tus respuestas arrancan el motor desde cero."
+                : "Sigue donde lo dejaste."}
+            </p>
+          </div>
+          {/* A la derecha del saludo, no debajo: el indicador y el reinicio no restan altura al inicio. */}
+          <div className="home-greeting-acciones">
+            {siguiente.estado === "listo" && siguiente.datos.diagnostico && (
+              <IndicadorDeDiagnostico etapa={siguiente.datos.diagnostico} />
+            )}
+            {/* Solo el perfil vacío de la demo: borra SU progreso y vuelve a empezar. */}
+            {puedeReiniciar && reiniciar && (
+              <button className="reiniciar-perfil" onClick={reiniciar} type="button">
+                <RestartIcon />
+                Reiniciar este perfil
+              </button>
+            )}
+          </div>
         </div>
         {siguiente.estado === "error" && siguiente.error.estado === 404 ? (
           <Vacio>
@@ -304,7 +306,7 @@ export function StudentHome() {
             }}
           </Consulta>
         </div>
-        <section className="recent-cases">
+        <section className="recent-cases card">
           <h2>Misiones recientes</h2>
           {progreso.estado === "listo" ? (
             casosRecientes(progreso.datos).length === 0 ? (

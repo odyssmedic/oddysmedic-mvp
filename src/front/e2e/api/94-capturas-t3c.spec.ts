@@ -79,12 +79,13 @@ test("capturas T3C", async ({ page, request }) => {
     // 2. Skeleton: la misma pantalla mientras llegan los datos (se retrasa la respuesta a propósito).
     await page.route("**/api/siguiente-caso", async (ruta) => {
       await new Promise((resolver) => setTimeout(resolver, 2500));
-      await ruta.continue();
+      await ruta.continue().catch(() => undefined); // si ya se desactivó la ruta, no importa
     });
     await page.goto("/inicio");
-    await expect(page.getByRole("status")).toBeVisible();
+    await expect(page.getByRole("status").first()).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(CARPETA, `skeleton-carga-${ancho}.png`) });
+    await page.waitForTimeout(2300); // deja terminar la respuesta retrasada
     await page.unroute("**/api/siguiente-caso");
 
     // 3. Tutorial: cada paso con su halo, el refuerzo y el mensaje final.
@@ -108,7 +109,11 @@ test("capturas T3C", async ({ page, request }) => {
     const mision = (await misiones(request, alumno)).find(
       ({ codigo }) => codigo === candidata.codigo,
     )!;
+    await page.goto("/inicio");
+    await expect(page.getByText(/Conociendo tu nivel/)).toBeVisible();
+    await captura("inicio-nuevo", ancho, true);
     await page.goto(`/mision/${mision.id}`);
+    await captura("ficha-mision", ancho, true);
     await page.getByRole("button", { name: "Empezar misión" }).click();
     const paradas = Number(
       (await page.locator(".stop-count").textContent())?.match(/de (\d+)/)?.[1],
@@ -123,6 +128,12 @@ test("capturas T3C", async ({ page, request }) => {
     await page.getByRole("button", { name: "Ir al refuerzo" }).click();
     await expect(page.locator(".refuerzo-origen")).toBeVisible();
     await captura("refuerzo-origen", ancho, true);
+    // Responder el refuerzo y ver el resultado (ruta centrada, barra del refuerzo de otro color).
+    await page.getByRole("radiogroup").first().getByRole("radio").first().click();
+    await page.getByRole("button", { name: "Responder" }).click();
+    await page.getByRole("link", { name: "Ver resultado" }).click();
+    await expect(page.getByRole("heading", { name: /Terminaste la misión/ })).toBeVisible();
+    await captura("resultado-con-refuerzo", ancho, true);
   }
   expect(desbordes, "ninguna captura debe tener scroll horizontal").toEqual([]);
 });

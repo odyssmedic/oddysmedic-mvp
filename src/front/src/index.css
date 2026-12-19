@@ -5720,22 +5720,28 @@ button.button-link:disabled {
   z-index: 60;
   inset: 0;
 }
-/* Sin elemento señalado (pasos de texto): toda la pantalla se oscurece. */
-.tutorial-velo {
-  position: absolute;
-  inset: 0;
-  background: rgba(26, 24, 64, 0.72);
-}
-/* El halo se oscurece alrededor con una sombra enorme; su borde blanco queda fijo y un segundo anillo
-   aguamarina pulsa 3 veces al llegar al paso y desaparece. */
+/* El halo oscurece alrededor con una sombra enorme; su borde blanco queda fijo y un anillo aguamarina
+   (el hijo `.tutorial-halo-pulso`) pulsa 3 veces al llegar al paso y desaparece. */
 .tutorial-halo {
   position: fixed;
   border-radius: 14px;
   box-shadow: 0 0 0 9999px rgba(26, 24, 64, 0.72);
   outline: 3px solid white;
 }
-.tutorial-halo::after {
-  content: "";
+/* Entre pasos el foco se desliza y cambia de tamaño. */
+.tutorial-halo.animado {
+  transition:
+    top 280ms var(--ease-in-out),
+    left 280ms var(--ease-in-out),
+    width 280ms var(--ease-in-out),
+    height 280ms var(--ease-in-out),
+    outline-color 200ms ease;
+}
+/* Pasos sin elemento: el foco se cierra en un punto y solo queda la sombra. */
+.tutorial-halo.sin-foco {
+  outline-color: transparent;
+}
+.tutorial-halo-pulso {
   position: absolute;
   inset: -3px;
   border: 3px solid #43d6be;
@@ -5754,8 +5760,11 @@ button.button-link:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tutorial-halo::after {
+  .tutorial-halo-pulso {
     animation: none;
+  }
+  .tutorial-halo.animado {
+    transition: none;
   }
 }
 .tutorial-card {
@@ -5768,6 +5777,20 @@ button.button-link:disabled {
   border-radius: 20px 20px 0 0;
   background: white;
   box-shadow: 0 -12px 40px rgba(26, 24, 64, 0.28);
+}
+/* La tarjeta se desliza al pasar de un paso a otro; su texto entra con un fundido. */
+.tutorial-card.animado {
+  transition:
+    top 280ms var(--ease-in-out),
+    left 280ms var(--ease-in-out);
+}
+.tutorial-contenido {
+  animation: opacity-reveal 220ms ease both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-card.animado {
+    transition: none;
+  }
 }
 /* Más de 520 px: tarjeta flotante anclada junto al elemento (la posición la calcula el componente). */
 @media (min-width: 521px) {
@@ -6058,4 +6081,152 @@ body.tutorial-activo .play-main {
   font-size: 16px;
   font-weight: 700;
   cursor: pointer;
+}
+
+/* ---- Tarea 3C: ajustes tras revisar las pantallas ---- */
+/* Inicio: el saludo a la izquierda; el indicador y el reinicio a la derecha, a la altura del saludo. */
+.home-greeting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.home-greeting h1 {
+  font-size: 42px;
+}
+.home-greeting p {
+  font-size: 17px;
+}
+.home-greeting-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.home-greeting-acciones .level-pill {
+  margin: 0;
+}
+/* «Reiniciar este perfil»: un botón con su icono, no un rectángulo con texto en el medio. */
+.reiniciar-perfil {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 0;
+  padding: 0 16px 0 12px;
+  border: 1.5px solid #2e2a78;
+  border-radius: 12px;
+  background: white;
+  color: #2e2a78;
+  font-family: "Atkinson Hyperlegible", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reiniciar-perfil .icon {
+  width: 18px;
+  height: 18px;
+}
+/* «Misiones recientes» va enmarcada en su tarjeta. */
+.recent-cases.card {
+  margin-top: 0;
+}
+
+/* Resultado: la ruta ocupa todo el ancho de su bloque, con las paradas repartidas por igual. */
+.completed-route {
+  width: min(760px, 100%);
+}
+.completed-stop {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+}
+.completed-route-line {
+  right: calc(50% / var(--paradas, 5));
+  left: calc(50% / var(--paradas, 5));
+}
+.level-first {
+  color: #5d5b7a;
+  font-size: 14px;
+  font-weight: 700;
+}
+/* Las barras del refuerzo van de otro color: la pregunta tipo examen no es parte del caso. */
+.time-fill.refuerzo {
+  background: #8a63d2;
+}
+/* La tarjeta «Tu siguiente misión» acompaña al leer los resultados largos, en vez de dejar un hueco. */
+@media (min-width: 1001px) {
+  .result-grid > .next-case-result {
+    position: sticky;
+    top: 96px;
+    align-self: start;
+  }
+}
+
+/* Ficha de la misión: la ruta se reparte en tantas columnas como paradas, todas centradas. */
+.case-route {
+  grid-template-columns: repeat(var(--paradas, 3), minmax(0, 1fr));
+}
+.case-route-line {
+  right: calc(50% / var(--paradas, 3));
+  left: calc(50% / var(--paradas, 3));
+}
+.case-route-stop,
+.case-route-stop:nth-child(3),
+.case-route-stop:nth-child(4) {
+  align-items: center;
+  text-align: center;
+}
+.case-route-stop small {
+  max-width: none;
+}
+/* Las competencias son lo que más importa de la ficha: título y tarjetas con más presencia. */
+.practice-section h2 {
+  font-size: 30px;
+}
+.practice-lead {
+  margin: 4px 0 0;
+  color: #5d5b7a;
+  font-size: 17px;
+}
+.practice-chips li {
+  padding: 14px 18px;
+  border-width: 1.5px;
+  border-color: #cfcbe8;
+  box-shadow: 0 1px 2px rgba(26, 24, 64, 0.05);
+}
+.practice-chips li > .icon {
+  width: 26px;
+  height: 26px;
+}
+.practice-chips li > span {
+  font-size: 18px;
+}
+
+/* Refuerzo: la etiqueta y el origen comparten línea; la explicación va debajo de la pregunta. */
+.refuerzo-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 14px;
+}
+.refuerzo-cabecera .refuerzo-tag,
+.refuerzo-cabecera .refuerzo-origen {
+  margin: 0;
+}
+.refuerzo-explica {
+  margin: 4px 0 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.refuerzo-explica p {
+  font-size: 14px;
+  color: #5d5b7a;
+}
+.refuerzo-explica button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 15px;
 }

@@ -503,24 +503,13 @@ function ParadaEnJuego({
     <div className={`play-grid ${esRefuerzo ? "single" : ""}`}>
       <section className="question-area card" onKeyDown={handleShortcuts}>
         {esRefuerzo && (
-          <p className="refuerzo-tag">
-            Refuerzo · una pregunta tipo examen para practicar lo que más te costó
-          </p>
-        )}
-        {esRefuerzo && parada.origen && (
-          <p className="refuerzo-origen">
-            <span>Origen</span> {parada.origen}
-          </p>
-        )}
-        {explicar && (
-          <div className="refuerzo-explica" role="note">
-            <p>
-              Esta es una pregunta de refuerzo: no forma parte del caso. Practicas con una pregunta
-              tipo examen sobre la competencia que más te costó en esta misión.
-            </p>
-            <button onClick={marcarExplicado} type="button">
-              Entendido
-            </button>
+          <div className="refuerzo-cabecera">
+            <p className="refuerzo-tag">Refuerzo · pregunta tipo examen</p>
+            {parada.origen && (
+              <p className="refuerzo-origen">
+                <span>Origen</span> {parada.origen}
+              </p>
+            )}
           </div>
         )}
         <h1 id="question-title" ref={headingRef} tabIndex={-1}>
@@ -548,6 +537,18 @@ function ParadaEnJuego({
             </div>
           )}
         </div>
+        {/* La explicación de la primera vez va DEBAJO de la pregunta: no es lo primero que se lee. */}
+        {explicar && (
+          <div className="refuerzo-explica" role="note">
+            <p>
+              Es una pregunta de refuerzo: no forma parte del caso. Practicas lo que más te costó en
+              esta misión.
+            </p>
+            <button onClick={marcarExplicado} type="button">
+              Entendido
+            </button>
+          </div>
+        )}
         <div
           aria-labelledby={answered ? undefined : "question-title"}
           role={answered ? undefined : "radiogroup"}

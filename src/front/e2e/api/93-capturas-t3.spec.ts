@@ -141,7 +141,7 @@ test("capturas T3", async ({ page, request }) => {
         await page.getByRole("button", { name: `Ir a la parada ${orden + 1}` }).click();
     }
     await page.getByRole("button", { name: "Ir al refuerzo" }).click();
-    await expect(page.getByText("Refuerzo · una pregunta tipo examen")).toBeVisible();
+    await expect(page.getByText("Refuerzo · pregunta tipo examen")).toBeVisible();
     await captura("refuerzo-pregunta", ancho);
     await responderConLaOpcion(page, 0);
     await expect(page.getByText("Explicación")).toBeVisible();

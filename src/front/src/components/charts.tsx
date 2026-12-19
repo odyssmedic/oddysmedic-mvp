@@ -707,7 +707,13 @@ function DonutTooltip({
 /* Tiempo por parada                                                           */
 /* -------------------------------------------------------------------------- */
 
-export type TimeItem = { label: string; seconds: number; text: string };
+export type TimeItem = {
+  label: string;
+  seconds: number;
+  text: string;
+  /** «refuerzo» pinta la barra de otro color: la pregunta tipo examen no es parte del caso. */
+  variante?: "refuerzo";
+};
 
 // Tiempo por parada en una cuadrícula CSS: [etapa][barra][valor]. La línea punteada marca lo estimado
 // y su etiqueta va encima, en una fila propia, para no tocar ninguna barra.
@@ -737,13 +743,13 @@ export function TimeBars({
           </span>
         </span>
         {items.map((item, index) => (
-          <Fragment key={item.label}>
+          <Fragment key={`${index}-${item.label}`}>
             <span className="time-stage" style={{ gridRow: index + 2 }}>
               {item.label}
             </span>
             <span className="time-track" style={{ gridRow: index + 2 }}>
               <span
-                className="time-fill"
+                className={`time-fill${item.variante ? ` ${item.variante}` : ""}`}
                 style={{ "--w": share(item.seconds), "--index": index } as CSSProperties}
               />
             </span>

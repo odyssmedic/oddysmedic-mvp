@@ -193,6 +193,9 @@ export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
   const [pasos, setPasos] = useState<PasoDeTutorial[] | null>(null);
   const [indice, setIndice] = useState(0);
   const [colocacion, setColocacion] = useState<Colocacion>({ halo: null, tarjeta: null });
+  // Hasta que el halo y la tarjeta tienen su primera posición no se animan sus movimientos: así el
+  // primer paso aparece donde debe y los siguientes se deslizan desde el anterior.
+  const [animar, setAnimar] = useState(false);
   const tarjetaRef = useRef<HTMLElement>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
   const paso = pasos?.[indice];
@@ -253,6 +256,7 @@ export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
       });
     };
     recolocar();
+    const cuadro = requestAnimationFrame(() => setAnimar(true));
     window.addEventListener("resize", recolocar);
     window.addEventListener("scroll", recolocar, { passive: true });
     const observador = new ResizeObserver(recolocar);
@@ -260,6 +264,7 @@ export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
     if (tarjetaRef.current) observador.observe(tarjetaRef.current);
     botonRef.current?.focus({ preventScroll: true });
     return () => {
+      cancelAnimationFrame(cuadro);
       window.removeEventListener("resize", recolocar);
       window.removeEventListener("scroll", recolocar);
       observador.disconnect();
@@ -269,35 +274,43 @@ export function TutorialDeMision({ alTerminar }: { alTerminar: () => void }) {
 
   if (!pasos || !paso) return null;
   const ultimo = indice === pasos.length - 1;
-  const { halo, tarjeta } = colocacion;
+  const { tarjeta } = colocacion;
   const estiloDeTarjeta = tarjeta ? { top: tarjeta.top, left: tarjeta.left } : undefined;
+  // El foco es siempre el mismo elemento: entre pasos se desliza y cambia de tamaño. En los pasos sin
+  // elemento se cierra hasta un punto en el centro y la sombra cubre toda la pantalla.
+  const halo: Caja = colocacion.halo ?? {
+    top: window.innerHeight / 2,
+    left: window.innerWidth / 2,
+    width: 0,
+    height: 0,
+  };
 
   return createPortal(
     <div className="tutorial-capa">
-      {halo ? (
-        // La clave reinicia el pulso al cambiar de paso.
-        <div
-          aria-hidden="true"
-          className="tutorial-halo"
-          key={indice}
-          style={{ top: halo.top, left: halo.left, width: halo.width, height: halo.height }}
-        />
-      ) : (
-        <div aria-hidden="true" className="tutorial-velo" />
-      )}
+      <div
+        aria-hidden="true"
+        className={`tutorial-halo ${animar ? "animado" : ""} ${colocacion.halo ? "" : "sin-foco"}`}
+        style={{ top: halo.top, left: halo.left, width: halo.width, height: halo.height }}
+      >
+        {/* La clave vuelve a lanzar el pulso (3 veces) en cada paso con elemento. */}
+        {colocacion.halo && <span className="tutorial-halo-pulso" key={indice} />}
+      </div>
       <section
         aria-labelledby="tutorial-titulo"
         aria-modal="true"
-        className={`tutorial-card ${tarjeta ? "anclada" : ""}`}
+        className={`tutorial-card ${tarjeta ? "anclada" : ""} ${animar ? "animado" : ""}`}
         ref={tarjetaRef}
         role="dialog"
         style={estiloDeTarjeta}
       >
-        <p className="tutorial-count">
-          Paso {indice + 1} de {pasos.length}
-        </p>
-        <h2 id="tutorial-titulo">{paso.titulo}</h2>
-        <p>{paso.texto}</p>
+        {/* El contenido entra con un fundido en cada paso (la clave lo vuelve a montar). */}
+        <div className="tutorial-contenido" key={indice}>
+          <p className="tutorial-count">
+            Paso {indice + 1} de {pasos.length}
+          </p>
+          <h2 id="tutorial-titulo">{paso.titulo}</h2>
+          <p>{paso.texto}</p>
+        </div>
         <div className="tutorial-actions">
           {!ultimo && (
             <button className="tutorial-skip" onClick={alTerminar} type="button">

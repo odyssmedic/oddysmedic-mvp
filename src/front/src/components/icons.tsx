@@ -132,6 +132,14 @@ export function EyeIcon({ hidden }: { hidden: boolean }) {
   );
 }
 
+export function RestartIcon() {
+  return (
+    <Icon>
+      <path d="M16 10a6 6 0 1 1-1.9-4.4M16 3.5v3.2h-3.2" />
+    </Icon>
+  );
+}
+
 export function FlaskIcon() {
   return (
     <Icon>

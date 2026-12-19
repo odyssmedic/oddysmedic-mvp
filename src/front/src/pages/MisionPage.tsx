@@ -3,7 +3,7 @@
 // Responsabilidad: presentación. Muestra al paciente con lo que su variante inicial permite ver,
 // la ruta de paradas y las competencias que practica. «Empezar misión» pide a la fuente que inicie
 // la sesión (el motor fija ahí las variantes) y lleva a jugarla.
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CompetencyStatus, DevDataToggle, Portrait } from "../components/comunes";
 import { Consulta, ErrorDeCarga } from "../components/EstadoDeCarga";
@@ -140,7 +140,11 @@ function FichaDeMision({
       <div className="case-details">
         <section className="case-intro-section route-section">
           <h2>Tu ruta</h2>
-          <div className="case-route" aria-label="Ruta de la misión">
+          <div
+            className="case-route"
+            aria-label="Ruta de la misión"
+            style={{ "--paradas": detalle.paradas.length } as CSSProperties}
+          >
             <div className="case-route-line" />
             {detalle.paradas.map((parada) => (
               <div className="case-route-stop" key={parada.orden}>
@@ -154,6 +158,9 @@ function FichaDeMision({
         {detalle.competencias.length > 0 && (
           <section className="case-intro-section practice-section">
             <h2>Qué vas a practicar</h2>
+            <p className="practice-lead">
+              Las competencias que trabajarás en esta misión y cómo vas en cada una.
+            </p>
             <ul className="practice-chips">
               {detalle.competencias.map((competencia) => (
                 <li key={competencia.codigo}>
